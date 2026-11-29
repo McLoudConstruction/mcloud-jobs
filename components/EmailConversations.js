@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
+import { authedFetch } from '../lib/aiFetch';
 
 // Email, laid out like Apple's Messages: a list of conversations (one per
 // person, per project), and tapping one opens the whole back-and-forth as chat
@@ -136,7 +137,7 @@ export default function EmailConversations({ session, jobId = null, job: scopedJ
     setSending(true);
     setError('');
     try {
-      const res = await fetch('/api/send-email', {
+      const res = await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

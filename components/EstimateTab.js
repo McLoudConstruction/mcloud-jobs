@@ -7,6 +7,7 @@ import MaterialImageChooser from './MaterialImageChooser';
 import { SERVICES_OFFERED, COST_TYPES, costTypeLabel } from '../lib/constants';
 import { authedFetch } from '../lib/aiFetch';
 import { useContractMinimumSetting } from '../lib/contractMinimum';
+import { attachCosts } from '../lib/costFields';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return '$0.00';
@@ -84,7 +85,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
   const loadScopeOptions = useCallback(async () => {
     if (!isMulti) { setScopeOptions([]); return; }
     const { data } = await supabase.from('estimate_scope_options').select('*').eq('job_id', jobId).order('sort_order');
-    setScopeOptions(data || []);
+    setScopeOptions(await attachCosts('scope_option', data || []));
   }, [jobId, isMulti]);
 
   useEffect(() => {
@@ -98,7 +99,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
 
   const loadAlternates = useCallback(async () => {
     const { data } = await supabase.from('estimate_groups').select('*').eq('job_id', jobId).order('sort_order');
-    setAlternates(data || []);
+    setAlternates(await attachCosts('estimate_group', data || []));
     setAltsLoaded(true);
   }, [jobId]);
 
@@ -192,7 +193,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
     if (seq !== loadItemsSeq.current) return;
     if (loadError) {
       setItems([]);
-      if (inAlt) setTradesError('Alternate pricing needs migration 178 run in Supabase first.');
+      if (inAlt) setTradesError('Option pricing needs migration 178 run in Supabase first.');
       return;
     }
     // Cost lines that belong to an alternate, or were copied in from one on
@@ -528,14 +529,14 @@ export default function EstimateTab({ job, jobId, section, children }) {
       ]);
     }
     setPushing(false);
-    setPushedFlash(inAlt || isMulti ? `Saved as ${targetLabel || 'this option'}’s price.` : 'Saved as this job’s Contract Price.');
+    setPushedFlash(inAlt || isMulti ? `Saved as ${targetLabel || 'this estimate'}’s price.` : 'Saved as this job’s Contract Price.');
     setTimeout(() => setPushedFlash(''), 6000);
   }
 
   const showSwitcher = isMulti || alternates.length > 0;
   const optionSwitcher = showSwitcher && (
     <div className="section-actions" style={{ marginTop: 0, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-      <span style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{isMulti ? 'Pricing which option:' : 'Pricing which estimate:'}</span>
+      <span style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{isMulti ? 'Pricing which Choice:' : 'Pricing which estimate:'}</span>
       {isMulti ? scopeOptions.map(o => (
         <button key={o.id} className={`btn btn-sm ${!inAlt && selectedOptionId === o.id ? 'btn-primary' : ''}`} onClick={() => selectOption(o.id)}>
           {o.label}
@@ -545,7 +546,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
       )}
       {alternates.length > 0 && (
         <>
-          <span style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginLeft: 8 }}>Alternates:</span>
+          <span style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginLeft: 8 }}>Options:</span>
           {alternates.map(a => (
             <button key={a.id} className={`btn btn-sm ${altId === a.id ? 'btn-primary' : ''}`} onClick={() => selectAlternate(a.id)}>
               {a.label}
@@ -564,7 +565,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
             {optionSwitcher}
             <div className="card">
               <h3>Cost Build-Up</h3>
-              <div className="empty-state">No scope options yet — add two or more on the Scope page, then come back here to price each one.</div>
+              <div className="empty-state">No Choices yet. Add two or more on the Scope page, then come back here to price each one.</div>
             </div>
           </div>
         </div>
@@ -784,7 +785,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
         </div>
 
         <div className="estimate-sidebar">
-          <TradeBreakdownCard jobId={jobId} groupId={altId} title={inAlt ? 'Trade Breakdown for this alternate' : undefined} trade={focusTrade || 'All'} onTradeChange={setFocusTrade} />
+          <TradeBreakdownCard jobId={jobId} groupId={altId} title={inAlt ? 'Trade Breakdown for this Option' : undefined} trade={focusTrade || 'All'} onTradeChange={setFocusTrade} />
         </div>
       </div>
     );
@@ -798,7 +799,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
         <div className="estimate-sidebar">
           <div className="card">
             <h3>Margin &amp; Sale Price</h3>
-            <div className="empty-state">No scope options yet — add two or more on the Scope page first.</div>
+            <div className="empty-state">No Choices yet. Add two or more on the Scope page first.</div>
           </div>
         </div>
       </div>

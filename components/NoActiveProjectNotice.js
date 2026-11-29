@@ -1,5 +1,6 @@
 'use client';
-import { SUPPORT_EMAIL } from '../lib/constants';
+import { useSettings } from '../lib/useSettings';
+import { companyProfile } from '../lib/companyProfile';
 
 // Shown when a customer's session is valid but they have no visible job —
 // either they were never linked to one, or their only project was closed
@@ -8,6 +9,7 @@ import { SUPPORT_EMAIL } from '../lib/constants';
 // that distinction isn't the customer's problem to reason about — either
 // way the right next step is the same: reach out.
 export default function NoActiveProjectNotice() {
+  const { settings } = useSettings();
   return (
     <div className="container" style={{ paddingTop: 24 }}>
       <div className="card" style={{ maxWidth: 480, margin: '40px auto', textAlign: 'center' }}>
@@ -16,7 +18,7 @@ export default function NoActiveProjectNotice() {
           It looks like you don't have an active project with McLoud Construction right now.
           If this doesn't seem right, reach out and we'll sort it out.
         </p>
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="btn btn-primary btn-sm">Email us</a>
+        <a href={`mailto:${companyProfile(settings).email}`} className="btn btn-primary btn-sm">Email us</a>
       </div>
     </div>
   );

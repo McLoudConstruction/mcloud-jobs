@@ -3,26 +3,22 @@ import { useEffect, useState, useCallback, forwardRef, useImperativeHandle } fro
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { jobHref } from '../lib/links';
+import ScopeLines from './ScopeLines';
+import { withLineIds, linesForSave } from '../lib/scopeItems';
+import { choiceTitle } from '../lib/estimateModel';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return 'Not priced yet';
   return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
-// Multi-option mode: two or more ENTIRELY SEPARATE scopes of work for the
-// same project (e.g. "Option A: patch repair" vs "Option B: full
-// replacement"), each with its own full line-by-line scope. Only one
-// moves forward — the customer picks interactively on the estimate
-// document. Rendered by ScopeCard in place of the single scope editor
-// when job.estimate_mode === 'multi'.
+// Choices: two or more separate scopes of work for the same project (e.g.
+// "Choice A: patch repair" or "Choice B: full replacement"), each with its own
+// scope. The customer picks exactly one on the estimate. Rendered by ScopeCard
+// in place of the single scope editor when job.estimate_mode === 'multi'.
 //
-// Price is deliberately NOT typed here — same as the job's single scope,
-// each option is priced from a full materials/subcontractor cost
-// build-up on the Cost tab (option switcher there). This card just shows
-// the option's current computed price and links over to price it.
-//
-// The Scope card's "Add Scope Variation" button adds options through the ref
-// (addOption), so there is no add button down here any more.
+// Price is not typed here: each Choice is priced from its own cost build-up on
+// the Cost tab. The Scope card's "Add Choice" button adds one through the ref.
 const ScopeOptionsCard = forwardRef(function ScopeOptionsCard({ job, jobId }, ref) {
   const [options, setOptions] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -49,7 +45,7 @@ const ScopeOptionsCard = forwardRef(function ScopeOptionsCard({ job, jobId }, re
   // does); otherwise this asks.
   async function addOption(name) {
     if (isLocked) return;
-    const label = name || window.prompt('Name this option (e.g. "Option A: Patch Repair"):');
+    const label = name || window.prompt('Name this Choice (e.g. "Choice A: Patch repair"):');
     if (!label || !label.trim()) return;
     setBusy(true);
     setError('');
@@ -104,10 +100,10 @@ const ScopeOptionsCard = forwardRef(function ScopeOptionsCard({ job, jobId }, re
     <div>
       {error && <div style={{ fontSize: 12, color: '#a13f3f', marginBottom: 10 }}>{error}</div>}
 
-      {options.length === 0 && <div className="empty-state">No scope variations yet. Use Add Scope Variation above to add at least two.</div>}
+      {options.length === 0 && <div className="empty-state">No Choices yet. Use Add Choice above to add at least two.</div>}
       {options.length === 1 && (
         <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 10 }}>
-          Add one more variation. The customer needs two or more to choose between.
+          Add one more Choice. The customer needs two or more to pick between.
         </div>
       )}
 
@@ -138,17 +134,15 @@ export default ScopeOptionsCard;
 // so typing a line isn't overwritten by a stale controlled value on the
 // next keystroke or realtime refresh.
 function ScopeOptionEditor({ option, jobId, isLocked, isPicked, isFirst, isLast, busy, onUpdate, onDelete, onMove }) {
-  const [label, setLabel] = useState(option.label);
+  const [label, setLabel] = useState(() => choiceTitle(option.label, { signed: isLocked }));
   const [description, setDescription] = useState(option.description || '');
-  const [items, setItems] = useState((option.scope_items || []).map(i => i.text || ''));
+  const [days, setDays] = useState(option.duration_days ?? '');
+  const [items, setItems] = useState(() => withLineIds(option.scope_items));
   const [dirty, setDirty] = useState(false);
 
-  function addItem() { setItems(prev => [...prev, '']); setDirty(true); }
-  function updateItem(i, v) { setItems(prev => prev.map((t, idx) => idx === i ? v : t)); setDirty(true); }
-  function removeItem(i) { setItems(prev => prev.filter((_, idx) => idx !== i)); setDirty(true); }
-
+  function change(next) { setItems(next); setDirty(true); }
   function saveScope() {
-    onUpdate(option.id, { scope_items: items.filter(t => t.trim()).map(text => ({ text })) });
+    onUpdate(option.id, { scope_items: linesForSave(items) });
     setDirty(false);
   }
 
@@ -159,7 +153,7 @@ function ScopeOptionEditor({ option, jobId, isLocked, isPicked, isFirst, isLast,
           <input
             value={label}
             onChange={e => setLabel(e.target.value)}
-            onBlur={e => { if (e.target.value.trim() && e.target.value !== option.label) onUpdate(option.id, { label: e.target.value.trim() }); }}
+            onBlur={e => { if (e.target.value.trim() && e.target.value !== choiceTitle(option.label, { signed: isLocked })) onUpdate(option.id, { label: e.target.value.trim() }); }}
             style={{ fontWeight: 700, marginBottom: 6 }}
             disabled={isLocked}
           />
@@ -191,17 +185,16 @@ function ScopeOptionEditor({ option, jobId, isLocked, isPicked, isFirst, isLast,
       </div>
 
       <div style={{ marginTop: 10 }}>
-        <label style={{ fontSize: 11 }}>Full scope of work for this option</label>
-        {items.length === 0 && <div className="empty-state" style={{ padding: '8px 0' }}>No scope items yet.</div>}
-        {items.map((text, i) => (
-          <div className="list-row" key={i}>
-            <textarea value={text} onChange={e => updateItem(i, e.target.value)} disabled={isLocked} />
-            <button className="row-remove" onClick={() => removeItem(i)} disabled={isLocked}>×</button>
-          </div>
-        ))}
+        <label style={{ fontSize: 11 }}>Scope of work for this Choice</label>
+        <ScopeLines lines={items} onChange={change} disabled={isLocked} jobId={jobId} sourceKind="option" sourceId={option.id} />
         <div className="section-actions">
-          <button className="btn btn-sm" onClick={addItem} disabled={isLocked}>+ Add item</button>
           <button className="btn btn-primary btn-sm" onClick={saveScope} disabled={isLocked || !dirty}>Save scope</button>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 400, margin: 0 }}>
+            Working days
+            <input inputMode="numeric" value={days} disabled={isLocked} style={{ width: 70 }}
+              onChange={e => setDays(e.target.value)}
+              onBlur={() => { const n = days === '' ? null : Number(days); if ((n === null || Number.isFinite(n)) && n !== (option.duration_days ?? null)) onUpdate(option.id, { duration_days: n }); }} />
+          </label>
         </div>
       </div>
     </div>

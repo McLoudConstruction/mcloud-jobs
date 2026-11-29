@@ -95,7 +95,7 @@ export default function ConsultAvailabilityPanel() {
       supabase.from('consult_blackouts').select('*').gte('end_date', today).order('start_date'),
       supabase
         .from('consult_bookings')
-        .select('id, starts_at, status, opportunity_id, opportunities(contact_name, contact_phone, contact_email, address, project)')
+        .select('*, opportunities(contact_name, contact_phone, contact_email, address, project)')
         .eq('status', 'booked')
         .gte('starts_at', new Date(Date.now() - 6 * 3600 * 1000).toISOString())
         .order('starts_at'),
@@ -340,7 +340,8 @@ export default function ConsultAvailabilityPanel() {
         <h3>Consultations booked by the chat</h3>
         {bookings.length === 0 && <div style={muted}>None upcoming.</div>}
         {bookings.map(b => {
-          const o = b.opportunities || {};
+          // Calls booked from an estimate carry their details in the note.
+          const o = b.opportunities || (b.note ? { contact_name: b.note } : {});
           return (
             <div key={b.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid var(--line)' }}>
               <div>

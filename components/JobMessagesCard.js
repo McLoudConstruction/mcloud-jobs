@@ -14,6 +14,9 @@ export default function JobMessagesCard({ jobId, job }) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const [drafting, setDrafting] = useState(false);
+  // Set while replying to a question about one estimate item, so the reply
+  // shows under that item too.
+  const [about, setAbout] = useState(null);
 
   const load = useCallback(() => {
     supabase.from('job_questions').select('*').eq('job_id', jobId).order('created_at', { ascending: true }).then(({ data }) => { if (data) setMsgs(data); });
@@ -50,6 +53,7 @@ export default function JobMessagesCard({ jobId, job }) {
       customer_email: job.customer_email || job.billing_email || null,
       sender: 'admin',
       message: reply.trim(),
+      ...(about || {}),
     });
     if (insertError) {
       setSending(false);
@@ -62,6 +66,7 @@ export default function JobMessagesCard({ jobId, job }) {
       await supabase.from('job_questions').update({ responded_at: now, read_at: now }).in('id', unanswered.map(m => m.id));
     }
     setReply('');
+    setAbout(null);
     setSending(false);
     // Don't rely solely on the realtime subscription — refresh directly
     // so the sent message shows up immediately.
@@ -84,13 +89,24 @@ export default function JobMessagesCard({ jobId, job }) {
         {msgs.map(m => (
           <div key={m.id}>
             <div className={`messages-bubble ${m.sender === 'admin' ? 'from-admin' : 'from-customer'}`}>
+              {(m.context_label || m.author_name) && (
+                <div className="messages-bubble-time">{[m.author_name && `${m.author_name} (family link)`, m.context_label && `About: ${m.context_label}`].filter(Boolean).join(' · ')}</div>
+              )}
               <div className="messages-bubble-text">{m.message}</div>
               <div className="messages-bubble-time">{fmtMsgDate(m.created_at)}</div>
+              {m.sender === 'customer' && m.context_id && (
+                <button type="button" className="btn btn-sm" onClick={() => setAbout({ context_kind: m.context_kind, context_id: m.context_id, context_label: m.context_label })}>Reply on this item</button>
+              )}
             </div>
           </div>
         ))}
       </div>
 
+      {about && (
+        <div style={{ fontSize: 12, padding: '8px 18px 0' }}>
+          Replying about: <b>{about.context_label}</b> <button type="button" className="btn btn-sm" onClick={() => setAbout(null)}>Cancel</button>
+        </div>
+      )}
       <form onSubmit={send} className="messages-compose">
         <textarea value={reply} onChange={e => setReply(e.target.value)} placeholder={`Message ${job.customer_name || 'the customer'}…`} rows={2} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

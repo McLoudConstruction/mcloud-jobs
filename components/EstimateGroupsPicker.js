@@ -25,7 +25,7 @@ export default function EstimateGroupsPicker({ isAdmin, locked, isMulti, groups,
     <div className="no-print" style={{ marginTop: 24, padding: '18px 24px', background: '#faf6ec', border: '1px solid #ded7c0', borderRadius: 8, maxWidth: 800, marginLeft: 'auto', marginRight: 'auto' }}>
       {groups.length > 0 && (
         <>
-          <h3 style={{ margin: '0 0 4px', color: '#1C1B19' }}>Alternates and total</h3>
+          <h3 style={{ margin: '0 0 4px', color: '#1C1B19' }}>Options and total</h3>
           {isAdmin ? (
             <div style={{ fontSize: 12, color: '#6b6350', marginBottom: 14 }}>
               Preview only. The customer picks the alternates listed under the scope of work when they view this estimate. Build or edit alternates from the job's Scope tab.
@@ -44,7 +44,7 @@ export default function EstimateGroupsPicker({ isAdmin, locked, isMulti, groups,
 
       {groups.length === 0 && (isAdmin || locked) && (
         <div style={{ fontSize: 12, color: '#6b6350' }}>
-          {isAdmin ? 'No alternates on this estimate.' : 'Your selection has been submitted and is reflected in the price and scope above.'}
+          {isAdmin ? 'No Options on this estimate.' : 'Your selection has been submitted and is reflected in the price and scope above.'}
         </div>
       )}
 

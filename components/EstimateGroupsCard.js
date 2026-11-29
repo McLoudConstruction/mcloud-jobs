@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { appHref, jobHref } from '../lib/links';
 import ScopeBuilder from './ScopeBuilder';
+import { linesForSave } from '../lib/scopeItems';
+import { GENERAL_CONDITIONS_LABEL } from '../lib/estimateModel';
 import TradeBreakdownCard from './TradeBreakdownCard';
 
 function fmtMoney(v) {
@@ -15,25 +17,15 @@ function fmtDate(v) {
   return new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-// Alternates: separate, optional estimates layered on top of whichever scope
-// is in play (single scope, or the picked scope option in multi-option mode).
-// Each one is built like the main estimate: its own scope (Generate scope
-// with AI, From assembly), its own trade breakdown, and its own price from
-// the Cost and Pricing tabs. The customer can include any one, several or
-// none of them (e.g. defer to next budget year). The customer picks interactively on
-// the estimate document; submitting there flattens the picks into
-// jobs.scope_items / job_financials.contract_price via
-// submit_estimate_groups(), so nothing else in the app needs to know
-// alternates (or scope options) exist. This card is the admin side:
-// building the alternates, unlocking after a submission to send a
-// revised estimate, and triaging whatever the customer didn't end up
-// with — declined alternates AND the scope option(s) they didn't pick —
-// into the deferred-scope follow-up bucket.
+// Options: separate add-ons layered on top of whichever scope is in play (the
+// single scope, or the picked Choice). The customer can include any
+// combination; submitting on the estimate folds the picks into
+// jobs.scope_items and job_financials.contract_price through
+// submit_estimate_groups(). One extra row, "General conditions", is charged
+// once and switched on automatically whenever any work is selected.
 //
-// This no longer has a card of its own. It renders inside the Scope card,
-// below the scope, and only shows up once there is something to show (an
-// alternate exists, or the customer has submitted). The Scope card's
-// "Add Alternates" button calls addGroup() through the ref.
+// This card renders inside the Scope card, only once there is something to
+// show. The Scope card's "Add Option" button calls addGroup() through the ref.
 const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }, ref) {
   const [groups, setGroups] = useState([]);
   const [scopeOptions, setScopeOptions] = useState([]);
@@ -67,7 +59,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
 
   async function addGroup() {
     if (isLocked) return;
-    const label = window.prompt('Name this Alternate (e.g. "Defer siding to next year"):');
+    const label = window.prompt('Name this Option (e.g. "Hall bathroom"):');
     if (!label || !label.trim()) return;
     setBusy(true);
     setError('');
@@ -76,14 +68,32 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
       kind: 'alternate',
       label: label.trim(),
       scope_items: [],
-      sort_order: groups.length,
+      sort_order: groups.reduce((m, g) => Math.max(m, g.sort_order || 0), -1) + 1,
     });
     setBusy(false);
     if (insertError) { setError(insertError.message); return; }
     await load();
   }
 
-  useImperativeHandle(ref, () => ({ addGroup }));
+  async function addGeneralConditions() {
+    if (isLocked) return;
+    setBusy(true);
+    setError('');
+    const { error: insertError } = await supabase.from('estimate_groups').insert({
+      job_id: jobId,
+      kind: 'alternate',
+      is_general_conditions: true,
+      label: GENERAL_CONDITIONS_LABEL,
+      description: 'Charged once for the whole project.',
+      scope_items: linesForSave(['Mobilization and project setup', 'Protection of the home or building', 'Dumpster and debris hauling', 'Supervision and coordination']),
+      sort_order: groups.reduce((m, g) => Math.max(m, g.sort_order || 0), -1) + 1,
+    });
+    setBusy(false);
+    if (insertError) { setError(/is_general_conditions/.test(insertError.message) ? 'Run migration 183 in Supabase first.' : insertError.message); return; }
+    await load();
+  }
+
+  useImperativeHandle(ref, () => ({ addGroup, addGeneralConditions }));
 
   async function updateGroup(id, patch) {
     setBusy(true);
@@ -172,7 +182,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
   const reviewedGroupIds = new Set(deferred.filter(d => d.source_group_id).map(d => d.source_group_id));
   const reviewedOptionIds = new Set(deferred.filter(d => d.source_scope_option_id).map(d => d.source_scope_option_id));
 
-  const declinedAlternates = groups.filter(g => !g.included && isLocked && !reviewedGroupIds.has(g.id));
+  const declinedAlternates = groups.filter(g => !g.included && !g.is_general_conditions && isLocked && !reviewedGroupIds.has(g.id));
 
   const declinedScopeOptions = (job.estimate_mode === 'multi' && isLocked && job.selected_scope_option_id)
     ? scopeOptions.filter(o => o.id !== job.selected_scope_option_id && !reviewedOptionIds.has(o.id))
@@ -183,9 +193,9 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
 
   return (
     <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--line)' }}>
-      <h4 style={{ margin: '0 0 4px' }}>Alternates</h4>
+      <h4 style={{ margin: '0 0 4px' }}>Options</h4>
       <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 14 }}>
-        Each alternate is its own estimate with its own scope and price. The customer can include any one, several or none of them on the estimate document, and the total updates from their picks.
+        Each Option has its own scope and price. The customer can include any combination, and the total updates from their picks. General conditions are added once whenever any work is selected.
       </div>
 
       {isLocked && (
@@ -198,6 +208,10 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
       )}
 
       {error && <div style={{ fontSize: 12, color: '#a13f3f', marginBottom: 10 }}>{error}</div>}
+
+      {!isLocked && groups.length > 0 && !groups.some(g => g.is_general_conditions) && (
+        <button type="button" className="btn btn-sm" onClick={addGeneralConditions} disabled={busy} style={{ marginBottom: 12 }}>+ Add general conditions</button>
+      )}
 
       {groups.map((g, idx) => (
         <AlternateEditor
@@ -223,7 +237,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
           </div>
           {declinedScopeOptions.map(o => (
             <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
-              <div><b>{o.label}</b> (scope option not chosen) — {fmtMoney(o.price)}</div>
+              <div><b>{o.label}</b> (Choice not picked): {fmtMoney(o.price)}</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button className="btn btn-sm" onClick={() => reviewDecline('scope_option', o, 'save')} disabled={busy}>Save to follow-ups</button>
                 <button className="btn btn-sm" onClick={() => reviewDecline('scope_option', o, 'discard')} disabled={busy}>Discard</button>
@@ -247,7 +261,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
 
 export default EstimateGroupsCard;
 
-// One alternate, built like the main estimate. Keeps its own copy of the
+// One Option, built like the main estimate. Keeps its own copy of the
 // name and description (same pattern as the scope option editor) so a
 // refresh never overwrites what is being typed.
 function AlternateEditor({ group, job, jobId, isLocked, isFirst, isLast, busy, onUpdate, onDelete, onMove }) {
@@ -300,7 +314,7 @@ function AlternateEditor({ group, job, jobId, isLocked, isFirst, isLast, busy, o
           <b>{priced ? fmtMoney(group.price) : 'Not priced yet'}</b>
         </div>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 400, margin: 0 }}>
+          {group.is_general_conditions ? <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Added automatically, once</span> : <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 400, margin: 0 }}>
             <input
               type="checkbox" style={{ width: 'auto' }}
               checked={!!group.default_included}
@@ -308,7 +322,7 @@ function AlternateEditor({ group, job, jobId, isLocked, isFirst, isLast, busy, o
               disabled={isLocked}
             />
             Pre-checked for the customer
-          </label>
+          </label>}
           <Link href={jobHref(jobId, 'cost', { costAlternate: group.id })} className="btn btn-sm">
             {priced ? 'Update cost & price' : 'Price on Cost tab'} →
           </Link>
@@ -333,7 +347,7 @@ function AlternateEditor({ group, job, jobId, isLocked, isFirst, isLast, busy, o
         </button>
         {showActions && (
           <div style={{ marginTop: 10 }}>
-            <TradeBreakdownCard jobId={jobId} groupId={group.id} title="Trade breakdown for this alternate" readOnly={isLocked} />
+            <TradeBreakdownCard jobId={jobId} groupId={group.id} title="Trade breakdown for this Option" readOnly={isLocked} />
           </div>
         )}
       </div>

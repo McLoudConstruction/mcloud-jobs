@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabaseClient';
 import { reviewUrl, holdLabel, REVIEW_STATUS, starText, CATEGORY_LABELS } from '../lib/reviews';
 import { appHref } from '../lib/links';
 import { fmtDateShort as fmt } from '../lib/format';
+import { authedFetch } from '../lib/aiFetch';
 
 // Per-job view of the private review request (migration 138): what state it's
 // in, why it's waiting, the customer's answer once it arrives, and the manual
@@ -34,7 +35,7 @@ export default function ReviewRequestCard({ job, onSave }) {
     if (!to) throw new Error('Add a contact email on the Customer tab before sending.');
     const { subject, html, text } = buildReviewInviteEmail({ customerName: job.customer_name, reviewUrl: reviewUrl(token), projectLabel: job.job_type, reminder: remind });
     const { data: { session } } = await supabase.auth.getSession();
-    const res = await fetch('/api/send-email', {
+    const res = await authedFetch('/api/send-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ to, subject, html, text, category: 'review_request', jobId: job.id, sentBy: session?.user?.email || null }),

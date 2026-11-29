@@ -29,7 +29,7 @@ function fmtDateTime(v) {
 
 export default function SignaturePad({
   label, saved, onSave, saving, defaultName, defaultTitle, note, locked,
-  showTitle, requireName, requireTitle, titlePlaceholder, requireConsent,
+  showTitle, requireName, requireTitle, titlePlaceholder, requireConsent, saveLabel,
 }) {
   const canvasRef = useRef(null);
   const [name, setName] = useState(saved?.name || defaultName || '');
@@ -213,7 +213,7 @@ export default function SignaturePad({
             disabled={!canSave}
             onClick={save}
           >
-            {saving ? 'Saving…' : 'Save signature'}
+            {saving ? 'Saving…' : saveLabel || 'Save signature'}
           </button>
         </div>
       )}

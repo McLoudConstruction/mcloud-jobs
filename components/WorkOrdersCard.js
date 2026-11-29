@@ -7,6 +7,7 @@ import { buildNewWorkOrderEmail } from '../lib/emailTemplates';
 import WorkOrderPhotosPanel from './WorkOrderPhotosPanel';
 import { COMPLIANCE_OVERALL, complianceGapText } from '../lib/compliance';
 import { fmtMoney } from '../lib/format';
+import { authedFetch } from '../lib/aiFetch';
 
 function formatAction(a) {
   const qty = a.quantity ?? 1;
@@ -187,7 +188,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
           projectAddress,
         });
         const { data: { session } } = await supabase.auth.getSession();
-        await fetch('/api/send-email', {
+        await authedFetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: company.contact_email, subject, html, text, category: 'subcontractor_work_order', jobId, sentBy: session?.user?.email || null }),

@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom';
 import { generatePdfBase64 } from '../lib/generatePdf';
 import { buildDocEmail } from '../lib/emailTemplates';
 import { supabase } from '../lib/supabaseClient';
+import { authedFetch } from '../lib/aiFetch';
 
-export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess }) {
+export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl }) {
   const [email, setEmail] = useState(defaultEmail || '');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false); // locks both buttons after a successful send, for the life of this page visit
@@ -90,14 +91,14 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
       let attachmentBase64 = null;
       if (withAttachment) {
         setResult({ ok: true, message: 'Generating PDF…' });
-        attachmentBase64 = await generatePdfBase64(docElementId, pdfFilename);
+        attachmentBase64 = buildAttachment ? await buildAttachment() : await generatePdfBase64(docElementId, pdfFilename);
       }
 
       setResult({ ok: true, message: 'Sending…' });
-      const { subject, html, text } = buildDocEmail({ customerName, docType });
+      const { subject, html, text } = buildDocEmail({ customerName, docType, url: documentUrl });
       const recipients = [email, ...notifyList].filter(Boolean).join(', ');
 
-      const res = await fetch('/api/send-email', {
+      const res = await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

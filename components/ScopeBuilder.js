@@ -4,38 +4,38 @@ import { supabase } from '../lib/supabaseClient';
 import AIScopeGenerator from './AIScopeGenerator';
 import VoiceScopeRecorder from './VoiceScopeRecorder';
 import AssemblyPicker from './AssemblyPicker';
+import ScopeLines from './ScopeLines';
+import { withLineIds, linesForSave, appendLines } from '../lib/scopeItems';
 
-// The scope builder for one alternate. It behaves like the job's own scope
+// The scope builder for one Option. It behaves like the job's own scope
 // editor: From assembly and Generate scope with AI add lines, the lines are
 // edited here, and nothing is stored until Save scope is pressed.
 //
 // The one difference is where the trade breakdown goes. Generate scope with
-// AI also returns an action list, and for an alternate that list is saved to
-// the alternate's own list (estimate_group_actions), not the job's, so work
+// AI also returns an action list, and for an Option that list is saved to
+// the Option's own list (estimate_group_actions), not the job's, so work
 // orders and the schedule never see work the customer has not chosen.
 //
 // Keeps its own copy of the lines, seeded once from `initialItems`, so a
 // refresh of the parent never overwrites what is being typed.
 export default function ScopeBuilder({ jobId, groupId, projectType, initialItems, disabled, onSave, onActionsAdded }) {
-  const [items, setItems] = useState((initialItems || []).map(i => i.text || ''));
+  const [items, setItems] = useState(() => withLineIds(initialItems));
   const [aiOpen, setAiOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   function append(newItems) {
-    setItems(prev => [...prev.filter(t => t.trim()), ...newItems]);
+    setItems(prev => appendLines(prev, newItems));
     setDirty(true);
   }
-  function addBlank() { setItems(prev => [...prev, '']); setDirty(true); }
-  function update(i, v) { setItems(prev => prev.map((t, idx) => idx === i ? v : t)); setDirty(true); }
-  function remove(i) { setItems(prev => prev.filter((_, idx) => idx !== i)); setDirty(true); }
+  function change(next) { setItems(next); setDirty(true); }
 
   async function save() {
     setSaving(true);
     setError('');
     try {
-      await onSave(items.filter(t => t.trim()).map(text => ({ text })));
+      await onSave(linesForSave(items));
       setDirty(false);
     } catch (err) {
       setError(err.message || 'Could not save the scope.');
@@ -50,7 +50,7 @@ export default function ScopeBuilder({ jobId, groupId, projectType, initialItems
       .insert(tradeActions.map(a => ({ ...a, job_id: jobId, group_id: groupId })));
     if (insertError) {
       setError(insertError.message.includes('estimate_group_actions')
-        ? 'Alternate trade breakdowns need migration 178 run in Supabase first.'
+        ? 'Option trade breakdowns need migration 178 run in Supabase first.'
         : 'Failed to save the generated trade actions: ' + insertError.message);
       return;
     }
@@ -60,7 +60,7 @@ export default function ScopeBuilder({ jobId, groupId, projectType, initialItems
   return (
     <div>
       <div className="scope-card-head" style={{ marginBottom: 8 }}>
-        <label style={{ fontSize: 11, margin: 0 }}>Scope of work for this alternate</label>
+        <label style={{ fontSize: 11, margin: 0 }}>Scope of work for this Option</label>
         {!disabled && (
           <div className="scope-card-actions-row">
             <AssemblyPicker align="right" onApply={append} />
@@ -83,23 +83,16 @@ export default function ScopeBuilder({ jobId, groupId, projectType, initialItems
           <VoiceScopeRecorder
             projectType={projectType}
             jobId={jobId}
-            existingItems={items.filter(t => t.trim())}
+            existingItems={items.filter(l => l.text.trim()).map(l => l.text)}
             onGenerate={append}
           />
         </>
       )}
 
-      {items.length === 0 && <div className="empty-state" style={{ padding: '8px 0' }}>No scope items yet.</div>}
-      {items.map((text, i) => (
-        <div className="list-row" key={i}>
-          <textarea value={text} onChange={e => update(i, e.target.value)} disabled={disabled} />
-          <button className="row-remove" onClick={() => remove(i)} disabled={disabled}>×</button>
-        </div>
-      ))}
+      <ScopeLines lines={items} onChange={change} disabled={disabled} jobId={jobId} sourceKind="group" sourceId={groupId} />
 
       {error && <div style={{ fontSize: 12, color: '#a13f3f', marginTop: 6 }}>{error}</div>}
       <div className="section-actions">
-        <button className="btn btn-sm" onClick={addBlank} disabled={disabled}>+ Add item</button>
         <button className="btn btn-primary btn-sm" onClick={save} disabled={disabled || saving || !dirty}>
           {saving ? 'Saving…' : 'Save scope'}
         </button>

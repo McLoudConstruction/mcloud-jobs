@@ -5,6 +5,7 @@ import { buildDocEmail } from '../lib/emailTemplates';
 import MaterialOptionCard from './MaterialOptionCard';
 import MaterialSelectionWizard from './MaterialSelectionWizard';
 import PopupModal from './PopupModal';
+import { authedFetch } from '../lib/aiFetch';
 
 const STATUS_LABELS = { draft: 'Draft', sent: 'Awaiting Customer', approved: 'Approved' };
 
@@ -108,7 +109,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
         body: JSON.stringify({ accessToken: session?.access_token, email: recipient, customerName: job?.customer_name, jobId }),
       }).catch(() => {});
       const { subject, html, text } = buildDocEmail({ customerName: job?.customer_name, docType: 'material selection' });
-      await fetch('/api/send-email', {
+      await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to: recipient, subject, html, text, category: 'material_selection', jobId, sentBy: session?.user?.email || null }),

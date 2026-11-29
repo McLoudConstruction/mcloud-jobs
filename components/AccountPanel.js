@@ -4,14 +4,16 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabaseClient';
 import { useStaffAuth } from '../lib/staffAuthContext';
 import { ROLE_LABELS } from '../lib/permissions';
-import { initialsFor, displayNameFor } from '../lib/userDisplay';
+import { displayNameFor } from '../lib/userDisplay';
+import StaffPhotoEditor from './StaffPhotoEditor';
+import StaffAvatar from './StaffAvatar';
 
 // The signed-in person's own account: name, login email, role, password.
 // Shown on /settings/account (open to every staff role) and as the Account
 // tab inside Settings (Owner).
 export default function AccountPanel() {
   const router = useRouter();
-  const { session, role, fullName, email, refresh } = useStaffAuth();
+  const { session, role, fullName, photoPath, email, refresh } = useStaffAuth();
 
   const [name, setName] = useState(null); // null = not editing
   const [savingName, setSavingName] = useState(false);
@@ -81,7 +83,7 @@ export default function AccountPanel() {
     <>
       <div className="card">
         <div className="account-hero">
-          <div className="account-avatar" aria-hidden="true">{initialsFor(fullName, email) || '?'}</div>
+          <StaffAvatar name={fullName} email={email} photoPath={photoPath} size={56} />
           <div>
             <div className="account-hero-name">{shownName || 'Your account'}</div>
             <div className="account-hero-sub">{[role && (ROLE_LABELS[role] || role), email].filter(Boolean).join(' · ')}</div>
@@ -127,6 +129,8 @@ export default function AccountPanel() {
           <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 4 }}>Your role, email signature and access are managed by an Owner in Settings, Users.</div>
         </div>
       </div>
+
+      <StaffPhotoEditor userId={session?.user?.id} name={fullName} email={email} onSaved={refresh} />
 
       <div className="card">
         <h3>Change password</h3>

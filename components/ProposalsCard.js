@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import PopupModal from './PopupModal';
+import ScopeLines from './ScopeLines';
+import { withLineIds, linesForSave } from '../lib/scopeItems';
 import { STANDARD_ASSUMPTIONS_RESIDENTIAL, STANDARD_ASSUMPTIONS_COMMERCIAL } from '../lib/constants';
 
 function standardTermsFor(type) {
@@ -40,7 +42,7 @@ export default function ProposalsCard({ job, jobId, onSave }) {
   useEffect(() => { load(); }, [load]);
 
   async function createProposal(seedFrom) {
-    const name = window.prompt('Name this proposal (e.g. "Option A — Full Remodel"):', seedFrom ? `${seedFrom.name} (Copy)` : `Proposal ${proposals.length + 1}`);
+    const name = window.prompt('Name this proposal (e.g. "Full remodel"):', seedFrom ? `${seedFrom.name} (Copy)` : `Proposal ${proposals.length + 1}`);
     if (!name || !name.trim()) return;
     const { data, error } = await supabase.from('proposals').insert({
       job_id: jobId,
@@ -161,13 +163,9 @@ export default function ProposalsCard({ job, jobId, onSave }) {
 function ProposalEditorModal({ proposal, projectType, onClose, onSave }) {
   const [name, setName] = useState(proposal.name);
   const [price, setPrice] = useState(proposal.contract_price != null ? String(Math.round(Number(proposal.contract_price) * 100) / 100) : '');
-  const [scope, setScope] = useState((proposal.scope_items || []).map(i => i.text || ''));
+  const [scope, setScope] = useState(() => withLineIds(proposal.scope_items));
   const [terms, setTerms] = useState((proposal.additional_terms || []).map(i => i.text || ''));
   const [saving, setSaving] = useState(false);
-
-  function addScope() { setScope(prev => [...prev, '']); }
-  function updateScope(i, v) { setScope(prev => prev.map((t, idx) => idx === i ? v : t)); }
-  function removeScope(i) { setScope(prev => prev.filter((_, idx) => idx !== i)); }
 
   function addTerm() { setTerms(prev => [...prev, '']); }
   function updateTerm(i, v) { setTerms(prev => prev.map((t, idx) => idx === i ? v : t)); }
@@ -185,7 +183,7 @@ function ProposalEditorModal({ proposal, projectType, onClose, onSave }) {
     await onSave({
       name: name.trim() || proposal.name,
       contract_price: price ? Math.round(parseFloat(String(price).replace(/[^0-9.]/g, '')) * 100) / 100 : null,
-      scope_items: scope.filter(t => t.trim()).map(text => ({ text })),
+      scope_items: linesForSave(scope),
       additional_terms: terms.filter(t => t.trim()).map(text => ({ text })),
     });
     setSaving(false);
@@ -195,22 +193,13 @@ function ProposalEditorModal({ proposal, projectType, onClose, onSave }) {
     <PopupModal open onClose={onClose} maxWidth={720}>
       <h3 style={{ marginTop: 0 }}>Edit proposal</h3>
       <label>Proposal name</label>
-      <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Option A — Full Remodel" />
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Full remodel" />
 
       <label style={{ marginTop: 14 }}>Total contract price ($)</label>
       <input value={price} onChange={e => setPrice(e.target.value)} placeholder="e.g. 185,000" />
 
       <label style={{ marginTop: 18 }}>Scope of work</label>
-      {scope.length === 0 && <div className="empty-state">No scope items yet.</div>}
-      {scope.map((text, i) => (
-        <div className="list-row" key={i}>
-          <textarea value={text} onChange={e => updateScope(i, e.target.value)} />
-          <button className="row-remove" onClick={() => removeScope(i)}>×</button>
-        </div>
-      ))}
-      <div className="section-actions">
-        <button className="btn btn-sm" onClick={addScope}>+ Add item</button>
-      </div>
+      <ScopeLines lines={scope} onChange={setScope} />
 
       <label style={{ marginTop: 18 }}>Assumptions &amp; exclusions</label>
       {terms.length === 0 && <div className="empty-state">None added.</div>}

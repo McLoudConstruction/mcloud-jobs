@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
+import { authedFetch } from '../lib/aiFetch';
 
 // The Inbox: one flat list of conversations, styled like Apple's Messages.
 // Every communication the platform sends on a job files here —
@@ -165,7 +166,7 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
         portalByJob.set(m.job_id, conv);
         convs.push(conv);
       }
-      conv.msgs.push({ id: m.id, out: m.sender === 'admin', at: m.created_at, text: m.message, unread: m.sender === 'customer' && !m.read_at });
+      conv.msgs.push({ id: m.id, out: m.sender === 'admin', at: m.created_at, text: `${m.author_name ? `${m.author_name} (family link) ` : ''}${m.context_label ? `About "${m.context_label}": ` : ''}${m.message}`, unread: m.sender === 'customer' && !m.read_at });
     }
 
     // Subcontractor messages — one per company, or per RFP when it was about one.
@@ -222,7 +223,7 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
       if (selected.channel === 'email') {
         const lastSubject = selected.last.subject || selected.topic;
         const subject = /^\s*re\s*:/i.test(lastSubject) ? lastSubject : `Re: ${lastSubject}`;
-        const res = await fetch('/api/send-email', {
+        const res = await authedFetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

@@ -14,7 +14,7 @@ function fmtMoneyPlain(v) {
 // meaningful on a printed page.
 export default function ScopeOptionsChooser({ options, localSelectedOptionId, isAdmin, locked, picking, onPick }) {
   if (!options || options.length === 0) {
-    return <ul className="doc-list"><li className="empty">No scope options added yet.</li></ul>;
+    return <ul className="doc-list"><li className="empty">No Choices added yet.</li></ul>;
   }
 
   // Admin preview never shows a pre-picked option — whatever's stored is

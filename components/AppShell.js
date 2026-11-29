@@ -1,4 +1,5 @@
 'use client';
+import StaffAvatar from './StaffAvatar';
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -145,7 +146,7 @@ export default function AppShell({ children, sidebar }) {
 
   // The account button shows the signed-in person's first and last initial,
   // and the menu opens with their full name.
-  const { fullName, email, role } = useStaffAuth();
+  const { fullName, email, role, photoPath } = useStaffAuth();
   const userInitials = initialsFor(fullName, email);
   const userName = displayNameFor(fullName, email);
   const roleLabel = role ? (ROLE_LABELS[role] || role) : '';
@@ -310,7 +311,7 @@ export default function AppShell({ children, sidebar }) {
                 title={userName || undefined}
                 onClick={() => setAccountOpen(o => !o)}
               >
-                {userInitials}
+                {photoPath ? <StaffAvatar name={fullName} email={email} photoPath={photoPath} size={30} /> : userInitials}
               </button>
               {accountOpen && (
                 <div className="shell-account-menu" role="menu">

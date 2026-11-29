@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { contractPathFor } from '../lib/constants';
 import { fmtMoneyLoose as fmtMoney } from '../lib/format';
+import { timelineExtras } from '../lib/portalTimeline';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -10,6 +11,7 @@ function fmtDate(v) {
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 function badgeLabel(e) {
+  if (e.upcoming) return 'Coming up';
   if (e.kind === 'invoice') return 'Payment due';
   return e.needsAction ? 'Action needed' : 'New';
 }
@@ -23,6 +25,7 @@ export default function PortalFeed({ job }) {
   const [selections, setSelections] = useState([]);
   const [changeOrders, setChangeOrders] = useState([]);
   const [draws, setDraws] = useState([]);
+  const [extras, setExtras] = useState({ approval: null, payments: [], punchItems: [], warranty: null });
 
   useEffect(() => {
     if (!job?.id) return;
@@ -39,12 +42,21 @@ export default function PortalFeed({ job }) {
       supabase.from('invoices').select('*').eq('job_id', job.id).neq('status', 'not_sent')
         .order('created_at', { ascending: false }).then(({ data }) => { if (data) setDraws(data); });
 
-    loadUpdates(); loadSelections(); loadChangeOrders(); loadDraws();
+    // Each of these stays empty if its table cannot be read.
+    const loadExtras = () => Promise.all([
+      supabase.from('estimate_approvals').select('approved_at').eq('job_id', job.id).eq('status', 'active').maybeSingle(),
+      supabase.from('payments').select('*').eq('job_id', job.id),
+      supabase.from('punch_items').select('*').eq('job_id', job.id).eq('customer_visible', true),
+      supabase.from('warranties').select('*').eq('job_id', job.id).maybeSingle(),
+    ]).then(([a, p, i, w]) => setExtras({ approval: a.data || null, payments: p.data || [], punchItems: i.data || [], warranty: w.data || null }));
+
+    loadUpdates(); loadSelections(); loadChangeOrders(); loadDraws(); loadExtras();
     const channel = supabase.channel(`portal-feed-${job.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'job_updates', filter: `job_id=eq.${job.id}` }, loadUpdates)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'material_selections', filter: `job_id=eq.${job.id}` }, loadSelections)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'change_orders', filter: `job_id=eq.${job.id}` }, loadChangeOrders)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `job_id=eq.${job.id}` }, loadDraws)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `job_id=eq.${job.id}` }, () => { loadDraws(); loadExtras(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'punch_items', filter: `job_id=eq.${job.id}` }, loadExtras)
       .subscribe();
     return () => supabase.removeChannel(channel);
   }, [job?.id]);
@@ -63,7 +75,7 @@ export default function PortalFeed({ job }) {
       id: 'estimate',
       at: job.proposal_sent_at,
       label: 'Estimate',
-      href: `/jobs/${job.id}/proposal`,
+      href: `/jobs/${job.id}/proposal?view=document`,
       isNew: !job.proposal_viewed_at,
     });
   }
@@ -140,10 +152,15 @@ export default function PortalFeed({ job }) {
     });
   }
 
+  entries.push(...timelineExtras({ job, ...extras }));
   entries.sort((a, b) => new Date(b.at) - new Date(a.at));
 
-  const highlighted = entries.filter(e => e.isNew || e.needsAction);
-  const rest = entries.filter(e => !e.isNew && !e.needsAction);
+  const highlighted = entries.filter(e => e.isNew || e.needsAction || e.upcoming)
+    // Next dates first, soonest at the top.
+    .sort((a, b) => (a.upcoming && b.upcoming ? new Date(a.at) - new Date(b.at) : 0));
+  const rest = entries.filter(e => !e.isNew && !e.needsAction && !e.upcoming);
+  // Portal pages open in place; documents open in a new tab as before.
+  const target = e => (e.href.startsWith('/customerportal') ? {} : { target: '_blank', rel: 'noopener noreferrer' });
 
   return (
     <div className="dash-section portal-feed">
@@ -154,7 +171,7 @@ export default function PortalFeed({ job }) {
       )}
 
       {highlighted.map(e => (
-        <a key={e.id} href={e.href} target="_blank" rel="noopener noreferrer" className={`portal-feed-item portal-feed-item-new ${variantClass(e)}`}>
+        <a key={e.id} href={e.href} {...target(e)} className={`portal-feed-item portal-feed-item-new ${variantClass(e)}`}>
           <span className="portal-feed-tag">{badgeLabel(e)}</span>
           <span className="portal-feed-label">{e.label}</span>
           {e.sub && <span className="portal-feed-sub">{e.sub}</span>}
@@ -166,7 +183,7 @@ export default function PortalFeed({ job }) {
         <>
           {highlighted.length > 0 && <div className="portal-feed-divider">Earlier</div>}
           {rest.map(e => (
-            <a key={e.id} href={e.href} target="_blank" rel="noopener noreferrer" className="portal-feed-item">
+            <a key={e.id} href={e.href} {...target(e)} className="portal-feed-item">
               <span className="portal-feed-label">{e.label}</span>
               {e.sub && <span className="portal-feed-sub">{e.sub}</span>}
               <span className="portal-feed-date">{fmtDate(e.at)}</span>

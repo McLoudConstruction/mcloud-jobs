@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { RFP_STATUS_LABELS } from '../lib/constants';
 import { buildRfpEmail } from '../lib/emailTemplates';
 import PopupModal from './PopupModal';
+import { authedFetch } from '../lib/aiFetch';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -195,7 +196,7 @@ function NewRfpForm({ jobId, session, projectAddress, onBack, onCreated }) {
           description: description.trim() || null,
           projectAddress,
         });
-        await fetch('/api/send-email', {
+        await authedFetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: company.contact_email, subject, html, text, category: 'rfp_sent', jobId, sentBy: session?.user?.email || null }),

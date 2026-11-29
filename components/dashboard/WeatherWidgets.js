@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import ScrollerWithArrows from './ScrollerWithArrows';
+import { authedFetch } from '../../lib/aiFetch';
 
 // Shared forecast fetch, used by the weather ribbon.
 export function useCompanyForecast() {
@@ -10,7 +11,7 @@ export function useCompanyForecast() {
 
   useEffect(() => {
     let mounted = true;
-    fetch('/api/weather/forecast')
+    authedFetch('/api/weather/forecast')
       .then(res => res.json())
       .then(data => {
         if (!mounted) return;

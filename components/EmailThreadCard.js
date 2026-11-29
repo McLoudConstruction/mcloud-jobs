@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { authedFetch } from '../lib/aiFetch';
 
 function fmtDate(v) {
   if (!v) return '';
@@ -40,7 +41,7 @@ export default function EmailThreadCard({ jobId, job }) {
     setSending(true);
     setError('');
     try {
-      const res = await fetch('/api/send-email', {
+      const res = await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to, subject, text: body, html: body.replace(/\n/g, '<br>'), category: 'job_email', jobId }),

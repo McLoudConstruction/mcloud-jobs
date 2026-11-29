@@ -203,7 +203,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit }) {
   useEffect(() => {
     if (phases.length === 0) { setWeatherFlags({}); setWeatherCheckedThrough(null); return; }
     let mounted = true;
-    fetch(`/api/jobs/${jobId}/weather-flags`)
+    authedFetch(`/api/jobs/${jobId}/weather-flags`)
       .then(res => res.json())
       .then(data => {
         if (!mounted) return;
