@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { buildStaffInviteEmail } from '../../../../lib/emailTemplates';
 import { ROLES, ROLE_LABELS } from '../../../../lib/permissions';
 import { sendMail } from '../../../../lib/sendMail';
+import { staffSignInLink } from '../../../../lib/staffAccounts';
 
 function serviceClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -85,17 +86,13 @@ export async function POST(request) {
       if (error) return Response.json({ error: error.message }, { status: 500 });
     } else if (action === 'resend_invite') {
       const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://jobs.mcloudconstruction.com'}/login`;
-      const { data: linkData, error: linkError } = await service.auth.admin.generateLink({
-        type: 'invite',
-        email: targetRow.email,
-        options: { redirectTo, data: { full_name: targetRow.full_name } },
-      });
-      if (linkError) return Response.json({ error: linkError.message }, { status: 500 });
+      const link = await staffSignInLink(service, { email: targetRow.email, fullName: targetRow.full_name, redirectTo });
+      if (link.error) return Response.json({ error: link.error }, { status: 500 });
 
       const { subject, html, text } = buildStaffInviteEmail({
         fullName: targetRow.full_name,
         roleLabel: ROLE_LABELS[targetRow.role],
-        actionLink: linkData.properties.action_link,
+        actionLink: link.actionLink,
       });
       await sendMail({ to: targetRow.email, subject, html, text, sensitive: true, category: 'staff_invite' });
     } else {

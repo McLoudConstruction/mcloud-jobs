@@ -1,4 +1,6 @@
+import { randomUUID } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import { prepareStaffLogin } from '../../../../lib/staffAccounts';
 import { buildStaffInviteEmail } from '../../../../lib/emailTemplates';
 import { ROLES, ROLE_LABELS } from '../../../../lib/permissions';
 import { logCommunication } from '../../../../lib/logCommunication';
@@ -20,8 +22,8 @@ export async function POST(request) {
       return Response.json({ error: 'Server not configured (missing SUPABASE_SERVICE_ROLE_KEY).' }, { status: 500 });
     }
 
-    const { accessToken, email, fullName, role, method, tempPassword } = await request.json();
-    if (!accessToken || !email || !fullName || !role || !method) {
+    const { accessToken, email, fullName, role, method, tempPassword, confirmExisting } = await request.json();
+    if (!accessToken || !email?.trim() || !fullName || !role || !method) {
       return Response.json({ error: 'Missing required fields.' }, { status: 400 });
     }
     if (!ROLES.includes(role)) {
@@ -47,68 +49,56 @@ export async function POST(request) {
       return Response.json({ error: 'Only an Owner can add staff accounts.' }, { status: 403 });
     }
 
-    let userId;
-
-    if (method === 'temp_password') {
-      const { data: created, error: createError } = await service.auth.admin.createUser({
-        email,
-        password: tempPassword,
-        email_confirm: true,
-        app_metadata: { role: 'admin' },
-        user_metadata: { full_name: fullName },
-      });
-      if (createError) {
-        if (/already\s+(?:been\s+)?registered|already exists/i.test(createError.message || '')) {
-          return Response.json({ error: 'A user with that email already exists.' }, { status: 409 });
-        }
-        return Response.json({ error: createError.message }, { status: 500 });
-      }
-      userId = created.user.id;
-    } else {
-      const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://jobs.mcloudconstruction.com'}/login`;
-      const { data: linkData, error: linkError } = await service.auth.admin.generateLink({
-        type: 'invite',
-        email,
-        options: { redirectTo, data: { full_name: fullName } },
-      });
-      if (linkError) {
-        if (/already\s+(?:been\s+)?registered|already exists/i.test(linkError.message || '')) {
-          return Response.json({ error: 'A user with that email already exists.' }, { status: 409 });
-        }
-        return Response.json({ error: linkError.message }, { status: 500 });
-      }
-      userId = linkData.user.id;
-
-      // Invite emails go out through sendMail() — Resend when configured,
-      // SMTP as a fallback — rather than Supabase's rate-limited built-in
-      // mailer or a hand-rolled SMTP-only send. Same reasoning as the
-      // customer portal invite route.
-      await service.auth.admin.updateUserById(userId, { app_metadata: { role: 'admin' } });
-
-      const { subject, html, text } = buildStaffInviteEmail({
-        fullName,
-        roleLabel: ROLE_LABELS[role],
-        actionLink: linkData.properties.action_link,
-      });
-      try {
-        const { provider } = await sendMail({ to: email, subject, html, text, sentBy: caller.email, sensitive: true, category: 'staff_invite' });
-        await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'sent', provider });
-      } catch (sendErr) {
-        await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'failed', errorMessage: sendErr.message, provider: 'unknown' });
-        throw sendErr;
-      }
+    const cleanEmail = email.trim().toLowerCase();
+    const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://jobs.mcloudconstruction.com'}/login`;
+    const login = await prepareStaffLogin(service, {
+      email: cleanEmail,
+      fullName,
+      method,
+      tempPassword,
+      redirectTo,
+      confirmExisting: confirmExisting === true,
+      randomPassword: `${randomUUID()}Aa1!`,
+    });
+    if (!login.ok) {
+      return Response.json({ error: login.error, needsConfirm: login.needsConfirm || false }, { status: login.status });
     }
+    const { userId } = login;
 
+    // The staff record is saved before the email goes out, so a mail failure
+    // leaves a visible account with a Resend invite button rather than a
+    // hidden login.
     const { error: insertError } = await service.from('staff_users').insert({
       id: userId,
-      email,
+      email: cleanEmail,
       full_name: fullName,
       role,
       status: method === 'temp_password' ? 'active' : 'invited',
       invited_by: caller.id,
     });
     if (insertError) {
-      return Response.json({ error: `Account created but failed to save staff record: ${insertError.message}` }, { status: 500 });
+      // Only remove a login this request created. An existing one stays.
+      if (login.isNew) await service.auth.admin.deleteUser(userId);
+      return Response.json({ error: `Could not save the staff record: ${insertError.message}` }, { status: 500 });
+    }
+
+    if (method === 'email_invite') {
+      // Invite emails go out through sendMail() — Resend when configured,
+      // SMTP as a fallback — rather than Supabase's rate-limited built-in
+      // mailer or a hand-rolled SMTP-only send. Same reasoning as the
+      // customer portal invite route.
+      const { subject, html, text } = buildStaffInviteEmail({
+        fullName,
+        roleLabel: ROLE_LABELS[role],
+        actionLink: login.actionLink,
+      });
+      try {
+        const { provider } = await sendMail({ to: cleanEmail, subject, html, text, sentBy: caller.email, sensitive: true, category: 'staff_invite' });
+        await logCommunication({ category: 'staff_invite', toEmail: cleanEmail, subject, sentBy: caller.email, status: 'sent', provider });
+      } catch (sendErr) {
+        await logCommunication({ category: 'staff_invite', toEmail: cleanEmail, subject, sentBy: caller.email, status: 'failed', errorMessage: sendErr.message, provider: 'unknown' });
+        return Response.json({ success: true, userId, warning: `Account added, but the invite email failed: ${sendErr.message}. Use Resend invite to try again.` });
+      }
     }
 
     return Response.json({ success: true, userId });

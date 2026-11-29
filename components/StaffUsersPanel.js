@@ -46,7 +46,11 @@ export default function StaffUsersPanel({ session }) {
       body: JSON.stringify({ accessToken: session.access_token, ...body }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    if (!res.ok) {
+      const err = new Error(data.error || 'Something went wrong.');
+      err.needsConfirm = data.needsConfirm;
+      throw err;
+    }
     return data;
   }
 
@@ -55,14 +59,23 @@ export default function StaffUsersPanel({ session }) {
     setError('');
     setBusy(true);
     try {
-      await callApi('/api/staff/invite', {
+      const body = {
         email: email.trim(),
         fullName: fullName.trim(),
         role,
         method,
         tempPassword: method === 'temp_password' ? tempPassword : undefined,
-      });
-      setNote(method === 'email_invite' ? `Invite sent to ${email}.` : `Account created for ${email}. Share the password with them directly.`);
+      };
+      let result;
+      try {
+        result = await callApi('/api/staff/invite', body);
+      } catch (err) {
+        if (!err.needsConfirm) throw err;
+        if (!confirm(`${err.message}\n\nAdd it as staff?`)) return;
+        result = await callApi('/api/staff/invite', { ...body, confirmExisting: true });
+      }
+      if (result.warning) setError(result.warning);
+      else setNote(method === 'email_invite' ? `Invite sent to ${email}.` : `Account created for ${email}. Share the password with them directly.`);
       setFullName(''); setEmail(''); setRole('project_manager'); setMethod('email_invite'); setTempPassword('');
       setFormOpen(false);
       await load();
