@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { ROLES, ROLE_LABELS } from '../lib/permissions';
+import { botLoginFor, isBotLogin } from '../lib/botLogin';
 
 const STATUS_LABELS = { active: 'Active', invited: 'Invite sent', disabled: 'Disabled' };
 
@@ -64,7 +65,7 @@ export default function StaffUsersPanel({ session }) {
         fullName: fullName.trim(),
         role,
         method,
-        tempPassword: method === 'temp_password' ? tempPassword : undefined,
+        tempPassword: method === 'email_invite' ? undefined : tempPassword,
       };
       let result;
       try {
@@ -75,11 +76,12 @@ export default function StaffUsersPanel({ session }) {
         result = await callApi('/api/staff/invite', { ...body, confirmExisting: true });
       }
       if (result.warning) setError(result.warning);
+      else if (method === 'bot') setNote(`Bot account created. It signs in as ${result.email} with the password you set.`);
       else setNote(method === 'email_invite' ? `Invite sent to ${email}.` : `Account created for ${email}. Share the password with them directly.`);
       setFullName(''); setEmail(''); setRole('project_manager'); setMethod('email_invite'); setTempPassword('');
       setFormOpen(false);
       await load();
-      setTimeout(() => setNote(''), 5000);
+      if (method !== 'bot') setTimeout(() => setNote(''), 5000);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -209,31 +211,39 @@ export default function StaffUsersPanel({ session }) {
               <label>Full name</label>
               <input value={fullName} onChange={e => setFullName(e.target.value)} required />
             </div>
-            <div>
-              <label>Email</label>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
-            </div>
+            {method === 'bot' ? (
+              <div>
+                <label>Sign-in name (made from the full name)</label>
+                <input value={botLoginFor(fullName) || ''} readOnly />
+              </div>
+            ) : (
+              <div>
+                <label>Email</label>
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+              </div>
+            )}
           </div>
           <div className="two-col" style={{ marginTop: 10 }}>
             <div>
               <label>Role</label>
               <select value={role} onChange={e => setRole(e.target.value)}>
-                {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                {ROLES.filter(r => method !== 'bot' || r !== 'owner').map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
             </div>
             <div>
               <label>Account setup</label>
-              <select value={method} onChange={e => setMethod(e.target.value)}>
+              <select value={method} onChange={e => { setMethod(e.target.value); if (e.target.value === 'bot' && role === 'owner') setRole('project_manager'); }}>
                 <option value="email_invite">Email them a sign-up link</option>
                 <option value="temp_password">Set a temporary password myself</option>
+                <option value="bot">Bot account (no email)</option>
               </select>
             </div>
           </div>
-          {method === 'temp_password' && (
+          {method !== 'email_invite' && (
             <div style={{ marginTop: 10 }}>
-              <label>Temporary password</label>
+              <label>{method === 'bot' ? 'Password' : 'Temporary password'}</label>
               <input type="text" value={tempPassword} onChange={e => setTempPassword(e.target.value)} minLength={6} required placeholder="At least 6 characters" />
-              <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 4 }}>You'll need to share this with them yourself — it won't be emailed.</div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 4 }}>{method === 'bot' ? 'Give this and the sign-in name to the bot.' : "You'll need to share this with them yourself. It won't be emailed."}</div>
             </div>
           )}
           <div className="section-actions" style={{ marginTop: 14, marginBottom: 0 }}>
@@ -255,7 +265,7 @@ export default function StaffUsersPanel({ session }) {
               </div>
 
               <select value={member.role} onChange={e => handleSetRole(member, e.target.value)} style={{ minWidth: 150 }}>
-                {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                {ROLES.filter(r => r !== 'owner' || !isBotLogin(member.email)).map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
 
               <span

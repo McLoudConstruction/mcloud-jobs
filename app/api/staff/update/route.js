@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { buildStaffInviteEmail } from '../../../../lib/emailTemplates';
 import { ROLES, ROLE_LABELS } from '../../../../lib/permissions';
 import { sendMail } from '../../../../lib/sendMail';
+import { isBotLogin } from '../../../../lib/botLogin';
 import { staffSignInLink } from '../../../../lib/staffAccounts';
 
 function serviceClient() {
@@ -55,6 +56,9 @@ export async function POST(request) {
     if (action === 'set_role') {
       if (!ROLES.includes(role)) {
         return Response.json({ error: 'Not a valid role.' }, { status: 400 });
+      }
+      if (role === 'owner' && isBotLogin(targetRow.email)) {
+        return Response.json({ error: 'A bot cannot be an Owner.' }, { status: 400 });
       }
       const { error } = await service.from('staff_users').update({ role }).eq('id', targetUserId);
       if (error) return Response.json({ error: error.message }, { status: 500 });

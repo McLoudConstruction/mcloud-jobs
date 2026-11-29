@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import { botLoginFor, isBotLogin } from '../../../../lib/botLogin';
 import { prepareStaffLogin } from '../../../../lib/staffAccounts';
 import { buildStaffInviteEmail } from '../../../../lib/emailTemplates';
 import { ROLES, ROLE_LABELS } from '../../../../lib/permissions';
@@ -22,18 +23,26 @@ export async function POST(request) {
       return Response.json({ error: 'Server not configured (missing SUPABASE_SERVICE_ROLE_KEY).' }, { status: 500 });
     }
 
-    const { accessToken, email, fullName, role, method, tempPassword, confirmExisting } = await request.json();
-    if (!accessToken || !email?.trim() || !fullName || !role || !method) {
+    const { accessToken, email: givenEmail, fullName, role, method, tempPassword, confirmExisting } = await request.json();
+    const isBot = method === 'bot';
+    const email = isBot ? botLoginFor(fullName) : givenEmail?.trim().toLowerCase();
+    if (!accessToken || !email || !fullName || !role || !method) {
       return Response.json({ error: 'Missing required fields.' }, { status: 400 });
     }
     if (!ROLES.includes(role)) {
       return Response.json({ error: 'Not a valid role.' }, { status: 400 });
     }
-    if (!['email_invite', 'temp_password'].includes(method)) {
+    if (!['email_invite', 'temp_password', 'bot'].includes(method)) {
       return Response.json({ error: 'Not a valid setup method.' }, { status: 400 });
     }
-    if (method === 'temp_password' && (!tempPassword || tempPassword.length < 6)) {
-      return Response.json({ error: 'Temporary password needs to be at least 6 characters.' }, { status: 400 });
+    if (method !== 'email_invite' && (!tempPassword || tempPassword.length < 6)) {
+      return Response.json({ error: 'Password needs to be at least 6 characters.' }, { status: 400 });
+    }
+    if (isBot && role === 'owner') {
+      return Response.json({ error: 'A bot cannot be an Owner.' }, { status: 400 });
+    }
+    if (!isBot && isBotLogin(email)) {
+      return Response.json({ error: 'That address is reserved for bot accounts.' }, { status: 400 });
     }
 
     const asCaller = callerClient(accessToken);
@@ -49,12 +58,13 @@ export async function POST(request) {
       return Response.json({ error: 'Only an Owner can add staff accounts.' }, { status: 403 });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
     const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://jobs.mcloudconstruction.com'}/login`;
+    // A bot is set up like a temporary password account: active at once.
+    const setupMethod = isBot ? 'temp_password' : method;
     const login = await prepareStaffLogin(service, {
-      email: cleanEmail,
+      email,
       fullName,
-      method,
+      method: setupMethod,
       tempPassword,
       redirectTo,
       confirmExisting: confirmExisting === true,
@@ -70,10 +80,10 @@ export async function POST(request) {
     // hidden login.
     const { error: insertError } = await service.from('staff_users').insert({
       id: userId,
-      email: cleanEmail,
+      email,
       full_name: fullName,
       role,
-      status: method === 'temp_password' ? 'active' : 'invited',
+      status: setupMethod === 'temp_password' ? 'active' : 'invited',
       invited_by: caller.id,
     });
     if (insertError) {
@@ -93,15 +103,15 @@ export async function POST(request) {
         actionLink: login.actionLink,
       });
       try {
-        const { provider } = await sendMail({ to: cleanEmail, subject, html, text, sentBy: caller.email, sensitive: true, category: 'staff_invite' });
-        await logCommunication({ category: 'staff_invite', toEmail: cleanEmail, subject, sentBy: caller.email, status: 'sent', provider });
+        const { provider } = await sendMail({ to: email, subject, html, text, sentBy: caller.email, sensitive: true, category: 'staff_invite' });
+        await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'sent', provider });
       } catch (sendErr) {
-        await logCommunication({ category: 'staff_invite', toEmail: cleanEmail, subject, sentBy: caller.email, status: 'failed', errorMessage: sendErr.message, provider: 'unknown' });
+        await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'failed', errorMessage: sendErr.message, provider: 'unknown' });
         return Response.json({ success: true, userId, warning: `Account added, but the invite email failed: ${sendErr.message}. Use Resend invite to try again.` });
       }
     }
 
-    return Response.json({ success: true, userId });
+    return Response.json({ success: true, userId, email });
   } catch (err) {
     return Response.json({ error: err.message || 'Failed to add staff account.' }, { status: 500 });
   }
