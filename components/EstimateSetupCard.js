@@ -277,21 +277,21 @@ function KitDialog({ job, jobId, onClose, onDone }) {
   return (
     <PopupModal open onClose={busy ? () => {} : onClose} maxWidth={560}>
       <h3 style={{ marginTop: 0 }}>Apply a job type kit</h3>
-      <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <div className="pick-intro">
         A kit only adds. Anything you already typed stays. Save any open scope edits first.
       </div>
       {error && <div className="error-text" style={{ marginBottom: 10 }}>{error}</div>}
       {kits === null && <div className="empty-state">Loading kits…</div>}
       {kits?.length === 0 && <div className="empty-state">No kits yet. Run migration 185, or add one under Assemblies.</div>}
       {sorted.map(kit => (
-        <button key={kit.id} type="button" className="btn" disabled={!!busy} onClick={() => apply(kit)} style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 8, whiteSpace: 'normal' }}>
+        <button key={kit.id} type="button" className="pick-row" disabled={!!busy} onClick={() => apply(kit)}>
           <b>{kit.tier ? `${categoryLabel(kit.category)}: ${templateName(kit)}` : kit.label}</b>
           {kit.category === suggested && <span className="badge" style={{ background: '#9b773d', marginLeft: 8 }}>Suggested</span>}
-          {kit.description && <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-soft)' }}>{kit.description}</span>}
-          {busy === kit.id && <span style={{ display: 'block', fontSize: 12 }}>Applying…</span>}
+          {kit.description && <span className="pick-row-detail">{kit.description}</span>}
+          {busy === kit.id && <span className="pick-row-detail">Applying…</span>}
         </button>
       ))}
-      <Link href={appHref('assemblies')} style={{ fontSize: 12 }}>Manage kits →</Link>
+      <Link href={appHref('assemblies')} style={{ fontSize: 14, textDecoration: 'underline' }}>Manage kits →</Link>
     </PopupModal>
   );
 }
@@ -335,9 +335,9 @@ function CopyDialog({ job, jobId, onClose, onDone }) {
       {error && <div className="error-text" style={{ margin: '10px 0' }}>{error}</div>}
       <div style={{ marginTop: 10 }}>
         {rows.map(r => (
-          <button key={r.id} type="button" className="btn" disabled={busy} onClick={() => copy(r)} style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6, whiteSpace: 'normal' }}>
+          <button key={r.id} type="button" className="pick-row" disabled={busy} onClick={() => copy(r)}>
             <b>{r.customer_name || 'Unnamed'}</b> · {r.job_type || 'Project'}
-            <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-soft)' }}>{[r.project_number || r.estimate_number, r.project_address].filter(Boolean).join(' · ')}</span>
+            <span className="pick-row-detail">{[r.project_number || r.estimate_number, r.project_address].filter(Boolean).join(' · ')}</span>
           </button>
         ))}
         {!rows.length && <div className="empty-state">No matching projects.</div>}
