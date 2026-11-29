@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { getForecastForCompany, getForecastForJob, WeatherConfigError } from '../../../../lib/integrations/weatherClient';
+import { blockNonStaff } from '../../../../lib/staffGuard';
 
 // Any signed-in staff member can view weather — same reasoning as the
 // existing /api/weather route: it's not sensitive data, it just requires
 // an owner to have saved an OpenWeatherMap API key first.
 export async function GET(request) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   const url = new URL(request.url);
   const jobId = url.searchParams.get('jobId');
   const debug = url.searchParams.get('debug') === '1';

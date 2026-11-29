@@ -9,6 +9,7 @@ import { useSettings } from '../../../../../lib/useSettings';
 import DocBackLink from '../../../../../components/DocBackLink';
 import { jobHref } from '../../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
+import { authedFetch } from '../../../../../lib/aiFetch';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -79,7 +80,7 @@ export default function WorkOrderDocumentPage() {
       </div>`;
       const text = `Attached is a work order from McLoud Construction for project #${job.project_number} (${job.project_address || ''}). Please reach out with any questions.\n\nKind Regards,\nStachys — McLoud Construction`;
 
-      const res = await fetch('/api/send-email', {
+      const res = await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

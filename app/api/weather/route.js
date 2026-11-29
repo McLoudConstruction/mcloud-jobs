@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient } from '../../../lib/supabaseAdmin';
 import { decrypt } from '../../../lib/integrations/crypto';
+import { blockNonStaff } from '../../../lib/staffGuard';
 
 // Any signed-in staff member can view weather — it's not sensitive data,
 // same as the other dashboard widgets. Requires an owner to have saved
 // an OpenWeatherMap API key in Settings → Integrations first.
 export async function GET(request) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   const url = new URL(request.url);
   const zip = url.searchParams.get('zip');
   const lat = url.searchParams.get('lat');

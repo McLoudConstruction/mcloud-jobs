@@ -9,6 +9,7 @@ import StaffUsersPanel from '../../components/StaffUsersPanel';
 import BotKeysPanel from '../../components/BotKeysPanel';
 import ConsultAvailabilityPanel from '../../components/ConsultAvailabilityPanel';
 import AccountPanel from '../../components/AccountPanel';
+import ClientDocumentsCard from '../../components/ClientDocumentsCard';
 import CommunicationsLogPanel from '../../components/CommunicationsLogPanel';
 import BackfillPortalInvitesPanel from '../../components/BackfillPortalInvitesPanel';
 import ColorField from '../../components/ColorField';
@@ -20,7 +21,7 @@ import { deriveThemeAccents } from '../../lib/deriveAccent';
 import { DASHBOARD_WIDGET_LABELS, DASHBOARD_ORDER } from '../../lib/dashboardWidgets';
 import { settingsHref } from '../../lib/links';
 
-const SETTINGS_TABS = ['Cosmetic', 'Dashboard', 'Automation', 'Integrations', 'Consultations', 'Email Templates', 'Communications Log', 'Users', 'Bots', 'Account'];
+const SETTINGS_TABS = ['Cosmetic', 'Client Documents', 'Dashboard', 'Automation', 'Integrations', 'Consultations', 'Email Templates', 'Communications Log', 'Users', 'Bots', 'Account'];
 
 // Google/Microsoft/QuickBooks: real OAuth — "Connect" opens the
 // provider's login screen. Google & Microsoft power two-way calendar
@@ -299,6 +300,7 @@ function SettingsPageInner() {
         </div>
 
         {tab === 'Account' && <AccountPanel />}
+        {tab === 'Client Documents' && <ClientDocumentsCard />}
 
         {tab === 'Cosmetic' && (
         <>
@@ -508,7 +510,7 @@ function SettingsPageInner() {
 
         {tab === 'Email Templates' && <EmailTemplatesCard />}
 
-        {tab !== 'Email Templates' && tab !== 'Bots' && (
+        {tab !== 'Email Templates' && tab !== 'Bots' && tab !== 'Client Documents' && (
         <div className="section-actions" style={{ marginBottom: 20 }}>
           <button className="btn btn-primary" onClick={saveAll} disabled={saving}>{saving ? 'Saving…' : 'Save all settings'}</button>
           {tab === 'Cosmetic' && <button className="btn" onClick={resetToDefault}>Reset colors to default</button>}

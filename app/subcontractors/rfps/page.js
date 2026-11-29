@@ -6,6 +6,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import AppShell from '../../../components/AppShell';
 import { RFP_STATUS_LABELS, projectLabel } from '../../../lib/constants';
 import { buildRfpEmail } from '../../../lib/emailTemplates';
+import { authedFetch } from '../../../lib/aiFetch';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -180,7 +181,7 @@ function NewRfpModal({ jobs, companies, session, onClose, onCreated }) {
           description: description.trim() || null,
           projectAddress,
         });
-        await fetch('/api/send-email', {
+        await authedFetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: company.contact_email, subject, html, text, category: 'rfp_sent', jobId, sentBy: session?.user?.email || null }),

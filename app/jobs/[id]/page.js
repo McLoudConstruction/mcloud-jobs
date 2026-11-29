@@ -45,6 +45,10 @@ import NotificationSettingsCard from '../../../components/NotificationSettingsCa
 import CustomerInfoCard from '../../../components/CustomerInfoCard';
 import ProjectInfoCard from '../../../components/ProjectInfoCard';
 import ScopeCard from '../../../components/ScopeCard';
+import EstimateSetupCard from '../../../components/EstimateSetupCard';
+import EstimateActivityCard from '../../../components/EstimateActivityCard';
+import { useSettings } from '../../../lib/useSettings';
+import { effectiveTerms, invoiceDrafts } from '../../../lib/paymentTerms';
 import ScheduleCard from '../../../components/ScheduleCard';
 import NewEventModal from '../../../components/NewEventModal';
 import ScheduleDelayCard from '../../../components/ScheduleDelayCard';
@@ -63,6 +67,7 @@ import WarrantyCard from '../../../components/WarrantyCard';
 import BlackoutDatesCard from '../../../components/BlackoutDatesCard';
 import PlansPanel from '../../../components/PlansPanel';
 import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDestination } from '../../../lib/links';
+import { attachCost } from '../../../lib/costFields';
 
 // What the "+" button (phone) and the Quick actions menu (computer) offer, in this
 // order. One flat list, not regrouped by the stage the job is in.
@@ -169,6 +174,9 @@ export default function JobDetailPage() {
   const router = useRouter();
 
   const [job, setJob] = useState(null);
+  // Remounts the estimate editors after a kit or copied estimate writes to the job.
+  const [estimateRev, setEstimateRev] = useState(0);
+  const { settings } = useSettings();
   const [updates, setUpdates] = useState([]);
   const [changeOrders, setChangeOrders] = useState([]);
   const [flash, setFlash] = useState('');
@@ -339,7 +347,7 @@ export default function JobDetailPage() {
         supabase.from('job_financials').select('contract_price, invoice_amount, invoice_status, priced_at').eq('job_id', id).maybeSingle(),
       ]);
       if (error || !data) throw error || new Error('Job not found');
-      const merged = { ...data, ...financials };
+      const merged = { ...(await attachCost('job', data)), ...financials };
       setJob(merged);
       setOfflineViewing(null);
       cacheJobPatch(id, { job: merged });
@@ -478,18 +486,12 @@ export default function JobDetailPage() {
     if (next === 'approved' && job.contract_price) {
       const { data: existing } = await supabase.from('invoices').select('id').eq('job_id', id).limit(1);
       if (!existing || existing.length === 0) {
-        // Rounded to the cent on both sides — contract_price itself is
-        // rounded at the source now (see EstimateTab.js), but floating-
-        // point subtraction can still reintroduce a fraction-of-a-cent
-        // artifact here (e.g. 100.10 - 50.05 = 50.04999999999999 in JS),
-        // and this also protects against any already-saved contract
-        // price from before that fix.
+        // One invoice per payment in this estimate's terms (or the company
+        // default), rounded so they add up to the contract price exactly.
         const total = Math.round(parseFloat(job.contract_price) * 100) / 100;
-        const half = Math.round((total / 2) * 100) / 100;
-        await supabase.from('invoices').insert([
-          { job_id: id, description: 'Invoice 1 — Deposit', amount: half, status: 'not_sent' },
-          { job_id: id, description: 'Invoice 2 — Final Payment', amount: Math.round((total - half) * 100) / 100, status: 'not_sent' },
-        ]);
+        const drafts = invoiceDrafts(effectiveTerms(job, settings).terms, total);
+        const { error: invoiceError } = await supabase.from('invoices').insert(drafts.map(d => ({ job_id: id, ...d, status: 'not_sent' })));
+        if (invoiceError) setFlash(`The job was approved, but the invoices were not created: ${invoiceError.message}`);
       }
     }
   }
@@ -821,8 +823,10 @@ export default function JobDetailPage() {
         {/* ------------------------------ SELL ------------------------------ */}
         {tab === 'Sell' && section === 'scope' && (
           <>
-            <ScopeCard job={job} jobId={id} onSave={saveJob} />
-            <TermsCard job={job} onSave={saveJob} />
+            <EstimateActivityCard job={job} jobId={id} onChanged={loadJob} />
+            <EstimateSetupCard job={job} jobId={id} onSave={saveJob} onApplied={async () => { await loadJob(); setEstimateRev(r => r + 1); }} />
+            <ScopeCard key={`scope-${estimateRev}`} job={job} jobId={id} onSave={saveJob} />
+            <TermsCard key={`terms-${estimateRev}`} job={job} onSave={saveJob} />
           </>
         )}
 
@@ -832,7 +836,7 @@ export default function JobDetailPage() {
 
         {tab === 'Sell' && section === 'pricing' && (
           <EstimateTab job={job} jobId={id} section="pricing">
-            <PriceCard job={job} onSave={saveJob} />
+            <PriceCard job={job} jobId={id} onSave={saveJob} />
           </EstimateTab>
         )}
 

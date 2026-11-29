@@ -17,6 +17,7 @@ import { canAccessPath } from '../../lib/permissions';
 import { STAGE_ORDER, STAGE_LABELS, phaseForStage, formattedProjectNumber } from '../../lib/constants';
 import { flattenJobFinancials, isChangeOrderAccepted } from '../../lib/jobFinancials';
 import { appHref } from '../../lib/links';
+import { authedFetch } from '../../lib/aiFetch';
 
 function fmtMoney(n) {
   if (!n) return '$0';
@@ -180,7 +181,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!session) return;
     let mounted = true;
-    fetch('/api/dashboard/weather-risk')
+    authedFetch('/api/dashboard/weather-risk')
       .then(res => res.json())
       .then(data => { if (mounted && !data.error) setWeatherRisk(data); })
       .catch(() => {});

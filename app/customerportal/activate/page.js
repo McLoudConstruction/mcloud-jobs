@@ -2,7 +2,9 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '../../../lib/supabaseClient';
-import { SUPPORT_EMAIL } from '../../../lib/constants';
+import { takeReturnPath } from '../../../lib/returnPath';
+import { useSettings } from '../../../lib/useSettings';
+import { companyProfile } from '../../../lib/companyProfile';
 
 export default function ActivatePage() {
   return (
@@ -16,6 +18,7 @@ function ActivatePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
+  const { settings } = useSettings();
 
   const [checking, setChecking] = useState(true);
   const [validation, setValidation] = useState(null); // { valid, email, reason }
@@ -73,7 +76,7 @@ function ActivatePageInner() {
       if (signInData?.session?.user?.id) {
         window.localStorage.setItem(`mcloud-portal-password-prompt-dismissed-${signInData.session.user.id}`, '1');
       }
-      router.replace('/customerportal/projects');
+      router.replace(takeReturnPath() || '/customerportal/projects');
     } catch (err) {
       setError(err.message);
       setSubmitting(false);
@@ -100,7 +103,7 @@ function ActivatePageInner() {
                   ? "This invite link has expired. Reach out and we'll send a new one."
                   : "We couldn't find that invite link. Reach out and we'll get you sorted."}
               </p>
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>Email Us</a>
+              <a href={`mailto:${companyProfile(settings).email}`} className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>Email Us</a>
             </>
           )}
         </div>

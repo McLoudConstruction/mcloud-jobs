@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useRouter } from 'next/navigation';
+import { saveReturnPath, takeReturnPath } from '../../lib/returnPath';
 
 export default function PortalLoginPage() {
   const router = useRouter();
@@ -13,9 +14,11 @@ export default function PortalLoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next) saveReturnPath(next);
     // If already signed in (e.g. clicked the magic link and landed here), go straight in.
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) router.replace('/customerportal/projects');
+      if (data.session) router.replace(takeReturnPath() || '/customerportal/projects');
     });
   }, [router]);
 
@@ -52,7 +55,7 @@ export default function PortalLoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) setError('Incorrect email or password, or a password hasn\'t been set up yet on this account.');
-    else router.replace('/customerportal/projects');
+    else router.replace(takeReturnPath() || '/customerportal/projects');
   }
 
   return (

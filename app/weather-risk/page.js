@@ -5,6 +5,7 @@ import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
 import { formattedProjectNumber } from '../../lib/constants';
 import { jobHref } from '../../lib/links';
+import { authedFetch } from '../../lib/aiFetch';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -19,7 +20,7 @@ export default function WeatherRiskPage() {
   useEffect(() => {
     if (!session) return;
     let mounted = true;
-    fetch('/api/dashboard/weather-risk')
+    authedFetch('/api/dashboard/weather-risk')
       .then(res => res.json())
       .then(json => {
         if (!mounted) return;

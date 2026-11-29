@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient } from '../../../lib/supabaseAdmin';
 import { decrypt } from '../../../lib/integrations/crypto';
+import { blockNonStaff } from '../../../lib/staffGuard';
 
 // Any signed-in staff member can search — this only returns public stock
 // photo results, nothing sensitive. Requires an owner to have saved an
 // Unsplash API key in Settings → Integrations first.
 export async function GET(request) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   const url = new URL(request.url);
   const q = url.searchParams.get('q');
   if (!q || !q.trim()) return NextResponse.json({ error: 'Search term is required.' }, { status: 400 });

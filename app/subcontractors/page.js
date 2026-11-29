@@ -21,6 +21,7 @@ import { buildSubInviteEmail, buildSubApplicationApprovedEmail, buildSubApplicat
 import { useCustomColumns, updateCustomFieldValue } from '../../lib/customColumns';
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { syncCompanyContact } from '../../lib/contactSync';
+import { authedFetch } from '../../lib/aiFetch';
 
 const DECLINE_REASONS = [
   'COI information is incorrect or incomplete',
@@ -361,7 +362,7 @@ export default function SubcontractorsPage() {
 
       const applyUrl = `${window.location.origin}/subcontractor-apply/${app.token}`;
       const { subject, html, text } = buildSubInviteEmail({ applyUrl, companyHint: applyCompanyHint.trim() });
-      const res = await fetch('/api/send-email', {
+      const res = await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to: applyEmail.trim(), subject, html, text, category: 'subcontractor_invite', sentBy: session?.user?.email || null }),
@@ -424,7 +425,7 @@ export default function SubcontractorsPage() {
       const toEmail = app.contact_email || app.invited_email;
       if (toEmail) {
         const { subject, html, text } = buildSubApplicationApprovedEmail({ companyName: app.company_name });
-        fetch('/api/send-email', {
+        authedFetch('/api/send-email', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: toEmail, subject, html, text, category: 'subcontractor_application_approved', sentBy: session?.user?.email || null }),
         }).catch(() => {});
@@ -452,7 +453,7 @@ export default function SubcontractorsPage() {
       const toEmail = app.contact_email || app.invited_email;
       if (toEmail) {
         const { subject, html, text } = buildSubApplicationDeclinedEmail({ companyName: app.company_name, reason });
-        fetch('/api/send-email', {
+        authedFetch('/api/send-email', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: toEmail, subject, html, text, category: 'subcontractor_application_declined', sentBy: session?.user?.email || null }),
         }).catch(() => {});

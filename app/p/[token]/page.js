@@ -1,40 +1,92 @@
 'use client';
+// The no-login estimate link. It can be read, compared and downloaded. Picks
+// and approval happen after signing in. A family link can also comment.
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import ProposalDocument from '../../../components/ProposalDocument';
-import EstimateAlternatesList from '../../../components/EstimateAlternatesList';
-import { generatePdfBase64, downloadPdf } from '../../../lib/generatePdf';
-import { projectNumber } from '../../../lib/constants';
-import { docFilename } from '../../../lib/docFilename';
+import { useParams, useRouter } from 'next/navigation';
+import Shell from '../../../components/estimate/Shell';
+import EstimateView from '../../../components/estimate/EstimateView';
+import ItemThread from '../../../components/estimate/ItemThread';
+import { useSelection } from '../../../components/estimate/useEstimate';
+import useEngagement from '../../../components/estimate/useEngagement';
+import BookCall from '../../../components/estimate/BookCall';
+import { useFamilyComments } from '../../../components/estimate/useComments';
+import { downloadEstimatePdf } from '../../../components/estimate/pdfActions';
+import { supabase } from '../../../lib/supabaseClient';
+import { signedPortalPath } from '../../../lib/portalHandoff';
 
-const STANDARD_EXCLUSIONS = [
-  'A deposit of 50% of the total project investment is due up front before work begins, with the remaining balance due per the agreed payment schedule.',
-  'Estimate valid for 30 days from the date above.',
-  'Pricing is based on visible conditions at the time of estimate. Concealed conditions discovered once work begins (moisture, structural, electrical, etc.) may require a change order.',
-  'Permit fees, if required, are not included and will be billed separately.',
-  'Homeowner is responsible for clearing the work area and relocating pets prior to each scheduled work day.',
-  'Material selections not specified in the scope of work are estimated using a standard allowance and may affect final pricing.',
-];
+const signInHref = path => `/customerportal?next=${encodeURIComponent(path)}`;
 
-function money(v) {
-  if (v === null || v === undefined || v === '') return '—';
-  return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+function Estimate({ doc, token, family }) {
+  const picks = useSelection({ doc, jobId: doc.jobId, save: false });
+  const comments = useFamilyComments({ token, enabled: family });
+  const [downloading, setDownloading] = useState(false);
+  const tracking = useEngagement({
+    ready: true,
+    send: events => fetch(`/api/public/share/${token}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }), keepalive: true }),
+  });
+
+  async function download() {
+    setDownloading(true);
+    try { tracking.onDownload(); await downloadEstimatePdf(doc); } catch (err) { alert(`The PDF could not be made: ${err.message}`); } finally { setDownloading(false); }
+  }
+
+  const trying = doc.open && (doc.choices.length > 0 || doc.options.length > 0);
+  const tryIt = trying ? 'Try any combination here to see the total. Nothing is saved from this link. ' : '';
+  return (
+    <Shell company={doc.company} actions={<button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>}>
+      <EstimateView
+        doc={doc}
+        picks={{ ...picks, save: false }}
+        onOpen={tracking.onOpen}
+        afterProject={family ? <div className="cx-notice" role="note">This was shared with you to look over. You can leave a comment on any item. Only the homeowner can make selections or approve.</div> : null}
+        lineExtra={comments ? line => (line.id ? <ItemThread item={{ kind: 'line', id: line.id, label: line.text }} comments={comments} count={comments.threads[line.id]?.length || 0} /> : null) : undefined}
+        itemExtra={comments ? item => <ItemThread item={item} comments={comments} /> : undefined}
+        nextSteps={family ? <p>{tryIt}Comments go to the homeowner and our office.</p> : (
+          <>
+            <p>{tryIt}To move forward, sign in to your customer portal with the email we sent your estimate to.</p>
+            <a className="cx-btn cx-btn-primary" href={signInHref(`/jobs/${doc.jobId}/proposal${doc.proposalId ? `/${doc.proposalId}` : ''}`)}>Sign in to continue</a>
+            <p className="cx-muted" style={{ marginTop: 14 }}>Questions? Call {doc.company.phone || 'us'} or email <a href={`mailto:${doc.company.email}`}>{doc.company.email}</a>.</p>
+            <BookCall token={token} company={doc.company} />
+          </>
+        )}
+      />
+    </Shell>
+  );
 }
 
-function OptionCard({ o }) {
+// After the contract is signed the link leads into the project portal.
+function Signed({ data }) {
+  const router = useRouter();
+  const path = signedPortalPath(data.jobId);
+  const [checking, setChecking] = useState(!data.family);
+
+  useEffect(() => {
+    if (data.family) return;
+    supabase.auth.getSession().then(async ({ data: auth }) => {
+      if (auth.session) {
+        const { data: job } = await supabase.from('jobs').select('id').eq('id', data.jobId).maybeSingle();
+        if (job) { router.replace(path); return; }
+      }
+      setChecking(false);
+    });
+  }, [data, path, router]);
+
+  const { company } = data;
   return (
-    <div style={{ padding: '14px 16px', borderRadius: 6, border: '1px solid #ded7c0', background: '#fdfcf8' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <span style={{ fontWeight: 600, fontSize: 13.5, color: '#1C1B19' }}>{o.label}</span>
-        <span style={{ fontWeight: 700, fontSize: 13.5, color: '#1C1B19', whiteSpace: 'nowrap' }}>{money(o.price)}</span>
-      </div>
-      {o.description && <div style={{ fontSize: 11.5, color: '#6b6350', marginTop: 4 }}>{o.description}</div>}
-      {(o.scope_items || []).length > 0 && (
-        <ul className="doc-list" style={{ marginTop: 8 }}>
-          {o.scope_items.map((it, i) => <li key={i}>{it.text}</li>)}
-        </ul>
+    <Shell company={company}>
+      {checking ? <p className="cx-center" role="status">Opening your project…</p> : (
+        <div className="cx-section">
+          <h1>This project is under contract</h1>
+          {data.family ? <p>The estimate you were sent is now closed.</p> : (
+            <>
+              <p>Your documents, schedule and updates are in your project portal. Sign in with the email we sent your estimate to and you will land on this project.</p>
+              <a className="cx-btn cx-btn-primary" href={signInHref(path)}>Sign in to your project</a>
+            </>
+          )}
+          <p className="cx-muted" style={{ marginTop: 14 }}>Questions? Call {company.phone || 'us'} or email <a href={`mailto:${company.email}`}>{company.email}</a>.</p>
+        </div>
       )}
-    </div>
+    </Shell>
   );
 }
 
@@ -42,82 +94,20 @@ export default function PublicProposalPage() {
   const { token } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     fetch(`/api/public/share/${token}`)
       .then(async res => {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error || 'This link is not valid.');
-        if (body.kind !== 'proposal') throw new Error('This link is not valid.');
+        if (body.kind !== 'proposal' && body.kind !== 'signed') throw new Error('This link is not valid.');
         setData(body);
       })
       .catch(err => setError(err.message));
   }, [token]);
 
-  async function download() {
-    setDownloading(true);
-    try {
-      const filename = docFilename(
-        data.proposalName ? `Estimate-${data.proposalName}` : 'Estimate',
-        data.job.customer_name
-      );
-      const base64 = await generatePdfBase64('doc-preview', filename);
-      downloadPdf(base64, filename);
-    } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
-    } finally {
-      setDownloading(false);
-    }
-  }
-
-  if (error) {
-    return <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-soft)', maxWidth: 480, margin: '0 auto' }}>{error}</div>;
-  }
-  if (!data) return null;
-
-  const { job } = data;
-  const number = projectNumber(job);
-  const extraTerms = (data.additionalTerms || []).filter(t => t.text && t.text.trim());
-  const terms = extraTerms.length || data.proposalName
-    ? extraTerms
-    : STANDARD_EXCLUSIONS.map(text => ({ text, standard: true }));
-  const tag = data.proposalName ? `#${number} — ${data.proposalName}` : `#${number}`;
-
-  const scopeOptionsSlot = data.isMulti ? (
-    <div style={{ display: 'grid', gap: 10 }}>
-      {data.options.map(o => <OptionCard key={o.id} o={o} />)}
-    </div>
-  ) : null;
-
-  return (
-    <div>
-      <div className="no-print doc-toolbar">
-        <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>McLoud Construction</span>
-        <button className="btn btn-primary btn-sm" onClick={download} disabled={downloading}>
-          {downloading ? 'Preparing…' : 'Download PDF'}
-        </button>
-      </div>
-
-      <ProposalDocument
-        docTag={tag}
-        footerLabel={`Project ${tag}`}
-        customerName={job.customer_name}
-        customerContact={job.customer_contact}
-        projectAddress={job.project_address}
-        description={job.description}
-        price={data.price}
-        scope={data.scope}
-        terms={terms}
-        materials={data.materials}
-        scopeOptionsSlot={scopeOptionsSlot}
-        alternatesSlot={<EstimateAlternatesList groups={data.alternates || []} readOnly />}
-      />
-
-      <div className="no-print" style={{ maxWidth: 780, margin: '24px auto 40px', padding: '0 16px', fontSize: 12.5, color: 'var(--ink-soft)', textAlign: 'center' }}>
-        Questions or ready to move forward? Reach us at{' '}
-        <a href="mailto:info@mcloudconstruction.com">info@mcloudconstruction.com</a>.
-      </div>
-    </div>
-  );
+  if (error) return <Shell><p className="cx-center" role="alert">{error}</p></Shell>;
+  if (!data) return <Shell><p className="cx-center" role="status">Opening your estimate…</p></Shell>;
+  if (data.kind === 'signed') return <Signed data={data} />;
+  return <Estimate doc={data.document} token={token} family={!!data.family} />;
 }

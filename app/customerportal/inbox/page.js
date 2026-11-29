@@ -80,6 +80,8 @@ export default function CustomerInboxPage() {
               {questions.map(q => (
                 <div className="update-entry" key={q.id}>
                   <div className="update-date">{fmtDate((q.created_at || '').slice(0, 10))}</div>
+                  {q.context_label && <div className="update-field-label">About: {q.context_label}</div>}
+                  {q.author_name && <div className="update-field-label">{q.author_name} (family link)</div>}
                   {q.sender === 'admin' ? (
                     <>
                       <div className="update-field-label">McLoud Construction</div>

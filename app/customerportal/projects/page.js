@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { takeReturnPath } from '../../../lib/returnPath';
 import { supabase } from '../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
 import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
@@ -12,6 +14,7 @@ import PortalFeed from '../../../components/PortalFeed';
 import PortalFieldProgress from '../../../components/PortalFieldProgress';
 import PortalPhotoFeed from '../../../components/PortalPhotoFeed';
 import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
+import SignedProjectCard from '../../../components/SignedProjectCard';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -43,6 +46,20 @@ export default function CustomerHomePage() {
   const { session, loading } = usePortalAuth();
   const { jobs, jobsLoaded, selectedJobId, setSelectedJobId, job } = useCustomerPortalJobs(session);
   const [passwordPromptOpen, setPasswordPromptOpen] = useState(false);
+  const router = useRouter();
+
+  // An old estimate link for a signed project lands here with that project.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('job');
+    if (wanted) window.localStorage.setItem('mcloud-portal-selected-job', wanted);
+  }, []);
+
+  // A sign in link lands here. Carry on to the page they were headed to.
+  useEffect(() => {
+    if (!session) return;
+    const next = takeReturnPath();
+    if (next) router.replace(next);
+  }, [session, router]);
 
   useEffect(() => {
     if (!session) return;
@@ -153,6 +170,8 @@ export default function CustomerHomePage() {
                 <div className="empty-state">Nothing on the calendar yet — we'll post a date here once your next visit is scheduled.</div>
               )}
             </div>
+
+            <SignedProjectCard job={job} />
 
             <PortalFieldProgress jobId={job.id} />
 

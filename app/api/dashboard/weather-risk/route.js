@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { getForecastForJob, WeatherConfigError } from '../../../../lib/integrations/weatherClient';
 import { findPhaseWeatherFlag } from '../../../../lib/weatherRules';
+import { blockNonStaff } from '../../../../lib/staffGuard';
 
 // Same "not yet knowable beyond ~8 days" limitation as the per-job
 // weather-flags route — see that route's comments for why.
-export async function GET() {
+export async function GET(request) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   const admin = getAdminClient();
 
   try {

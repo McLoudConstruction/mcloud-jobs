@@ -13,6 +13,8 @@
 // category meant another round of manually extending the list. An AI
 // classifier generalizes across categories without that maintenance.
 
+import { blockNonStaff } from '../../../../lib/staffGuard';
+
 function extractJson(text) {
   try {
     const parsed = JSON.parse(text);
@@ -30,6 +32,8 @@ function extractJson(text) {
 }
 
 export async function POST(request) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   try {
     const { pairs } = await request.json();
 

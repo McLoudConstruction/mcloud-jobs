@@ -1,7 +1,10 @@
 import { sendMail } from '../../../lib/sendMail';
 import { logCommunication } from '../../../lib/logCommunication';
+import { blockNonStaff } from '../../../lib/staffGuard';
 
 export async function POST(request) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   let body = {};
   try {
     body = await request.json();

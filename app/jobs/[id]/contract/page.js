@@ -12,6 +12,7 @@ import { generatePdfBase64, downloadPdf } from '../../../../lib/generatePdf';
 import { useSettings } from '../../../../lib/useSettings';
 import { jobHref } from '../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../lib/format';
+import PendingPicksNotice from '../../../../components/PendingPicksNotice';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -280,6 +281,7 @@ export default function ContractDocumentPage() {
 
             <div className="section">
               <h3>Signature</h3>
+              {!job.contract_finalized_at && <PendingPicksNotice job={job} isStaff={isAdmin} />}
               {job.contract_finalized_at && (
                 <div style={{ fontSize: 11.5, color: '#3a6b45', marginBottom: 10 }}>
                   This document was submitted and finalized on {fmtDate(job.contract_finalized_at.slice(0, 10))}. It can no longer be edited.

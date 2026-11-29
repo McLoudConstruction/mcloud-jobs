@@ -1,17 +1,26 @@
 import { getAdminClient } from '../../../../../lib/supabaseAdmin';
+import { loadEstimate } from '../../../../../lib/estimateLoad';
+import { isSigned } from '../../../../../lib/estimateModel';
+import { companyProfile } from '../../../../../lib/companyProfile';
 
 export const dynamic = 'force-dynamic';
 
 // Public, no-login read for a share link. The token is the only credential:
 // it resolves to exactly one link row, and that row decides what (and only
-// what) is returned — a proposal, or the photos in one named folder. Job
-// fields are picked explicitly, never `select *`, so internal columns
-// (costs, notes, other contacts) can't leak through by being added later.
+// what) is returned — a proposal, or the photos in one named folder. The job
+// row is never returned as it is: an estimate goes out through
+// buildEstimateDocument, which picks each customer field by name, so internal
+// columns (costs, notes, other contacts) can't leak by being added later.
 
 const SIGNED_URL_SECONDS = 6 * 60 * 60;
 
 function gone(message, status = 410) {
   return Response.json({ error: message }, { status });
+}
+
+async function companyFor(admin) {
+  const { data } = await admin.from('app_settings').select('*').eq('id', 1).maybeSingle();
+  return companyProfile(data || {});
 }
 
 export async function GET(_request, { params }) {
@@ -35,10 +44,18 @@ export async function GET(_request, { params }) {
 
     const { data: job } = await admin
       .from('jobs')
-      .select('id, stage, project_number, customer_name, customer_contact, project_address, description, contract_price, scope_items, additional_terms, estimate_mode, estimate_groups_submitted_at, selected_scope_option_id, selected_proposal_id')
+      .select('*')
       .eq('id', link.job_id)
       .maybeSingle();
     if (!job) return gone('This link is not valid.', 404);
+
+    // The saved price lives in job_financials (migration 062). jobs.contract_price
+    // is an old column that new saves no longer update.
+    const { data: financials } = await admin
+      .from('job_financials')
+      .select('contract_price')
+      .eq('job_id', link.job_id)
+      .maybeSingle();
 
     const expiresAt = link.expires_at;
 
@@ -76,62 +93,42 @@ export async function GET(_request, { params }) {
         .maybeSingle();
       proposal = data;
       if (!proposal) return gone('This proposal is no longer available.', 404);
-      admin.from('proposals').update({ viewed_at: new Date().toISOString() }).eq('id', proposal.id).is('viewed_at', null).then(() => {}, () => {});
-    } else {
+      if (link.kind !== 'family') admin.from('proposals').update({ viewed_at: new Date().toISOString() }).eq('id', proposal.id).is('viewed_at', null).then(() => {}, () => {});
+    } else if (link.kind !== 'family') {
       admin.rpc('mark_proposal_viewed', { target_job_id: job.id }).then(() => {}, () => {}); // same RPC the portal calls; best-effort
     }
 
+    // Once the contract is signed the project lives in the signed in portal,
+    // so the link only says where to go.
+    if (isSigned(job)) {
+      return Response.json({ kind: 'signed', jobId: job.id, expiresAt, family: link.kind === 'family', company: await companyFor(admin) });
+    }
+
     // Materials shown on the document: description + photo only, no prices.
-    // Read in full and filtered here, so the cost lines that belong to an
-    // alternate (group_id) never show up as part of the base scope.
+    // Read in full and filtered here: lines that still belong to an Option
+    // (group_id), or to a Choice that is not picked, are left out.
     const { data: materialRows } = await admin
       .from('job_estimate_items')
       .select('*')
       .eq('job_id', link.job_id)
       .eq('category', 'material');
-    const materials = (await Promise.all((materialRows || [])
-      .filter(m => !m.group_id && !m.merged_from_group_id && (m.image_url || m.image_storage_path))
-      .map(async m => {
-        if (m.image_url) return { description: m.description, url: m.image_url };
-        const { data } = await admin.storage.from('job-photos').createSignedUrl(m.image_storage_path, SIGNED_URL_SECONDS);
-        return data?.signedUrl ? { description: m.description, url: data.signedUrl } : null;
-      }))).filter(Boolean);
+    const materialLines = (materialRows || []).filter(m => !m.group_id
+      && (!m.option_id || m.option_id === job.selected_scope_option_id)
+      && (m.image_url || m.image_storage_path))
+      .map(m => ({ description: m.description, image_url: m.image_url, image_storage_path: m.image_storage_path }));
 
-    // Until the customer submits, the scope options (multi-option estimates)
-    // and the alternates (any estimate) are shown read-only; once submitted,
-    // jobs.scope_items already holds the flattened, picked scope.
-    const open = !proposal && !job.estimate_groups_submitted_at;
-    const isMulti = open && job.estimate_mode === 'multi';
-    let options = [];
-    let alternates = [];
-    if (open) {
-      const [{ data: o }, { data: g }] = await Promise.all([
-        isMulti
-          ? admin.from('estimate_scope_options').select('id, label, description, scope_items, price').eq('job_id', link.job_id).order('sort_order')
-          : Promise.resolve({ data: [] }),
-        admin.from('estimate_groups').select('id, label, description, scope_items, price').eq('job_id', link.job_id).order('sort_order'),
-      ]);
-      options = o || [];
-      alternates = g || [];
+    let preparer = null;
+    if (job.prepared_by) {
+      const { data } = await admin.from('staff_users').select('full_name, bio, photo_storage_path').eq('id', job.prepared_by).maybeSingle();
+      preparer = data;
     }
-
-    return Response.json({
-      kind: 'proposal',
-      expiresAt,
-      job: {
-        stage: job.stage, project_number: job.project_number,
-        customer_name: job.customer_name, customer_contact: job.customer_contact,
-        project_address: job.project_address, description: job.description,
-      },
-      proposalName: proposal?.name || null,
-      price: proposal ? proposal.contract_price : job.contract_price,
-      scope: (proposal ? proposal.scope_items : job.scope_items) || [],
-      additionalTerms: (proposal ? proposal.additional_terms : job.additional_terms) || [],
-      materials,
-      isMulti,
-      options,
-      alternates,
+    const document = await loadEstimate(admin, {
+      job, contractPrice: financials?.contract_price, proposal, preparer,
+      materialRows: materialLines,
     });
+    // A forwarded link does not need the billing address.
+    document.client.addressLines = [];
+    return Response.json({ kind: 'proposal', family: link.kind === 'family', expiresAt, document });
   } catch (err) {
     return Response.json({ error: 'Something went wrong loading this link.' }, { status: 500 });
   }

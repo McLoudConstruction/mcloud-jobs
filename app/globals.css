@@ -2761,3 +2761,12 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .badge.stage-pill:hover{ filter: brightness(1.12); }
 .badge.stage-pill:focus-visible{ outline: 2px solid var(--heading); outline-offset: 2px; }
 .badge.stage-pill option{ color: var(--ink); background: var(--card-bg); text-transform: none; letter-spacing: normal; font-weight: 500; }
+
+/* Scope line editor */
+.scope-line{ margin-bottom: 12px; }
+.scope-line-tools{ display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.scope-line-link{ background: none; border: 0; padding: 4px 0; font: inherit; font-size: 12px; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+.scope-line-link:disabled{ opacity: .35; cursor: default; }
+.scope-line-details{ border-left: 3px solid #9b773d; padding: 4px 0 8px 12px; margin-bottom: 4px; }
+.scope-line-details label{ font-size: 11px; margin-top: 8px; }
+.scope-line-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }

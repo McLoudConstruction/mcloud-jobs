@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { getAdminClient } from '../../../../../lib/supabaseAdmin';
 import { getForecastForJob, WeatherConfigError } from '../../../../../lib/integrations/weatherClient';
 import { findPhaseWeatherFlag } from '../../../../../lib/weatherRules';
+import { blockNonStaff } from '../../../../../lib/staffGuard';
 
 export async function GET(request, { params }) {
+  const blocked = await blockNonStaff(request);
+  if (blocked) return blocked;
   const jobId = params.id;
   const admin = getAdminClient();
 

@@ -198,7 +198,7 @@ export default function PortalDashboardPage() {
                 <h3>Documents</h3>
                 <div className="section-actions" style={{ marginTop: 0, flexDirection: 'column', alignItems: 'flex-start' }}>
                   {job.proposal_sent_at && (
-                    <a href={`/jobs/${job.id}/proposal`} target="_blank" rel="noopener noreferrer" className="btn btn-sm">View Estimate ↗</a>
+                    <a href={`/jobs/${job.id}/proposal?view=document`} target="_blank" rel="noopener noreferrer" className="btn btn-sm">View Estimate ↗</a>
                   )}
                   {job.proposal_sent_at && !job.contract_finalized_at && (
                     <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: -4 }}>

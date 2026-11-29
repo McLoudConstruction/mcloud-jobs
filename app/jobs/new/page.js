@@ -58,9 +58,7 @@ function NewOpportunityPageInner() {
     }
   }
 
-  // The project number's trailing letter depends on Commercial vs.
-  // Residential, so it's (re)computed whenever that selection changes,
-  // not just once on page load.
+  // Refreshed when the project type changes, so the number shown is current.
   useEffect(() => {
     if (!form.project_type) return;
     let cancelled = false;

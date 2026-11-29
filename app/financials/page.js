@@ -7,6 +7,7 @@ import { flattenJobFinancials } from '../../lib/jobFinancials';
 import AppShell from '../../components/AppShell';
 import DataTable from '../../components/DataTable';
 import { jobHref } from '../../lib/links';
+import { attachCosts } from '../../lib/costFields';
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—';
@@ -45,7 +46,7 @@ export default function FinancialDashboardPage() {
       supabase.from('receipts').select('*, jobs(project_number)'),
       supabase.from('invoices').select('*, jobs(project_number, customer_name)'),
     ]);
-    if (j) setJobs(flattenJobFinancials(j));
+    if (j) setJobs(flattenJobFinancials(await attachCosts('job', j)));
     if (jc) setJobCosts(jc);
     if (wo) setWorkOrders(wo);
     if (be) setBusinessExpenses(be);

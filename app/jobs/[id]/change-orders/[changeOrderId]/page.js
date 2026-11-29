@@ -13,6 +13,9 @@ import { useSettings } from '../../../../../lib/useSettings';
 import { useStaffAuth } from '../../../../../lib/staffAuthContext';
 import { jobHref } from '../../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
+import ChangeOrderView, { useChangeOrderData } from '../../../../../components/billing/ChangeOrderView';
+import { downloadBillingPdf, billingPdfBase64 } from '../../../../../components/billing/pdfActions';
+import { isEarlierSignedChange } from '../../../../../lib/billing';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -58,8 +61,16 @@ export default function ChangeOrderDocumentPage() {
   }, [session, changeOrderId]);
 
   const [downloading, setDownloading] = useState(false);
+  // Change orders signed on this page before keep it. Everything newer uses
+  // the current printed design.
+  const earlier = isEarlierSignedChange(co);
+  const printed = useChangeOrderData({ job, changeOrder: co, enabled: !!session && !earlier });
 
   async function downloadDocument() {
+    if (!earlier) {
+      if (printed) await downloadBillingPdf('changeOrder', printed);
+      return;
+    }
     setDownloading(true);
     try {
       const filename = docFilename('Change-Order', job.customer_name, co.co_date);
@@ -76,6 +87,7 @@ export default function ChangeOrderDocumentPage() {
 
   async function saveSignature(role, payload) {
     setSigning(true);
+    if (role === 'owner' && payload) payload = { ...payload, document_version: 2 };
     // The contractor's signature is always saved from an admin session,
     // which already has full write access. The owner/customer signature
     // needs a narrow function instead — see migration 068, same root cause
@@ -110,6 +122,7 @@ export default function ChangeOrderDocumentPage() {
   const recipientEmail = job.billing_email || job.customer_email || '';
   const isSigned = !!(co.co_signatures || {}).owner;
   const isDeclined = !!co.declined_at;
+  if (!isAdmin && !earlier) return <ChangeOrderView job={job} changeOrder={co} onChanged={load} />;
 
   return (
     <div>
@@ -240,6 +253,7 @@ export default function ChangeOrderDocumentPage() {
         docType="change order"
         customerName={job.customer_contact || job.customer_name}
         docElementId="doc-preview"
+        buildAttachment={!earlier && printed ? () => billingPdfBase64('changeOrder', printed) : undefined}
         jobId={id}
         projectType={job.project_type}
         pdfFilename={docFilename('Change-Order', job.customer_name, co.co_date)}

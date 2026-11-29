@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
-import { buildFollowupEmail, buildScheduleReminderEmail, buildProposalFollowupEmail, buildReviewInviteEmail } from '../../../../lib/emailTemplates';
+import { buildFollowupEmail, buildScheduleReminderEmail, buildProposalFollowupEmail, buildReviewInviteEmail, buildEstimateExpiringEmail } from '../../../../lib/emailTemplates';
+import { validUntil, daysLeft, longDate, isSigned } from '../../../../lib/estimateModel';
+import { SITE_URL } from '../../../../lib/brand/email';
 import { sendMail as dispatchMail } from '../../../../lib/sendMail';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { phaseForStage } from '../../../../lib/constants';
@@ -7,6 +9,7 @@ import { tagSubjectWithJob } from '../../../../lib/emailThreading';
 import { syncConnectionEmail } from '../../../../lib/integrations/emailSync';
 import { workdayOnOrAfter } from '../../../../lib/scheduleDates';
 import { reviewUrl } from '../../../../lib/reviews';
+import { isAllowedCron } from '../../../../lib/cronAuth';
 
 export const maxDuration = 60;
 
@@ -52,11 +55,7 @@ function addCalendarDays(dateStr, days) {
 }
 
 export async function GET(request) {
-  // Vercel Cron sends this header automatically; also accept a manual
-  // Bearer token so this can be triggered by hand for testing.
-  const authHeader = request.headers.get('authorization');
-  const isVercelCron = request.headers.get('x-vercel-cron') === '1';
-  if (!isVercelCron && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAllowedCron(request.headers, process.env.CRON_SECRET)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -65,7 +64,7 @@ export async function GET(request) {
 
   const supabase = getAdminClient();
   const today = new Date();
-  const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, skipped_opted_out: 0, errors: [] };
+  const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, expiring_reminders_sent: 0, skipped_opted_out: 0, errors: [] };
 
   async function isOptedOut(email) {
     if (!email) return false;
@@ -167,7 +166,13 @@ export async function GET(request) {
       .not('proposal_sent_at', 'is', null)
       .lt('proposal_followups_sent_count', followupCount);
 
+    // A customer who approved their estimate is not nudged again. Empty until
+    // migration 187 has been run.
+    const { data: approvals } = await supabase.from('estimate_approvals').select('job_id').eq('status', 'active');
+    const approved = new Set((approvals || []).map(a => a.job_id));
+
     for (const job of jobs || []) {
+      if (approved.has(job.id)) continue;
       if (phaseForStage(job.stage) !== 'opportunity' || job.stage === 'lost') continue; // won (converted past opportunity) or lost — no more follow-ups either way
 
       const lastAt = job.proposal_followup_last_sent_at || job.proposal_sent_at;
@@ -197,6 +202,47 @@ export async function GET(request) {
     }
   } catch (err) {
     results.errors.push(`Proposal follow-up query failed: ${err.message}`);
+  }
+
+  // ── Estimate expiring soon: one email in the last five days an estimate is
+  // valid, for each valid-until date. Needs migration 188.
+  try {
+    const [{ data: jobs, error }, { data: appSettings }, { data: approvals }] = await Promise.all([
+      supabase.from('jobs').select('*').not('proposal_sent_at', 'is', null).is('contract_finalized_at', null),
+      supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('estimate_approvals').select('job_id').eq('status', 'active'),
+    ]);
+    if (error) throw new Error(error.message);
+    const approved = new Set((approvals || []).map(a => a.job_id));
+
+    for (const job of jobs || []) {
+      if (!('estimate_expiry_reminded_for' in job)) break;
+      if (approved.has(job.id) || isSigned(job)) continue;
+      if (phaseForStage(job.stage) !== 'opportunity' || job.stage === 'lost') continue;
+      const until = validUntil(job, appSettings || {}, null, today);
+      const left = daysLeft(until, today);
+      if (left === null || left < 0 || left > 5 || job.estimate_expiry_reminded_for === until) continue;
+      const recipient = job.billing_email || job.customer_email;
+      if (!recipient) continue;
+      if (await isOptedOut(recipient)) { results.skipped_opted_out++; continue; }
+
+      // Marked first so two overlapping runs cannot both send it.
+      const { error: claimError } = await supabase.from('jobs').update({ estimate_expiry_reminded_for: until }).eq('id', job.id);
+      if (claimError) { results.errors.push(`Job ${job.id}: ${claimError.message}`); continue; }
+      try {
+        const { subject, html, text } = buildEstimateExpiringEmail({
+          customerName: job.customer_contact || job.customer_name, jobType: job.job_type,
+          validUntilLabel: longDate(until), estimateUrl: `${SITE_URL}/jobs/${job.id}/proposal`,
+        });
+        await sendMail({ to: recipient, subject, html, text, category: 'estimate_expiring', jobId: job.id, jobNumber: job.project_number });
+        results.expiring_reminders_sent++;
+      } catch (err) {
+        await supabase.from('jobs').update({ estimate_expiry_reminded_for: job.estimate_expiry_reminded_for }).eq('id', job.id);
+        results.errors.push(`Job ${job.id}: ${err.message}`);
+      }
+    }
+  } catch (err) {
+    results.errors.push(`Expiring estimate reminders failed: ${err.message}`);
   }
 
   // ── RFP proposal reminders: one nudge per recipient, on the next
