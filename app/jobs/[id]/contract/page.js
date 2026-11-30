@@ -12,6 +12,8 @@ import { generatePdfBase64, downloadPdf } from '../../../../lib/generatePdf';
 import { useSettings } from '../../../../lib/useSettings';
 import { jobHref } from '../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../lib/format';
+import ContractLienNotice from '../../../../components/ContractLienNotice';
+import { contractNotice, signatureWithNotice } from '../../../../lib/contractNotice';
 import PendingPicksNotice from '../../../../components/PendingPicksNotice';
 import { askConfirm, notify } from '../../../../lib/dialogs';
 
@@ -77,9 +79,11 @@ export default function ContractDocumentPage() {
   const recipientEmail = job.billing_email || job.customer_email || '';
 
   const isAdmin = session?.user?.app_metadata?.role === 'admin';
+  const lienNotice = contractNotice(job);
 
-  async function saveSignature(role, payload) {
+  async function saveSignature(role, signed) {
     setSaving(true);
+    const payload = signatureWithNotice(job, role, signed);
     // Admin sessions (e.g. staff signing on a customer's behalf in person)
     // already have full write access to jobs and can go straight to the
     // table. Customer sessions cannot — see migration 068 — and go through
@@ -163,6 +167,12 @@ export default function ContractDocumentPage() {
           )}
         </div>
       </div>
+
+      {isAdmin && lienNotice === 'earlier' && (
+        <div className="no-print" style={{ padding: '10px 24px', background: '#fbeaea', borderBottom: '1px solid #a13f3f', fontSize: 12.5, color: '#1C1B19' }}>
+          This contract was signed without the statutory Notice to Owner, so it still shows the wording that was signed. If payment is still to come, give the customer the standalone notice and ask your attorney.
+        </div>
+      )}
 
       <div className="doc-outer">
         <div className="doc-page" id="doc-preview">
@@ -249,10 +259,12 @@ export default function ContractDocumentPage() {
               <p>Contractor's total liability arising out of this contract will not exceed the total contract price. Neither party is liable for indirect, incidental, or consequential damages.</p>
             </div>
 
-            <div className="section clause">
-              <h3>Mechanic's lien notice</h3>
-              <p>Under {job.governing_state || 'Missouri'} law, contractors, subcontractors, and material suppliers who furnish labor or materials for this project may have lien rights against the property if not paid in full.</p>
-            </div>
+            {lienNotice !== 'statutory' && (
+              <div className="section clause">
+                <h3>Mechanic's lien notice</h3>
+                <p>Under {job.governing_state || 'Missouri'} law, contractors, subcontractors, and material suppliers who furnish labor or materials for this project may have lien rights against the property if not paid in full.</p>
+              </div>
+            )}
 
             <div className="section clause">
               <h3>Dispute resolution</h3>
@@ -287,6 +299,12 @@ export default function ContractDocumentPage() {
                 <div style={{ fontSize: 11.5, color: '#3a6b45', marginBottom: 10 }}>
                   This document was submitted and finalized on {fmtDate(job.contract_finalized_at.slice(0, 10))}. It can no longer be edited.
                 </div>
+              )}
+              {lienNotice === 'statutory' && (
+                <>
+                  <ContractLienNotice />
+                  <p>By signing below, the Owner acknowledges receiving the Notice to Owner above before making any payment, and agrees to this contract.</p>
+                </>
               )}
               <div className="sig-block" style={{ gridTemplateColumns: '1fr', maxWidth: 340 }}>
                 <SignaturePad
