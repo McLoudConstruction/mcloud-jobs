@@ -11,6 +11,9 @@ import { workdayOnOrAfter } from '../../../../lib/scheduleDates';
 import { reviewUrl } from '../../../../lib/reviews';
 import { isAllowedCron } from '../../../../lib/cronAuth';
 import { jobGreeting } from '../../../../lib/names';
+import { heldJobIds, remindHolds } from '../../../../lib/holdRun';
+import { usesSchedule, planFollowup } from '../../../../lib/followupRun';
+import { respondedJobs } from '../../../../lib/followupResponses';
 
 export const maxDuration = 60;
 
@@ -157,7 +160,9 @@ export async function GET(request) {
   // is separate from the opportunity 2d/4d follow-up above — that one
   // covers early-stage leads before a proposal ever goes out.
   try {
-    const { data: appSettings } = await supabase.from('app_settings').select('proposal_followup_count, proposal_followup_interval_days').eq('id', 1).single();
+    const { data: appSettings, error: settingsError } = await supabase.from('app_settings').select('*').eq('id', 1).single();
+    // Without the settings we cannot tell which schedule applies, so send nothing.
+    if (settingsError) throw new Error(settingsError.message);
     const followupCount = appSettings?.proposal_followup_count ?? 3;
     const intervalDays = appSettings?.proposal_followup_interval_days ?? 4;
 
@@ -172,7 +177,10 @@ export async function GET(request) {
     const { data: approvals } = await supabase.from('estimate_approvals').select('job_id').eq('status', 'active');
     const approved = new Set((approvals || []).map(a => a.job_id));
 
+    const held = await heldJobIds(supabase, appSettings);
     for (const job of jobs || []) {
+      if (held.has(job.id)) continue;
+      if (usesSchedule(job, appSettings)) continue; // handled by the scheduled follow ups below
       if (approved.has(job.id)) continue;
       if (phaseForStage(job.stage) !== 'opportunity' || job.stage === 'lost') continue; // won (converted past opportunity) or lost — no more follow-ups either way
 
@@ -205,6 +213,65 @@ export async function GET(request) {
     results.errors.push(`Proposal follow-up query failed: ${err.message}`);
   }
 
+  // ── Scheduled follow ups (days 1, 3, 7, 14, 25), when switched on. Stops on
+  // any response or signature, can be paused per estimate, and never sends more
+  // than one at a time. Needs migration 196.
+  results.scheduled_followups_sent = 0;
+  try {
+    const { data: appSettings, error: settingsError } = await supabase.from('app_settings').select('*').eq('id', 1).single();
+    if (settingsError) throw new Error(settingsError.message);
+    if (appSettings?.feature_followup_schedule) {
+      const { data: sentJobs, error } = await supabase.from('jobs').select('*').not('proposal_sent_at', 'is', null).is('contract_finalized_at', null);
+      if (error) throw new Error(error.message);
+      const jobs = (sentJobs || []).filter(job => usesSchedule(job, appSettings) && phaseForStage(job.stage) === 'opportunity' && job.stage !== 'lost');
+      const { data: states, error: stateError } = jobs.length
+        ? await supabase.from('estimate_followups').select('*').in('job_id', jobs.map(j => j.id))
+        : { data: [] };
+      if (stateError) throw new Error(stateError.message);
+      const byJob = new Map((states || []).map(s => [s.job_id, s]));
+      const held = await heldJobIds(supabase, appSettings);
+      const due = jobs.filter(job => !held.has(job.id) && planFollowup({ job, settings: appSettings, state: byJob.get(job.id), now: today }).send);
+      const responded = await respondedJobs(supabase, due);
+
+      for (const job of due) {
+        const state = byJob.get(job.id);
+        const plan = planFollowup({ job, settings: appSettings, state, responded: responded.has(job.id), now: today });
+        if (!plan.send) continue;
+        const recipient = job.billing_email || job.customer_email;
+        if (!recipient) continue;
+        if (await isOptedOut(recipient)) { results.skipped_opted_out++; continue; }
+
+        // Recorded first, so an overlapping run does not send it again. The pause
+        // setting is left out on purpose, so a pause made just now is kept.
+        const { error: claimError } = await supabase.from('estimate_followups')
+          .upsert({ job_id: job.id, sent_on: plan.sentOn, days: plan.days, updated_at: new Date().toISOString() }, { onConflict: 'job_id' });
+        if (claimError) { results.errors.push(`Job ${job.id}: ${claimError.message}`); continue; }
+        try {
+          const { subject, html, text } = buildProposalFollowupEmail({ customerName: jobGreeting(job), jobType: job.job_type, followupNumber: plan.days.length, validUntilLabel: longDate(plan.validThrough) });
+          await sendMail({ to: recipient, subject, html, text, category: 'proposal_followup', jobId: job.id, jobNumber: job.project_number });
+          results.scheduled_followups_sent++;
+          // This message already gives the valid until date, so the separate
+          // "expiring soon" email is not sent on top of it.
+          if (daysLeft(plan.validThrough, today) <= 5) {
+            await supabase.from('jobs').update({ estimate_expiry_reminded_for: plan.validThrough }).eq('id', job.id);
+          }
+        } catch (err) {
+          await supabase.from('estimate_followups').update({ days: state?.sent_on === plan.sentOn ? state.days : [] }).eq('job_id', job.id);
+          results.errors.push(`Job ${job.id}: ${err.message}`);
+        }
+      }
+    }
+  } catch (err) {
+    results.errors.push(`Scheduled follow ups failed: ${err.message}`);
+  }
+
+  // ── Hold follow up dates: one notification when the date arrives. Needs 197.
+  try {
+    results.hold_reminders = await remindHolds(supabase, today);
+  } catch (err) {
+    results.errors.push(`Hold reminders failed: ${err.message}`);
+  }
+
   // ── Estimate expiring soon: one email in the last five days an estimate is
   // valid, for each valid-until date. Needs migration 188.
   try {
@@ -215,6 +282,12 @@ export async function GET(request) {
     ]);
     if (error) throw new Error(error.message);
     const approved = new Set((approvals || []).map(a => a.job_id));
+    if (appSettings?.feature_followup_schedule) {
+      const { data: paused, error: pausedError } = await supabase.from('estimate_followups').select('job_id').eq('paused', true);
+      if (pausedError) throw new Error(pausedError.message);
+      for (const row of paused || []) approved.add(row.job_id);
+    }
+    for (const id of await heldJobIds(supabase, appSettings)) approved.add(id);
 
     for (const job of jobs || []) {
       if (!('estimate_expiry_reminded_for' in job)) break;

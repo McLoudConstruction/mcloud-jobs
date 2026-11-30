@@ -126,7 +126,7 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
             <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 12, display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span>Expires {expires}</span>
               <span>
-                <button type="button" onClick={renew} style={linkBtn}>New 30 days</button>
+                <button type="button" onClick={renew} style={linkBtn}>New link</button>
                 {' · '}
                 <button type="button" onClick={turnOff} style={{ ...linkBtn, color: '#a13f3f' }}>Turn off</button>
               </span>

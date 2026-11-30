@@ -69,6 +69,8 @@ import PlansPanel from '../../../components/PlansPanel';
 import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDestination } from '../../../lib/links';
 import { attachCost } from '../../../lib/costFields';
 import { askConfirm } from '../../../lib/dialogs';
+import JobHoldCard from '../../../components/JobHoldCard';
+import EstimateSendStatus from '../../../components/EstimateSendStatus';
 import { useEstimateBuilderSettings } from '../../../lib/useEstimateBuilderSettings';
 
 // What the "+" button (phone) and the Quick actions menu (computer) offer, in this
@@ -610,6 +612,7 @@ export default function JobDetailPage() {
     <AppShell sidebar={jobNav('sidebar')}>
       <div className="container">
         {isMobile && <Breadcrumb href="/jobs" label="Back to Overview" />}
+        <JobHoldCard jobId={id} session={session} />
 
         {offlineViewing && (
           <div className="sync-badge sync-badge-offline">
@@ -828,6 +831,7 @@ export default function JobDetailPage() {
         {tab === 'Sell' && section === 'scope' && (
           <>
             <EstimateActivityCard job={job} jobId={id} onChanged={loadJob} />
+            <EstimateSendStatus job={job} />
             <EstimateSetupCard job={job} jobId={id} onSave={saveJob} onApplied={async () => { await loadJob(); setEstimateRev(r => r + 1); }} />
             <ScopeCard key={`scope-${estimateRev}`} job={job} jobId={id} onSave={saveJob} />
             <TermsCard key={`terms-${estimateRev}`} job={job} onSave={saveJob} />

@@ -11,6 +11,7 @@ import { jobHref } from '../../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
 import { authedFetch } from '../../../../../lib/aiFetch';
 import { notify } from '../../../../../lib/dialogs';
+import { reviewBeforeSend } from '../../../../../lib/sendPreview';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -80,6 +81,9 @@ export default function WorkOrderDocumentPage() {
         <p>Kind Regards,<br>Stachys — McLoud Construction</p>
       </div>`;
       const text = `Attached is a work order from McLoud Construction for project #${job.project_number} (${job.project_address || ''}). Please reach out with any questions.\n\nKind Regards,\nStachys — McLoud Construction`;
+
+      const go = await reviewBeforeSend({ jobId: id, to: sendEmail, subject, html, note: 'With the work order PDF attached.' });
+      if (go === false) return;
 
       const res = await authedFetch('/api/send-email', {
         method: 'POST',

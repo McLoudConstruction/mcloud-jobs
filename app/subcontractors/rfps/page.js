@@ -6,6 +6,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import AppShell from '../../../components/AppShell';
 import { RFP_STATUS_LABELS, projectLabel } from '../../../lib/constants';
 import { buildRfpEmail } from '../../../lib/emailTemplates';
+import { reviewBeforeSend } from '../../../lib/sendPreview';
 import { authedFetch } from '../../../lib/aiFetch';
 
 function fmtDate(v) {
@@ -150,6 +151,15 @@ function NewRfpModal({ jobs, companies, session, onClose, onCreated }) {
     if (!jobId) { setError('Pick a project.'); return; }
     if (!title.trim()) { setError('Give the RFP a title.'); return; }
     if (selectedCompanyIds.length === 0) { setError('Select at least one subcontractor to send this to.'); return; }
+    const emailed = companies.filter(c => selectedCompanyIds.includes(c.id) && c.contact_email);
+    if (emailed.length) {
+      const sample = buildRfpEmail({ companyName: emailed[0].company_name, title: title.trim(), description: description.trim() || null, projectAddress: jobs.find(j => j.id === jobId)?.project_address });
+      const go = await reviewBeforeSend({
+        jobId, to: emailed.map(c => c.contact_email).join(', '), ...sample,
+        note: emailed.length > 1 ? `Each company gets their own copy. Shown for ${emailed[0].company_name}.` : '',
+      });
+      if (go === false) return;
+    }
     setSaving(true);
     const { data: rfp, error: insertErr } = await supabase.from('rfps').insert({
       job_id: jobId,

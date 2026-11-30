@@ -7,6 +7,7 @@ import MaterialSelectionWizard from './MaterialSelectionWizard';
 import PopupModal from './PopupModal';
 import { authedFetch } from '../lib/aiFetch';
 import { askConfirm, notify } from '../lib/dialogs';
+import { reviewBeforeSend } from '../lib/sendPreview';
 import { jobGreeting } from '../lib/names';
 
 const STATUS_LABELS = { draft: 'Draft', sent: 'Awaiting Customer', approved: 'Approved' };
@@ -81,6 +82,9 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
   async function issueSelected() {
     const ids = Array.from(checkedIds);
     if (ids.length === 0) return;
+    const recipient = job?.billing_email || job?.customer_email || '';
+    const email = recipient ? buildDocEmail({ customerName: jobGreeting(job), docType: 'material selection' }) : null;
+    if (email && (await reviewBeforeSend({ jobId, to: recipient, ...email })) === false) return;
     setIssuing(true);
 
     const { error } = await supabase.from('material_selections').update({ status: 'sent', sent_at: new Date().toISOString() }).in('id', ids);
@@ -90,7 +94,6 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
       return;
     }
 
-    const recipient = job?.billing_email || job?.customer_email || '';
     if (recipient) {
       // Same guarantee as SendDocModal: whoever a document notification
       // goes to is granted portal access as part of sending it, not as a
@@ -99,7 +102,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
       await supabase.from('job_portal_access').upsert(
         { job_id: jobId, email: recipient, portal_access: true, notify: true },
         { onConflict: 'job_id,email' }
-      ).catch(() => {});
+      );
       const { data: { session } } = await supabase.auth.getSession();
       // First-time recipients get a real activation invite instead of
       // discovering the plain sign-in page on their own — see the same
@@ -110,7 +113,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accessToken: session?.access_token, email: recipient, customerName: job?.customer_name, jobId }),
       }).catch(() => {});
-      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job), docType: 'material selection' });
+      const { subject, html, text } = email;
       await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

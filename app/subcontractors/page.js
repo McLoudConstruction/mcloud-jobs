@@ -23,6 +23,7 @@ import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { syncCompanyContact } from '../../lib/contactSync';
 import { authedFetch } from '../../lib/aiFetch';
 import { notify } from '../../lib/dialogs';
+import { reviewBeforeSend } from '../../lib/sendPreview';
 
 const DECLINE_REASONS = [
   'COI information is incorrect or incomplete',
@@ -351,6 +352,11 @@ export default function SubcontractorsPage() {
   async function sendApplicationInvite(e) {
     e.preventDefault();
     if (!applyEmail.trim()) return;
+    const go = await reviewBeforeSend({
+      to: applyEmail.trim(), ...buildSubInviteEmail({ applyUrl: `${window.location.origin}/subcontractor-apply/preview`, companyHint: applyCompanyHint.trim() }),
+      note: 'Their personal link is created when you press Send.',
+    });
+    if (go === false) return;
     setApplySending(true);
     setApplyResult('');
     try {
@@ -397,6 +403,8 @@ export default function SubcontractorsPage() {
   }
 
   async function approveApplication(app) {
+    const to = app.contact_email || app.invited_email;
+    if (to && (await reviewBeforeSend({ to, ...buildSubApplicationApprovedEmail({ companyName: app.company_name }), okLabel: 'Approve and send' })) === false) return;
     setApproving(true);
     try {
       const { data: company, error } = await supabase.from('companies').insert({
@@ -444,6 +452,8 @@ export default function SubcontractorsPage() {
   async function submitDecline(app) {
     const reason = declineReason === 'Other' ? declineReasonOther.trim() : declineReason;
     if (!reason) return;
+    const to = app.contact_email || app.invited_email;
+    if (to && (await reviewBeforeSend({ to, ...buildSubApplicationDeclinedEmail({ companyName: app.company_name, reason }), okLabel: 'Decline and send' })) === false) return;
     setDeclining(true);
     try {
       const { error: statusError } = await supabase.from('subcontractor_applications').update({

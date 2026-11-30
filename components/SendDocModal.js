@@ -6,6 +6,7 @@ import { buildDocEmail } from '../lib/emailTemplates';
 import { supabase } from '../lib/supabaseClient';
 import { authedFetch } from '../lib/aiFetch';
 import { jobGreeting } from '../lib/names';
+import { reviewBeforeSend } from '../lib/sendPreview';
 
 export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl }) {
   const [email, setEmail] = useState(defaultEmail || '');
@@ -76,6 +77,13 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
     setSending(true);
     setResult(null);
     try {
+      const { data: job } = jobId ? await supabase.from('jobs').select('*').eq('id', jobId).maybeSingle() : { data: null };
+      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url: documentUrl });
+      const recipients = [email, ...notifyList].filter(Boolean).join(', ');
+      // Nothing is changed until Send is pressed on the preview.
+      const go = await reviewBeforeSend({ jobId, to: recipients, subject, html, note: withAttachment ? `With the PDF attached: ${pdfFilename}` : '' });
+      if (go === false) return;
+
       const { data: { session } } = await supabase.auth.getSession();
 
       setResult({ ok: true, message: 'Granting portal access…' });
@@ -96,9 +104,6 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
       }
 
       setResult({ ok: true, message: 'Sending…' });
-      const { data: job } = jobId ? await supabase.from('jobs').select('*').eq('id', jobId).maybeSingle() : { data: null };
-      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url: documentUrl });
-      const recipients = [email, ...notifyList].filter(Boolean).join(', ');
 
       const res = await authedFetch('/api/send-email', {
         method: 'POST',

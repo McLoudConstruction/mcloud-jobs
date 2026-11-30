@@ -9,6 +9,7 @@ import { COMPLIANCE_OVERALL, complianceGapText } from '../lib/compliance';
 import { fmtMoney } from '../lib/format';
 import { authedFetch } from '../lib/aiFetch';
 import { askConfirm, askText } from '../lib/dialogs';
+import { reviewBeforeSend } from '../lib/sendPreview';
 
 function formatAction(a) {
   const qty = a.quantity ?? 1;
@@ -166,6 +167,12 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
     if (!(await askConfirm('Issue this work order? This will log it as a committed cost on the job, and email the subcontractor.'))) return;
     const gate = await complianceGate(wo, 'Issue this work order');
     if (!gate.ok) return;
+    const company = subcontractors.find(c => c.id === wo.company_id);
+    const email = company?.contact_email
+      ? buildNewWorkOrderEmail({ companyName: company.company_name, description: wo.description, projectAddress })
+      : null;
+    // Cancel on the preview leaves the work order as a draft.
+    if (email && (await reviewBeforeSend({ jobId, to: company.contact_email, ...email, okLabel: 'Issue and send' })) === false) return;
     const { error: woError } = await supabase.from('work_orders').update({ status: 'issued', issued_at: new Date().toISOString(), ...gate.override }).eq('id', wo.id);
     if (woError) { setSaveError(woError.message); return; }
     const { error: costError } = await supabase.from('job_costs').insert({
@@ -180,14 +187,9 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
     });
     if (costError) { setSaveError(costError.message); return; }
 
-    const company = subcontractors.find(c => c.id === wo.company_id);
-    if (company?.contact_email) {
+    if (email) {
       try {
-        const { subject, html, text } = buildNewWorkOrderEmail({
-          companyName: company.company_name,
-          description: wo.description,
-          projectAddress,
-        });
+        const { subject, html, text } = email;
         const { data: { session } } = await supabase.auth.getSession();
         await authedFetch('/api/send-email', {
           method: 'POST',

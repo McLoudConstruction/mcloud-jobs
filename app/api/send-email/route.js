@@ -1,4 +1,4 @@
-import { sendMail } from '../../../lib/sendMail';
+import { sendMail, prepareMail } from '../../../lib/sendMail';
 import { logCommunication } from '../../../lib/logCommunication';
 import { blockNonStaff } from '../../../lib/staffGuard';
 
@@ -8,6 +8,11 @@ export async function POST(request) {
   let body = {};
   try {
     body = await request.json();
+    // Builds the message without sending or logging anything.
+    if (body.preview === true) {
+      const mail = await prepareMail({ to: body.to, subject: body.subject, html: body.html, text: body.text, jobId: body.jobId, sentBy: body.sentBy });
+      return Response.json({ preview: { subject: mail.subject, html: mail.html || '' } });
+    }
     const { to, subject, category, jobId, sentBy, html, text } = body;
     const logMeta = { category: category || 'general', toEmail: to, subject: subject || null, jobId: jobId || null, sentBy: sentBy || null };
 

@@ -405,10 +405,46 @@ function EstimateBuilderSettings() {
   );
 }
 
+const SENDING_FIELDS = ['feature_send_preview', 'feature_followup_schedule'];
+
+function SendingSettings() {
+  const s = useSection(SENDING_FIELDS);
+  const v = s.values || {};
+  const box = (key, label, help) => (
+    <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start', fontWeight: 400, cursor: 'pointer', marginBottom: 8 }}>
+      <input type="checkbox" style={{ width: 'auto', marginTop: 3 }} checked={!!v[key]} onChange={e => s.set(key, e.target.checked)} />
+      <span>{label}<br /><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{help}</span></span>
+    </label>
+  );
+  return (
+    <SectionShell title="Sending estimates" intro="Each of these is off until you turn it on." section={s}>
+      {box('feature_send_preview', 'Show the email before it sends', 'Estimates and other documents, work orders, material selections, review requests, requests for proposal and subcontractor emails. Replies you type yourself send as before.')}
+      {box('feature_followup_schedule', 'Follow up on days 1, 3, 7, 14 and 25', 'For estimates sent from the day you turn this on, in place of the proposal follow up count and interval. Stops on any reply or signature. Estimate links also last 90 days from sending.')}
+    </SectionShell>
+  );
+}
+
+const HOLD_FIELDS = ['feature_job_hold'];
+
+function JobHoldSettings() {
+  const s = useSection(HOLD_FIELDS);
+  const v = s.values || {};
+  return (
+    <SectionShell title="Hold flag and Completed table" intro="Off until you turn it on." section={s}>
+      <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start', fontWeight: 400, cursor: 'pointer' }}>
+        <input type="checkbox" style={{ width: 'auto', marginTop: 3 }} checked={!!v.feature_job_hold} onChange={e => s.set('feature_job_hold', e.target.checked)} />
+        <span>Let staff put a job on hold, and show the Completed table<br /><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>A hold has a reason and a follow up date. The Completed table lists jobs with the punch list done and final invoice paid, with warranty end dates.</span></span>
+      </label>
+    </SectionShell>
+  );
+}
+
 export default function FeatureSettingsPanels() {
   return (
     <>
       <EstimateBuilderSettings />
+      <SendingSettings />
+      <JobHoldSettings />
       <ContractMinimumSettings />
       <ComplianceSettings />
       <WaiverSettings />

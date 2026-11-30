@@ -10,6 +10,8 @@ import { STAGE_ORDER, STAGE_LABELS, formattedProjectNumber } from '../../lib/con
 
 // Work is finished once a job reaches Completed — through invoicing and
 // payment it stays on the Completed tab rather than crowding Active.
+import { useJobHoldOn } from '../../lib/useJobHold';
+import { appHref } from '../../lib/links';
 const COMPLETED_STAGES = ['completed', 'invoiced', 'paid'];
 const ACTIVE_STAGE_ORDER = STAGE_ORDER.filter(s => !COMPLETED_STAGES.includes(s));
 const STAGES = ['all', ...ACTIVE_STAGE_ORDER];
@@ -58,6 +60,16 @@ export default function JobTrackerPage() {
   }, [session]);
 
   const activeJobs = useMemo(() => jobs.filter(j => j.stage !== 'lost' && !COMPLETED_STAGES.includes(j.stage)), [jobs]);
+  const holdOn = useJobHoldOn(!!session);
+  const [holds, setHolds] = useState({});
+  useEffect(() => {
+    if (!holdOn) return;
+    supabase.from('job_holds').select('job_id, reason, follow_up_on')
+      .then(({ data }) => setHolds(Object.fromEntries((data || []).map(h => [h.job_id, h]))));
+  }, [holdOn]);
+  const holdBadge = job => holds[job.id] && holdOn
+    ? <span className="badge badge-declined" style={{ flexShrink: 0 }} title={holds[job.id].reason}>On hold</span>
+    : null;
   const completedJobs = useMemo(() => jobs.filter(j => COMPLETED_STAGES.includes(j.stage)), [jobs]);
   const lostJobs = useMemo(() => jobs.filter(j => j.stage === 'lost'), [jobs]);
 
@@ -106,6 +118,12 @@ export default function JobTrackerPage() {
             Closed Lost ({lostJobs.length})
           </button>
         </div>
+
+        {holdOn && view === 'completed' && (
+          <div style={{ marginBottom: 12 }}>
+            <Link href={appHref('completedJobs')} className="btn btn-sm">Completed table and warranty dates</Link>
+          </div>
+        )}
 
         {isMobile ? (
           <div className="list-toolbar">
@@ -160,6 +178,7 @@ export default function JobTrackerPage() {
                     {formattedProjectNumber(job)}{job.property_name ? ` · ${job.property_name}` : ''}{job.project_address ? ` · ${job.project_address}` : ''}
                   </span>
                 </span>
+                {holdBadge(job)}
                 <span className={`badge badge-${job.stage}`} style={{ flexShrink: 0 }}>{STAGE_LABELS[job.stage]}</span>
                 <span className="jobs-row-chevron" aria-hidden="true">›</span>
               </Link>
@@ -180,6 +199,7 @@ export default function JobTrackerPage() {
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 {view === 'active' && job.job_type && <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{job.job_type}</span>}
                 {view === 'active' && job.over_budget_notified && <span className="badge badge-declined" style={{ fontSize: 10 }}>Over Budget</span>}
+                {holdBadge(job)}
                 <span className={`badge badge-${job.stage}`}>{STAGE_LABELS[job.stage]}</span>
                 {view === 'lost' && <span style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{fmtDate(job.lost_at)}</span>}
               </div>

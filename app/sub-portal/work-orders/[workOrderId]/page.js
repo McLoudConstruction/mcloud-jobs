@@ -309,7 +309,8 @@ function WorkOrderPhotosSection({ workOrderId }) {
           .eq('storage_path', path)
           .maybeSingle();
         if (newRow?.id) {
-          await supabase.rpc('mirror_work_order_photo_to_job_photos', { work_order_photo_id_in: newRow.id }).catch(() => {});
+          // A failure comes back in the result, which is ignored on purpose.
+          await supabase.rpc('mirror_work_order_photo_to_job_photos', { work_order_photo_id_in: newRow.id });
         }
       }
     } catch (err) {

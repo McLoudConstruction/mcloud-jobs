@@ -1,6 +1,8 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ShowerCalc from './ShowerCalc';
+import MaterialImageChooser from '../MaterialImageChooser';
+import { supabase } from '../../lib/supabaseClient';
 import { SERVICES_OFFERED, COST_TYPES } from '../../lib/constants';
 import { lineFromBook, pastedCostLines, findBookItem } from '../../lib/estimateBuilder';
 import { nameKey } from '../../lib/priceBook';
@@ -12,9 +14,27 @@ const text = v => (v === null || v === undefined ? '' : String(v));
 const QTY = { material: 'Qty', labor: 'Hours', supervision: 'Hours', subcontractor: 'Qty' };
 const COST = { material: 'Unit cost', labor: 'Rate', supervision: 'Rate', subcontractor: 'Flat cost' };
 
+// Uploaded photos live in a private bucket and need a signed address.
+function Photo({ item }) {
+  const [signed, setSigned] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setSigned('');
+    if (!item.image_url && item.image_storage_path) {
+      supabase.storage.from('job-photos').createSignedUrl(item.image_storage_path, 3600)
+        .then(({ data }) => { if (!cancelled) setSigned(data?.signedUrl || ''); });
+    }
+    return () => { cancelled = true; };
+  }, [item.image_url, item.image_storage_path]);
+  const src = item.image_url || signed;
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img className="eb-photo" src={src} alt={`Photo for ${item.description || 'this material'}`} /> : null;
+}
+
 function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
   const [open, setOpen] = useState(false);
   const [calc, setCalc] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [bookNote, setBookNote] = useState('');
   const type = typeOf(item);
   const material = type === 'material';
@@ -72,13 +92,20 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
             </label>
           </div>
           <div className="eb-sub">Cost {money(price?.cost)}{material && price && price.cost !== price.base ? ` including ${money(price.cost - price.base)} sales tax` : ''}</div>
+          {material && <Photo item={item} />}
           {!locked && (
             <div className="eb-actions">
+              {material && <button type="button" className="btn btn-sm" onClick={() => setChoosing(true)}>{item.image_url || item.image_storage_path ? 'Change photo' : 'Add photo'}</button>}
+              {material && (item.image_url || item.image_storage_path) && <button type="button" className="btn btn-sm" onClick={() => onChange({ image_url: null, image_storage_path: null, image_source: null })}>Remove photo</button>}
               {material && <button type="button" className="btn btn-sm" onClick={() => setCalc(c => !c)}>Shower size</button>}
               <button type="button" className="btn btn-sm" onClick={async () => setBookNote(await onSaveToBook(item))}>Save to price book</button>
               <button type="button" className="btn btn-sm" onClick={onDelete}>Delete line</button>
               <span role="status" className="eb-sub">{bookNote}</span>
             </div>
+          )}
+          {choosing && !locked && (
+            <MaterialImageChooser jobId={item.job_id} itemId={item.id} onClose={() => setChoosing(false)}
+              onSelected={patch => { onChange(patch); setChoosing(false); }} />
           )}
           {calc && !locked && (
             <ShowerCalc

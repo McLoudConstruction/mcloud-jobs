@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import ScopeLines from '../ScopeLines';
 import Breadcrumb from '../Breadcrumb';
 import CostLines, { money } from './CostLines';
+import EstimateSetupCard from '../EstimateSetupCard';
+import EstimateSendStatus from '../EstimateSendStatus';
+import { authedFetch } from '../../lib/aiFetch';
 import { supabase } from '../../lib/supabaseClient';
 import { jobHref, settingsHref } from '../../lib/links';
 import { askConfirm, askText, notify } from '../../lib/dialogs';
@@ -54,6 +57,9 @@ export default function EstimateBuilder({ jobId }) {
   const [activeKey, setActiveKey] = useState(null);
   const [busy, setBusy] = useState(false);
   const [photos, setPhotos] = useState(0);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupRev, setSetupRev] = useState(0);
+  const [taxNote, setTaxNote] = useState('');
   const dataRef = useRef(null);
   const follows = useRef({});
   const saverRef = useRef(null);
@@ -234,6 +240,40 @@ export default function EstimateBuilder({ jobId }) {
     }
   }
 
+  // Job kits, copying, title, timeline, payment terms and validity.
+  async function saveSetup(patch) {
+    try {
+      await db.persist(`jobs|${jobId}`, patch);
+      commit({ ...dataRef.current, job: { ...dataRef.current.job, ...patch } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const toggleSetup = async () => {
+    if (!setupOpen && !(await saver.flush())) { await notify('Some changes are not saved yet. Press Retry first.'); return; }
+    if (setupOpen) await reload();
+    setSetupOpen(!setupOpen);
+  };
+
+  async function lookupTax() {
+    const zip = String(job.project_zip || '').trim().slice(0, 5);
+    if (!/^\d{5}$/.test(zip)) { setTaxNote('Add a ZIP code to the project address first.'); return; }
+    setTaxNote('Looking up…');
+    const key = target.key;
+    try {
+      const res = await authedFetch(`/api/sales-tax?zip=${zip}`);
+      const body = await res.json();
+      if (body.error === 'not_configured') { setTaxNote('Automatic lookup is not set up. Enter the rate by hand.'); return; }
+      if (!res.ok || body.error) { setTaxNote(body.error || 'Lookup failed.'); return; }
+      const now = targetsOf(dataRef.current).find(t => t.key === key);
+      if (now) editRow(now, { estimate_sales_tax_percent: String(body.percent) }, { money: true });
+      setTaxNote(`${body.percent}% for ZIP ${zip}. Confirm before sending.`);
+    } catch {
+      setTaxNote('Lookup failed.');
+    }
+  }
+
   const addChoice = () => structural(async () => {
     if (!choices.length) {
       if (!(await askConfirm('Add Choices? The current scope and costs become Choice A, and an empty Choice B is added.'))) return;
@@ -279,6 +319,13 @@ export default function EstimateBuilder({ jobId }) {
         </div>
       </div>
       {rules.reason && <div className="eb-banner">{rules.reason}</div>}
+      <div className="eb-actions" style={{ margin: '0 0 12px' }}>
+        <button type="button" className="btn btn-sm" aria-expanded={setupOpen} onClick={toggleSetup}>{setupOpen ? 'Close setup' : 'Job kit, payment terms and validity'}</button>
+      </div>
+      {setupOpen && (
+        <EstimateSetupCard key={setupRev} job={{ ...job, contract_price: data.contractPrice }} jobId={jobId} onSave={saveSetup}
+          onApplied={async () => { await reload(); setSetupRev(r => r + 1); }} />
+      )}
 
       <div className="eb-layout">
         <div className="eb-main">
@@ -354,6 +401,12 @@ export default function EstimateBuilder({ jobId }) {
               </label>
               <div className="eb-num"><span>Cost {money(calc.cost)}</span><b>{saved ? money(saved) : 'No price'}</b></div>
             </div>
+            {!rules.locked && (
+              <div className="eb-actions">
+                <button type="button" className="btn btn-sm" onClick={lookupTax}>Look up sales tax by project ZIP</button>
+                <span className="eb-sub" role="status">{taxNote}</span>
+              </div>
+            )}
             {differs && (
               <div className="eb-banner">
                 Saved price {saved ? money(saved) : 'is empty'}. The costs work out to {money(calc.sale)}.
@@ -391,7 +444,7 @@ export default function EstimateBuilder({ jobId }) {
               {readiness.ready && <li>Nothing is missing.</li>}
             </ul>
             {readiness.mention.length > 0 && <div className="eb-sub">Worth a look: {readiness.mention.map(m => m.text).join(' ')}</div>}
-            <div className="eb-sub">Payment terms: {terms ? describeTerms(terms, summary.total) : 'not set'} <Link href={jobHref(jobId, 'pricing')} style={{ textDecoration: 'underline' }}>Edit</Link></div>
+            <div className="eb-sub">Payment terms: {terms ? describeTerms(terms, summary.total) : 'not set'}</div>
           </div>
           <div className="card eb-total">
             <div className="eb-sub">Client total{choices.length || options.length ? ', as recommended' : ''}</div>
@@ -407,6 +460,7 @@ export default function EstimateBuilder({ jobId }) {
               <Link href={jobHref(jobId, 'scope')} className="btn btn-sm">Scope page</Link>
             </div>
           </div>
+          <EstimateSendStatus job={job} />
         </aside>
       </div>
     </>

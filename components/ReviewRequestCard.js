@@ -8,6 +8,7 @@ import { appHref } from '../lib/links';
 import { fmtDateShort as fmt } from '../lib/format';
 import { authedFetch } from '../lib/aiFetch';
 import { askText } from '../lib/dialogs';
+import { reviewBeforeSend } from '../lib/sendPreview';
 import { jobGreeting } from '../lib/names';
 
 // Per-job view of the private review request (migration 138): what state it's
@@ -47,7 +48,16 @@ export default function ReviewRequestCard({ job, onSave }) {
     return to;
   }
 
+  // Shows the message first, when that is switched on.
+  async function approved(token, remindOnly) {
+    const to = job.billing_email || job.customer_email || '';
+    if (!to) return true; // sendEmail explains what is missing
+    const email = buildReviewInviteEmail({ customerName: jobGreeting(job), reviewUrl: reviewUrl(token || 'preview'), projectLabel: job.job_type, reminder: remindOnly });
+    return (await reviewBeforeSend({ jobId: job.id, to, ...email, note: token ? '' : 'The review link is created when you press Send.' })) !== false;
+  }
+
   async function sendNow() {
+    if (!(await approved(review?.token, false))) return;
     setBusy(true); setResult('');
     let wasNew = !review || review.status !== 'sent';
     try {
@@ -101,6 +111,7 @@ export default function ReviewRequestCard({ job, onSave }) {
 
   async function remind() {
     if (!review) return;
+    if (!(await approved(review.token, true))) return;
     setBusy(true); setResult('');
     try {
       const to = await sendEmail(review.token, true);

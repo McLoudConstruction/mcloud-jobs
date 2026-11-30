@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { RFP_STATUS_LABELS } from '../lib/constants';
 import { buildRfpEmail } from '../lib/emailTemplates';
+import { reviewBeforeSend } from '../lib/sendPreview';
 import PopupModal from './PopupModal';
 import { authedFetch } from '../lib/aiFetch';
 import { askConfirm, notify } from '../lib/dialogs';
@@ -167,6 +168,15 @@ function NewRfpForm({ jobId, session, projectAddress, onBack, onCreated }) {
     setError('');
     if (!title.trim()) { setError('Give the RFP a title.'); return; }
     if (selectedCompanyIds.length === 0) { setError('Select at least one subcontractor to send this to.'); return; }
+    const emailed = companies.filter(c => selectedCompanyIds.includes(c.id) && c.contact_email);
+    if (emailed.length) {
+      const sample = buildRfpEmail({ companyName: emailed[0].company_name, title: title.trim(), description: description.trim() || null, projectAddress: projectAddress });
+      const go = await reviewBeforeSend({
+        jobId, to: emailed.map(c => c.contact_email).join(', '), ...sample,
+        note: emailed.length > 1 ? `Each company gets their own copy. Shown for ${emailed[0].company_name}.` : '',
+      });
+      if (go === false) return;
+    }
     setSaving(true);
     const { data: rfp, error: insertErr } = await supabase.from('rfps').insert({
       job_id: jobId,

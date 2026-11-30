@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'crypto';
 import { getAdminClient } from '../../../lib/supabaseAdmin';
+import { estimateLinkExpiry } from '../../../lib/followupRun';
 
 const LINK_DAYS = 30;
 
@@ -76,7 +77,17 @@ export async function POST(request) {
       }
     }
 
-    const expiresAt = new Date(Date.now() + LINK_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    let expiresAt = new Date(Date.now() + LINK_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    // With the new follow ups on, an estimate link lasts 90 days from sending.
+    if (kind === 'proposal') {
+      const [{ data: settings }, { data: job }] = await Promise.all([
+        admin.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+        admin.from('jobs').select('*').eq('id', jobId).maybeSingle(),
+      ]);
+      if (settings?.feature_followup_schedule) {
+        expiresAt = estimateLinkExpiry({ sentAt: job?.proposal_sent_at, validDays: job?.estimate_valid_days || settings.default_estimate_valid_days }).toISOString();
+      }
+    }
     const { data: created, error: insertError } = await admin.from('share_links').insert({
       token: randomBytes(24).toString('base64url'),
       kind,
