@@ -9,6 +9,8 @@ import { authedFetch } from '../lib/aiFetch';
 import { useContractMinimumSetting } from '../lib/contractMinimum';
 import { costSummary, lineTotal } from '../lib/estimateTotals';
 import { attachCosts } from '../lib/costFields';
+import { targetPrice } from '../lib/estimatePrice';
+import { useEstimateBuilderSettings } from '../lib/useEstimateBuilderSettings';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return '$0.00';
@@ -39,6 +41,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
   const [actions, setActions] = useState([]);
   const [items, setItems] = useState([]);
   const minimum = useContractMinimumSetting(job.project_type);
+  const builder = useEstimateBuilderSettings();
   const [floorOn, setFloorOn] = useState(false); // sale price held at the contract minimum
   const [margin, setMargin] = useState(job.estimate_margin_percent != null ? String(job.estimate_margin_percent) : '');
   const [salesTax, setSalesTax] = useState(job.estimate_sales_tax_percent != null ? String(job.estimate_sales_tax_percent) : '');
@@ -492,17 +495,13 @@ export default function EstimateTab({ job, jobId, section, children }) {
 
   const { materialItems, laborItems, materialSubtotal, laborSubtotal, costByType } = costSummary(items);
   const typesWithCost = COST_TYPES.filter(t => costByType[t.value] > 0);
-  const taxNum = parseFloat(salesTax) || 0;
-  const salesTaxDollars = materialSubtotal * (taxNum / 100);
-  const subtotal = materialSubtotal + salesTaxDollars + laborSubtotal;
-  const marginNum = parseFloat(margin) || 0;
-  // Rounded to the cent — the raw division (subtotal / (1 - margin/100))
-  // almost always produces a repeating decimal (e.g. dividing by 0.65
-  // for a 35% margin), and that raw value was getting saved straight to
-  // contract_price, which is what showed up as things like
-  // "36917.25866666667" anywhere contract_price got used as a starting
-  // value for an editable dollar field later (e.g. the Invoicing tab).
-  const computedSale = Math.round((marginNum > 0 && marginNum < 100 ? subtotal / (1 - marginNum / 100) : subtotal) * 100) / 100;
+  // Shared with the one screen estimate, so both always show the same price.
+  const priced = targetPrice(items, { marginPercent: margin, taxPercent: salesTax, ...builder.defaults });
+  const salesTaxDollars = priced.salesTax;
+  const subtotal = priced.cost;
+  // Rounded to the cent inside targetPrice. The raw division almost always
+  // repeats, and that raw value once ended up saved as the contract price.
+  const computedSale = priced.sale;
   // "Set to minimum" holds the sale price at the contract minimum. It also counts as on when
   // the job's saved contract price already sits at the minimum, so it survives a reload.
   const savedAtMinimum = !inAlt && !isMulti && minimum > 0 && Math.abs((Number(job.contract_price) || 0) - minimum) < 0.005;
@@ -875,6 +874,11 @@ export default function EstimateTab({ job, jobId, section, children }) {
           {minimum > 0 && underMinimum && atFloor && (
             <div style={{ fontSize: 12, marginTop: 10, color: 'var(--ink-soft)' }}>
               Held at the contract minimum of {fmtMoney(minimum)} (effective margin {effectiveMarginPct.toFixed(1)}%). Raise the margin or costs to price above it.
+            </div>
+          )}
+          {priced.mixed && (
+            <div style={{ fontSize: 12, marginTop: 10, color: 'var(--ink-soft)' }}>
+              Some lines have their own margin, so the price reflects those too.
             </div>
           )}
           <div className="section-actions">

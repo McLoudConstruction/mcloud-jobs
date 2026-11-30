@@ -386,9 +386,29 @@ function ContractMinimumSettings() {
   );
 }
 
+const BUILDER_FIELDS = ['feature_estimate_builder'];
+
+function EstimateBuilderSettings() {
+  const s = useSection(BUILDER_FIELDS);
+  const v = s.values || {};
+  return (
+    <SectionShell
+      title="One screen estimate"
+      intro="Scope, costs and price on one screen that saves as you type. Turning it on adds a button on each job's Sell pages. The current Scope, Cost and Pricing pages stay. While it is on, a blank margin or sales tax uses the company defaults from the price book."
+      section={s}
+    >
+      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, cursor: 'pointer' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={!!v.feature_estimate_builder} onChange={e => s.set('feature_estimate_builder', e.target.checked)} />
+        Use the one screen estimate
+      </label>
+    </SectionShell>
+  );
+}
+
 export default function FeatureSettingsPanels() {
   return (
     <>
+      <EstimateBuilderSettings />
       <ContractMinimumSettings />
       <ComplianceSettings />
       <WaiverSettings />

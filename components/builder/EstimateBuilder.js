@@ -1,0 +1,414 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import ScopeLines from '../ScopeLines';
+import Breadcrumb from '../Breadcrumb';
+import CostLines, { money } from './CostLines';
+import { supabase } from '../../lib/supabaseClient';
+import { jobHref, settingsHref } from '../../lib/links';
+import { askConfirm, askText, notify } from '../../lib/dialogs';
+import { createSaver } from '../../lib/autosave';
+import { targetPrice, priceFollows, priceToSave } from '../../lib/estimatePrice';
+import { builderTargets, itemsFor, scopeFields, editRules, meterSteps, nextChoiceLabel, SOURCE_TABLE } from '../../lib/estimateBuilder';
+import * as db from '../../lib/estimateBuilderData';
+import { checkReadiness } from '../../lib/readiness';
+import { estimateSummary } from '../../lib/estimateModel';
+import { describeTerms, effectiveTerms } from '../../lib/paymentTerms';
+import { marginStatus, COMPANY_MARGIN_PERCENT } from '../../lib/redesign/pricing';
+import { useContractMinimumSetting } from '../../lib/contractMinimum';
+import { useStaffAuth } from '../../lib/staffAuthContext';
+
+const clean = v => Number(String(v ?? '').replace(/[$,\s]/g, '')) || 0;
+
+function companyDefaults(settings) {
+  return {
+    companyMarginPercent: settings.default_margin_percent ?? COMPANY_MARGIN_PERCENT,
+    companyTaxPercent: settings.default_material_tax_percent ?? 0,
+  };
+}
+
+function calculate(data, target) {
+  const items = itemsFor(target, data.items).map(i => ({ ...i, quantity: clean(i.quantity), unit_price: clean(i.unit_price) }));
+  return targetPrice(items, {
+    marginPercent: target.row.estimate_margin_percent,
+    taxPercent: target.row.estimate_sales_tax_percent,
+    ...companyDefaults(data.settings),
+  });
+}
+
+const rowPatch = (data, target, patch) => {
+  if (target.kind === 'base') return { ...data, job: { ...data.job, ...patch } };
+  const list = target.kind === 'choice' ? 'choices' : 'groups';
+  return { ...data, [list]: data[list].map(r => (r.id === target.id ? { ...r, ...patch } : r)) };
+};
+
+const WORDING = {
+  price: t => t.replace(' on the Cost tab', '').replace('Save a price on the Cost or Pricing tab.', 'Add costs so there is a price.'),
+};
+
+export default function EstimateBuilder({ jobId }) {
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [saveState, setSaveState] = useState({ status: 'saved', message: '' });
+  const [activeKey, setActiveKey] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [photos, setPhotos] = useState(0);
+  const dataRef = useRef(null);
+  const follows = useRef({});
+  const saverRef = useRef(null);
+  if (!saverRef.current) saverRef.current = createSaver({ persist: db.persist, onState: setSaveState });
+  const saver = saverRef.current;
+  const { photoPath } = useStaffAuth();
+  const router = useRouter();
+  const minimum = useContractMinimumSetting(data?.job?.project_type);
+
+  const commit = useCallback(next => { dataRef.current = next; setData(next); return next; }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const next = await db.loadBuilder(jobId);
+      commit(next);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message);
+    }
+  }, [jobId, commit]);
+
+  useEffect(() => {
+    reload();
+    supabase.from('estimate_line_media').select('id', { count: 'exact', head: true }).eq('job_id', jobId).not('photo_id', 'is', null)
+      .then(({ count }) => setPhotos(count || 0));
+  }, [reload, jobId]);
+
+  // Nothing typed is lost on the way out.
+  useEffect(() => {
+    const warn = e => { if (saver.state().status !== 'saved') { e.preventDefault(); e.returnValue = ''; } };
+    const hide = () => { if (document.visibilityState === 'hidden') saver.flush(); };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('visibilitychange', hide);
+      saver.flush();
+    };
+  }, [saver]);
+
+  const targetsOf = d => builderTargets({ job: d.job, choices: d.choices, groups: d.groups, contractPrice: d.contractPrice });
+
+  // Writes a target's price and cost. A price set by hand is left alone.
+  function savePrice(next, target, calc, { force = false } = {}) {
+    const rules = editRules(next.job);
+    if (rules.locked) return next;
+    const table = SOURCE_TABLE[target.kind];
+    const writeCost = { projected_cost: Math.round(calc.cost * 100) / 100 };
+    const allowed = force || (follows.current[target.key] && !rules.manualPrice);
+    // No costs means nothing to price: the saved price is not wiped.
+    const price = allowed && calc.sale > 0
+      ? priceToSave({ saved: target.price, calculated: calc.sale, minimum: target.kind === 'base' ? minimum : 0 })
+      : null;
+    let out = rowPatch(next, target, price === null || target.kind === 'base' ? writeCost : { ...writeCost, price });
+    if (target.kind === 'base') {
+      saver.queue(`jobs|${target.id}`, writeCost);
+      if (price !== null) {
+        out = { ...out, contractPrice: price };
+        saver.queue(`job_financials|${target.id}`, { contract_price: price });
+      }
+    } else {
+      saver.queue(`${table}|${target.id}`, price === null ? writeCost : { ...writeCost, price });
+    }
+    return out;
+  }
+
+  // Applies a change that affects money, then updates that target's price.
+  function changeCosts(key, apply) {
+    const before = dataRef.current;
+    const old = targetsOf(before).find(t => t.key === key);
+    if (old && follows.current[key] === undefined) {
+      follows.current[key] = priceFollows({ saved: old.price, calculated: calculate(before, old).sale, minimum: old.kind === 'base' ? minimum : 0 });
+    }
+    let next = apply(before);
+    const target = targetsOf(next).find(t => t.key === key);
+    if (target) next = savePrice(next, target, calculate(next, target));
+    commit(next);
+  }
+
+  function editRow(target, patch, { money: affectsMoney = false } = {}) {
+    const apply = d => rowPatch(d, target, patch);
+    saver.queue(`${SOURCE_TABLE[target.kind]}|${target.id}`, normalize(patch));
+    if (affectsMoney) changeCosts(target.key, apply); else commit(apply(dataRef.current));
+  }
+
+  // Percent boxes keep what is typed on screen and save a number or nothing.
+  function normalize(patch) {
+    const out = { ...patch };
+    for (const f of ['estimate_margin_percent', 'estimate_sales_tax_percent']) {
+      if (!(f in out)) continue;
+      const n = String(out[f]).trim() === '' ? null : Number(out[f]);
+      out[f] = n !== null && Number.isFinite(n) && n >= 0 && n < 100 ? n : null;
+    }
+    return out;
+  }
+
+  // Adding, removing and copying records: save first, do it, read again.
+  async function structural(fn) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!(await saver.flush())) throw new Error('Some changes are not saved yet. Press Retry first.');
+      await fn();
+      await saver.flush();
+      await reload();
+    } catch (err) {
+      await notify(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const wrap = children => <div className="container container-wide eb">{children}</div>;
+  if (loadError) return wrap(<div className="error-text">{loadError}</div>);
+  if (!data) return wrap(<div className="empty-state">Loading…</div>);
+  const { job, settings } = data;
+  const back = <Breadcrumb href={jobHref(jobId, 'cost')} label={job.customer_name || 'Job'} />;
+  if (!settings.feature_estimate_builder) {
+    return wrap(<>{back}<div className="card">The one screen estimate is switched off. An owner can turn it on in <Link href={settingsHref('Automation')}>Settings</Link>.</div></>);
+  }
+
+  const rules = editRules(job);
+  const targets = targetsOf(data);
+  const target = targets.find(t => t.key === activeKey) || targets[0];
+  const calc = calculate(data, target);
+  const items = itemsFor(target, data.items);
+  const choices = targets.filter(t => t.kind === 'choice');
+  const options = targets.filter(t => t.kind === 'option');
+  const general = targets.find(t => t.kind === 'general');
+  const defaults = companyDefaults(settings);
+  const floor = target.kind === 'base' ? minimum : 0;
+  const saved = Number(target.price) || 0;
+  const expected = priceToSave({ saved, calculated: calc.sale, minimum: floor });
+  const differs = calc.sale > 0 && Math.abs(saved - expected) >= 0.01;
+
+  const recommended = choices.find(c => c.id === job.recommended_scope_option_id) || choices[0] || null;
+  const summary = estimateSummary({
+    job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings,
+    choiceId: recommended?.id || null, optionIds: options.filter(o => o.row.included).map(o => o.id),
+  });
+  const bought = targets.filter(t => (t.kind === 'choice' ? t.id === recommended?.id : t.kind === 'option' ? t.row.included : t.kind === 'general' ? summary.generalConditionsApplies : true));
+  const cost = bought.reduce((s, t) => s + calculate(data, t).cost, 0);
+  const profit = summary.total - cost;
+  const margin = summary.total > 0 ? (profit / summary.total) * 100 : null;
+  const status = marginStatus(margin, Number(defaults.companyMarginPercent));
+  const readiness = checkReadiness({ job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings, taggedPhotos: photos, preparer: { photo_storage_path: photoPath } });
+  const terms = effectiveTerms(job, settings).terms;
+
+  const chip = t => (
+    <button key={t.key} type="button" role="tab" aria-selected={t.key === target.key} className={`eb-chip ${t.key === target.key ? 'active' : ''}`} onClick={() => setActiveKey(t.key)}>
+      <span>{t.label}</span>
+      <small>{Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}</small>
+    </button>
+  );
+
+  function changeItem(id, patch) {
+    saver.queue(`job_estimate_items|${id}`, patch);
+    changeCosts(target.key, d => ({ ...d, items: d.items.map(i => (i.id === id ? { ...i, ...patch } : i)) }));
+  }
+  async function addLines(lines) {
+    try {
+      const rows = await db.addCostLines(jobId, scopeFields(target), lines);
+      changeCosts(target.key, d => ({ ...d, items: [...d.items, ...rows] }));
+      return true;
+    } catch (err) {
+      await notify(`Not added: ${err.message}`);
+      return false;
+    }
+  }
+  async function deleteLine(item) {
+    if (!(await askConfirm(`Delete "${item.description || 'this line'}"?`))) return;
+    try {
+      saver.drop(`job_estimate_items|${item.id}`);
+      await db.deleteCostLine(item.id);
+      changeCosts(target.key, d => ({ ...d, items: d.items.filter(i => i.id !== item.id) }));
+    } catch (err) {
+      await notify(`Not deleted: ${err.message}`);
+    }
+  }
+
+  const addChoice = () => structural(async () => {
+    if (!choices.length) {
+      if (!(await askConfirm('Add Choices? The current scope and costs become Choice A, and an empty Choice B is added.'))) return;
+      await db.startChoices(jobId, { job, items: data.items, price: data.contractPrice });
+    } else {
+      await db.createChoice(jobId, { label: nextChoiceLabel(data.choices), sort_order: data.choices.length });
+    }
+  });
+  const copyThis = () => structural(async () => {
+    const choice = await db.copyChoice(jobId, target.row, items, nextChoiceLabel(data.choices), data.choices.length);
+    setActiveKey(`choice:${choice.id}`);
+  });
+  const addOption = () => structural(async () => {
+    const label = (await askText('Name this Option'))?.trim();
+    if (!label) return;
+    const row = await db.createGroup(jobId, { label, sort_order: data.groups.length });
+    setActiveKey(`option:${row.id}`);
+  });
+  const addGeneral = () => structural(async () => {
+    const row = await db.createGroup(jobId, { label: 'General conditions', is_general_conditions: true, sort_order: 999 });
+    setActiveKey(`general:${row.id}`);
+  });
+  const removeTarget = () => structural(async () => {
+    if (!(await askConfirm(`Delete "${target.label}" with its scope and costs?`))) return;
+    for (const i of items) saver.drop(`job_estimate_items|${i.id}`);
+    await db.removeRecord(SOURCE_TABLE[target.kind], target.id);
+    saver.drop(`${SOURCE_TABLE[target.kind]}|${target.id}`);
+    setActiveKey(null);
+  });
+
+  return wrap(
+    <>
+      {back}
+      <div className="eb-head">
+        <div>
+          <h2>Estimate</h2>
+          <div className="eb-sub">{job.customer_name}{job.job_type ? ` · ${job.job_type}` : ''}</div>
+        </div>
+        <div className="eb-save" role="status">
+          {saveState.status === 'saving' && 'Saving…'}
+          {saveState.status === 'saved' && 'Saved'}
+          {saveState.status === 'error' && (<><span className="error-text">Not saved: {saveState.message}</span> <button type="button" className="btn btn-sm" onClick={() => saver.retry()}>Retry</button></>)}
+        </div>
+      </div>
+      {rules.reason && <div className="eb-banner">{rules.reason}</div>}
+
+      <div className="eb-layout">
+        <div className="eb-main">
+          <div className="card">
+            {choices.length > 0 && <div className="eb-group">Choices · pick one</div>}
+            <div className="eb-chips" role="tablist" aria-label="Parts of the estimate">
+              {choices.length ? choices.map(chip) : chip(targets[0])}
+              {!rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addChoice} disabled={busy}>+ Choice</button>}
+            </div>
+            <div className="eb-group">Options · pick any</div>
+            <div className="eb-chips" role="tablist" aria-label="Options">
+              {options.map(chip)}
+              {!rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addOption} disabled={busy}>+ Option</button>}
+              {general ? chip(general) : !rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addGeneral} disabled={busy}>+ General conditions</button>}
+            </div>
+          </div>
+
+          <div className="card" key={target.key}>
+            <div className="eb-title">
+              {target.kind === 'base' || target.kind === 'general' ? <h3>{target.label}</h3> : (
+                <input className="eb-name" aria-label="Name" value={target.row.label || ''} disabled={rules.locked}
+                  onChange={e => editRow(target, { label: e.target.value })} />
+              )}
+              {!rules.locked && target.kind !== 'base' && (
+                <div className="eb-actions">
+                  {target.kind === 'choice' && <button type="button" className="btn btn-sm" onClick={copyThis} disabled={busy}>Copy Choice</button>}
+                  {!(target.kind === 'choice' && choices.length < 2) && <button type="button" className="btn btn-sm" onClick={removeTarget} disabled={busy}>Delete</button>}
+                </div>
+              )}
+            </div>
+            {target.kind === 'choice' && (
+              <div className="eb-checks">
+                <label><input type="radio" name="recommended" checked={job.recommended_scope_option_id === target.id} disabled={rules.locked}
+                  onChange={() => editRow(targets.find(t => t.kind === 'base') || { kind: 'base', id: job.id, key: 'base' }, { recommended_scope_option_id: target.id })} /> Recommend this Choice</label>
+              </div>
+            )}
+            {target.kind === 'option' && (
+              <div className="eb-checks">
+                <label><input type="checkbox" checked={!!target.row.included} disabled={rules.locked}
+                  onChange={e => editRow(target, { included: e.target.checked, default_included: e.target.checked })} /> Recommended, starts selected (the client can turn it off)</label>
+              </div>
+            )}
+            {target.kind === 'general' && <div className="eb-sub">Charged once, whatever else is picked.</div>}
+            {target.kind === 'choice' && job.recommended_scope_option_id === target.id && (
+              <label className="eb-note">Why we recommend it
+                <textarea rows={2} value={job.recommendation_note || ''} disabled={rules.locked}
+                  onChange={e => editRow({ kind: 'base', id: job.id, key: 'base' }, { recommendation_note: e.target.value })} />
+              </label>
+            )}
+
+            <h4>Scope the client reads</h4>
+            <ScopeLines lines={target.row.scope_items} onChange={lines => editRow(target, { scope_items: lines })} disabled={rules.locked}
+              jobId={jobId} sourceKind={target.kind === 'base' ? 'job' : target.kind === 'choice' ? 'option' : 'group'} sourceId={target.id} />
+
+            <h4>Costs, private</h4>
+            <CostLines items={items} prices={calc.lines} book={data.book} locked={rules.locked}
+              onChange={changeItem} onDelete={deleteLine} onAdd={addLines}
+              onSaveToBook={async item => {
+                const note = await db.saveToPriceBook(item);
+                const book = await db.loadBuilder(jobId).then(d => d.book).catch(() => null);
+                if (book) commit({ ...dataRef.current, book });
+                return note;
+              }} />
+
+            <div className="eb-grid3 eb-totals">
+              <label>Margin % for this part
+                <input inputMode="decimal" value={target.row.estimate_margin_percent ?? ''} placeholder={`${defaults.companyMarginPercent}`} disabled={rules.locked}
+                  onChange={e => editRow(target, { estimate_margin_percent: e.target.value }, { money: true })} />
+              </label>
+              <label>Sales tax on materials %
+                <input inputMode="decimal" value={target.row.estimate_sales_tax_percent ?? ''} placeholder={`${defaults.companyTaxPercent}`} disabled={rules.locked}
+                  onChange={e => editRow(target, { estimate_sales_tax_percent: e.target.value }, { money: true })} />
+              </label>
+              <div className="eb-num"><span>Cost {money(calc.cost)}</span><b>{saved ? money(saved) : 'No price'}</b></div>
+            </div>
+            {differs && (
+              <div className="eb-banner">
+                Saved price {saved ? money(saved) : 'is empty'}. The costs work out to {money(calc.sale)}.
+                {!rules.locked && (
+                  <button type="button" className="btn btn-sm" onClick={() => { follows.current[target.key] = true; commit(savePrice(dataRef.current, target, calc, { force: true })); }}>
+                    {rules.manualPrice ? 'Update price' : 'Use calculated price'}
+                  </button>
+                )}
+              </div>
+            )}
+            {floor > 0 && calc.sale < floor && (
+              <div className="eb-banner">
+                Under the contract minimum of {money(floor)}.
+                {!rules.locked && Math.abs(saved - floor) >= 0.005 && (
+                  <button type="button" className="btn btn-sm" onClick={() => {
+                    saver.queue(`job_financials|${job.id}`, { contract_price: floor });
+                    saver.queue(`jobs|${job.id}`, { projected_cost: Math.round(calc.cost * 100) / 100 });
+                    follows.current.base = true;
+                    commit({ ...dataRef.current, contractPrice: floor });
+                  }}>Set price to the minimum</button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <aside className="eb-side">
+          <div className="card">
+            <h3>Ready to send</h3>
+            <div className="eb-meter" aria-label={`${meterSteps(readiness).filter(s => s.done).length} of 4 ready`}>
+              {meterSteps(readiness).map(s => <span key={s.label} className={s.done ? 'done' : ''}>{s.done ? '✓ ' : ''}{s.label}</span>)}
+            </div>
+            <ul className="eb-list">
+              {readiness.block.map(b => <li key={b.key}>{(WORDING[b.key] || (t => t))(b.text)}</li>)}
+              {readiness.ready && <li>Nothing is missing.</li>}
+            </ul>
+            {readiness.mention.length > 0 && <div className="eb-sub">Worth a look: {readiness.mention.map(m => m.text).join(' ')}</div>}
+            <div className="eb-sub">Payment terms: {terms ? describeTerms(terms, summary.total) : 'not set'} <Link href={jobHref(jobId, 'pricing')} style={{ textDecoration: 'underline' }}>Edit</Link></div>
+          </div>
+          <div className="card eb-total">
+            <div className="eb-sub">Client total{choices.length || options.length ? ', as recommended' : ''}</div>
+            <div className="eb-big">{money(summary.total)}</div>
+            <div className={`eb-status ${status.level}`}>{margin === null ? status.label : `Margin ${margin.toFixed(1)}% · ${status.label}`}</div>
+            <div className="eb-sub">Your cost {money(cost)} · Profit {money(profit)}{summary.deposit ? ` · Deposit ${money(summary.deposit)}` : ''}</div>
+            <div className="eb-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={async () => {
+                // The preview must show what was just typed.
+                if (await saver.flush()) router.push(`/jobs/${jobId}/proposal`);
+                else await notify('Some changes are not saved yet. Press Retry first.');
+              }}>Preview and send</button>
+              <Link href={jobHref(jobId, 'scope')} className="btn btn-sm">Scope page</Link>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

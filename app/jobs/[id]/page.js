@@ -69,6 +69,7 @@ import PlansPanel from '../../../components/PlansPanel';
 import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDestination } from '../../../lib/links';
 import { attachCost } from '../../../lib/costFields';
 import { askConfirm } from '../../../lib/dialogs';
+import { useEstimateBuilderSettings } from '../../../lib/useEstimateBuilderSettings';
 
 // What the "+" button (phone) and the Quick actions menu (computer) offer, in this
 // order. One flat list, not regrouped by the stage the job is in.
@@ -177,6 +178,7 @@ export default function JobDetailPage() {
   const [job, setJob] = useState(null);
   // Remounts the estimate editors after a kit or copied estimate writes to the job.
   const [estimateRev, setEstimateRev] = useState(0);
+  const estimateBuilder = useEstimateBuilderSettings();
   const { settings } = useSettings();
   const [updates, setUpdates] = useState([]);
   const [changeOrders, setChangeOrders] = useState([]);
@@ -730,6 +732,7 @@ export default function JobDetailPage() {
         {tab === 'Sell' && ['scope', 'cost', 'pricing'].includes(section) && (
           <div className="tab-sections-actions" style={{ marginBottom: 18 }}>
             <Link href={`/jobs/${id}/proposal`} className="btn btn-primary btn-sm">Generate Estimate Document →</Link>
+            {estimateBuilder.on && <Link href={`/jobs/${id}/estimate-builder`} className="btn btn-sm">One screen estimate</Link>}
             {job.proposal_sent_at && (
               <Link href={contractPathFor(job)} className="btn btn-sm">View / Send Contract →</Link>
             )}
