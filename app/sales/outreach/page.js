@@ -6,6 +6,7 @@ import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
 import { VERTICAL_KEYS, verticalLabel } from '../../../lib/verticals';
 import { settingsHref } from '../../../lib/links';
+import { askConfirm } from '../../../lib/dialogs';
 
 const TABS = ['Today', 'Prospects', 'Sequences', 'Activity', 'Settings'];
 
@@ -419,7 +420,7 @@ function SequencesTab({ sequences, steps, enrollments, onChanged, setError }) {
 
   async function remove(seq) {
     const openCount = enrollments.filter(x => x.sequence_id === seq.id).length;
-    if (!confirm(`Delete "${seq.name}"?${openCount ? ` This also deletes ${openCount} enrollment${openCount === 1 ? '' : 's'} and their history.` : ''}`)) return;
+    if (!(await askConfirm(`Delete "${seq.name}"?${openCount ? ` This also deletes ${openCount} enrollment${openCount === 1 ? '' : 's'} and their history.` : ''}`))) return;
     setError('');
     const { error } = await supabase.from('outreach_sequences').delete().eq('id', seq.id);
     if (error) { setError(error.message); return; }

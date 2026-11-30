@@ -8,6 +8,7 @@ import AppShell from '../../../../components/AppShell';
 import RfpMessageThread from '../../../../components/RfpMessageThread';
 import { RFP_STATUS_LABELS, RFP_RECIPIENT_STATUS_LABELS, projectLabel } from '../../../../lib/constants';
 import { appHref } from '../../../../lib/links';
+import { askConfirm, notify } from '../../../../lib/dialogs';
 
 function fmtDateTime(v) {
   if (!v) return '—';
@@ -69,23 +70,23 @@ export default function RfpDetailPage() {
   }, [session, rfpId, load]);
 
   async function handleAward(companyId) {
-    if (!confirm('Award this RFP to this subcontractor? Every other recipient will be marked Not Awarded.')) return;
+    if (!(await askConfirm('Award this RFP to this subcontractor? Every other recipient will be marked Not Awarded.'))) return;
     setActing(true);
     const { error } = await supabase.rpc('award_rfp', { target_rfp_id: rfpId, target_company_id: companyId });
     setActing(false);
-    if (error) { alert('Failed to award: ' + error.message); return; }
+    if (error) { notify('Failed to award: ' + error.message); return; }
     // Don't rely solely on the realtime subscription — refresh directly
     // so the award shows up immediately.
     await load();
   }
 
   async function handleCloseNotAwarded() {
-    if (!confirm("Close this RFP as Not Awarded for every recipient? Use this when the project isn't moving forward.")) return;
+    if (!(await askConfirm("Close this RFP as Not Awarded for every recipient? Use this when the project isn't moving forward."))) return;
     setActing(true);
     const { error } = await supabase.rpc('close_rfp_not_awarded', { target_rfp_id: rfpId });
     setActing(false);
     setClosing(false);
-    if (error) { alert('Failed to close: ' + error.message); return; }
+    if (error) { notify('Failed to close: ' + error.message); return; }
     // Don't rely solely on the realtime subscription — refresh directly
     // so the closed status shows up immediately.
     await load();

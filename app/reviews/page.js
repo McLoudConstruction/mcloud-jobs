@@ -7,6 +7,7 @@ import AppShell from '../../components/AppShell';
 import { REVIEW_STATUS, holdLabel, starText, CATEGORY_LABELS } from '../../lib/reviews';
 import { aiFetch } from '../../lib/aiFetch';
 import { fmtDateShort as fmt } from '../../lib/format';
+import { askText } from '../../lib/dialogs';
 
 const FILTERS = [
   { key: 'follow', label: 'Needs follow-up' },
@@ -94,7 +95,7 @@ export default function ReviewsPage() {
   }
 
   async function followUp(r) {
-    const note = window.prompt('Note about the follow-up (optional):', r.staff_note || '');
+    const note = (await askText('Note about the follow-up (optional):', r.staff_note || ''));
     if (note === null) return;
     await patch(r.id, { follow_up_done_at: new Date().toISOString(), staff_note: note.trim() || null });
   }

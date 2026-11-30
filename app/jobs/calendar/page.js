@@ -11,6 +11,7 @@ import NewEventModal from '../../../components/NewEventModal';
 import { setTodoDone, deleteTodo } from '../../../lib/salesTodos';
 import { STAGE_LABELS, EVENT_TYPE_LABELS, formattedProjectNumber, subPortalJobHeading } from '../../../lib/constants';
 import { appHref, jobHref } from '../../../lib/links';
+import { askConfirm, notify } from '../../../lib/dialogs';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MINI_DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -420,7 +421,7 @@ export default function JobCalendarPage() {
       await loadTodos();
       setPreviewEvent(null);
     } catch (err) {
-      alert(err.message || 'Could not update that to-do.');
+      notify(err.message || 'Could not update that to-do.');
     } finally {
       setUpdatingTodo(false);
     }
@@ -431,7 +432,7 @@ export default function JobCalendarPage() {
       await setTodoDone(todo.id, !todo.completed_at);
       await loadTodos();
     } catch (err) {
-      alert(err.message || 'Could not update that to-do.');
+      notify(err.message || 'Could not update that to-do.');
     } finally {
       setUpdatingTodo(false);
     }
@@ -442,7 +443,7 @@ export default function JobCalendarPage() {
       await deleteTodo(todo.id);
       await loadTodos();
     } catch (err) {
-      alert(err.message || 'Could not delete that to-do.');
+      notify(err.message || 'Could not delete that to-do.');
     } finally {
       setUpdatingTodo(false);
     }
@@ -454,7 +455,7 @@ export default function JobCalendarPage() {
       await loadTodos();
       setPreviewEvent(null);
     } catch (err) {
-      alert(err.message || 'Could not delete that to-do.');
+      notify(err.message || 'Could not delete that to-do.');
     } finally {
       setUpdatingTodo(false);
     }
@@ -493,7 +494,7 @@ export default function JobCalendarPage() {
     setResolvingRequestId(id);
     const { error } = await supabase.rpc('resolve_schedule_request', { target_request_id: id, approve });
     setResolvingRequestId(null);
-    if (error) { alert(error.message); return; }
+    if (error) { notify(error.message); return; }
     loadScheduleRequests();
     if (approve) loadScheduleEvents();
   }
@@ -636,11 +637,11 @@ export default function JobCalendarPage() {
   function selectMiniDay(d) { setCursorDate(toDateOnly(d)); goToMonth(d); }
 
   async function deleteScheduleEvent(id) {
-    if (!confirm('Delete this event?')) return;
+    if (!(await askConfirm('Delete this event?'))) return;
     setDeletingEvent(true);
     const { error } = await supabase.from('schedule_events').delete().eq('id', id);
     setDeletingEvent(false);
-    if (error) { alert('Failed to delete: ' + error.message); return; }
+    if (error) { notify('Failed to delete: ' + error.message); return; }
     setPreviewEvent(null);
     await loadScheduleEvents();
   }

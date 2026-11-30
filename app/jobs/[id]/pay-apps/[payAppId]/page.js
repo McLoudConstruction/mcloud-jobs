@@ -13,6 +13,7 @@ import { useSettings } from '../../../../../lib/useSettings';
 import { useStaffAuth } from '../../../../../lib/staffAuthContext';
 import { computePayApp, toCents, fromCents, fmtCents } from '../../../../../lib/payAppMath';
 import { jobHref } from '../../../../../lib/links';
+import { askConfirm, notify } from '../../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 const STATUS = {
@@ -157,8 +158,8 @@ export default function PayApplicationPage() {
     setError('');
     if (!app.signatures?.contractor) { setError('Sign as the contractor first — the G702 is a certification.'); return; }
     if (computed.totals.e === 0 && computed.totals.f === 0) { setError('Nothing is being billed this period. Enter work completed or materials stored.'); return; }
-    if (computed.warnings.length && !confirm(`${computed.warnings.join('\n')}\n\nSubmit anyway?`)) return;
-    if (!confirm(`Submit Pay Application #${app.application_no} for ${fmtCents(computed.g702.current_payment_due)}? The figures freeze at submission${computed.g702.current_payment_due > 0 ? ' and an invoice is created' : ''}.`)) return;
+    if (computed.warnings.length && !(await askConfirm(`${computed.warnings.join('\n')}\n\nSubmit anyway?`))) return;
+    if (!(await askConfirm(`Submit Pay Application #${app.application_no} for ${fmtCents(computed.g702.current_payment_due)}? The figures freeze at submission${computed.g702.current_payment_due > 0 ? ' and an invoice is created' : ''}.`))) return;
     setBusy(true);
     let invoiceId = null;
     try {
@@ -213,7 +214,7 @@ export default function PayApplicationPage() {
   }
 
   async function deleteDraft() {
-    if (!confirm('Delete this draft pay application?')) return;
+    if (!(await askConfirm('Delete this draft pay application?'))) return;
     const { error: err } = await supabase.from('pay_applications').delete().eq('id', payAppId);
     if (err) { setError(err.message); return; }
     window.location.href = jobHref(id, 'payApps');
@@ -226,7 +227,7 @@ export default function PayApplicationPage() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -258,7 +259,7 @@ export default function PayApplicationPage() {
           {isDraft && <button className="btn btn-sm btn-danger" onClick={deleteDraft}>Delete draft</button>}
           {app.status === 'submitted' && <button className="btn btn-sm" onClick={() => setStatus('approved')} disabled={busy}>Mark approved by owner</button>}
           {['submitted', 'approved'].includes(app.status) && <button className="btn btn-sm" onClick={() => setStatus('paid')} disabled={busy}>Mark paid</button>}
-          {['submitted', 'approved'].includes(app.status) && <button className="btn btn-sm btn-danger" onClick={() => { if (confirm('Void this pay application? Any unsent invoice created from it is deleted.')) setStatus('void'); }} disabled={busy}>Void</button>}
+          {['submitted', 'approved'].includes(app.status) && <button className="btn btn-sm btn-danger" onClick={async () => { if ((await askConfirm('Void this pay application? Any unsent invoice created from it is deleted.'))) setStatus('void'); }} disabled={busy}>Void</button>}
           <button className="btn btn-primary btn-sm" onClick={downloadDocument} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>
         </div>
       </div>

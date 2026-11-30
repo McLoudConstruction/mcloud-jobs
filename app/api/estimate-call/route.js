@@ -4,6 +4,7 @@ import { readShareLink } from '../../../lib/shareAccess';
 import { loadAvailability, computeSlots, callSettings, pickOffer, slotLabel, localParts } from '../../../lib/consultSlots';
 import { buildCallBookedEmail } from '../../../lib/emailTemplates';
 import { sendMail } from '../../../lib/sendMail';
+import { jobGreeting } from '../../../lib/names';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,7 +79,7 @@ export async function POST(request) {
     });
     // The booking stands even if the confirmation email does not go out.
     const to = job.billing_email || job.customer_email;
-    if (to) await sendMail({ to, ...buildCallBookedEmail({ customerName: who, whenLabel: slot.label, phone }), jobId, category: 'estimate_call' }).catch(() => {});
+    if (to) await sendMail({ to, ...buildCallBookedEmail({ customerName: jobGreeting(job), whenLabel: slot.label, phone }), jobId, category: 'estimate_call' }).catch(() => {});
 
     return Response.json({ enabled: true, booked: slot.label });
   } catch {

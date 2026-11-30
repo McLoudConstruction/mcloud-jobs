@@ -10,6 +10,7 @@ import { syncConnectionEmail } from '../../../../lib/integrations/emailSync';
 import { workdayOnOrAfter } from '../../../../lib/scheduleDates';
 import { reviewUrl } from '../../../../lib/reviews';
 import { isAllowedCron } from '../../../../lib/cronAuth';
+import { jobGreeting } from '../../../../lib/names';
 
 export const maxDuration = 60;
 
@@ -134,7 +135,7 @@ export async function GET(request) {
 
       try {
         const { subject, html, text } = buildScheduleReminderEmail({
-          customerName: job.customer_name,
+          customerName: jobGreeting(job),
           projectAddress: job.project_address,
           scheduledStartDate: job.scheduled_start_date,
           daysOut,
@@ -162,7 +163,7 @@ export async function GET(request) {
 
     const { data: jobs } = await supabase
       .from('jobs')
-      .select('id, project_number, stage, job_type, customer_email, billing_email, customer_name, proposal_sent_at, proposal_followups_sent_count, proposal_followup_last_sent_at')
+      .select('*')
       .not('proposal_sent_at', 'is', null)
       .lt('proposal_followups_sent_count', followupCount);
 
@@ -189,7 +190,7 @@ export async function GET(request) {
 
       try {
         const nextCount = (job.proposal_followups_sent_count || 0) + 1;
-        const { subject, html, text } = buildProposalFollowupEmail({ customerName: job.customer_name, jobType: job.job_type, followupNumber: nextCount });
+        const { subject, html, text } = buildProposalFollowupEmail({ customerName: jobGreeting(job), jobType: job.job_type, followupNumber: nextCount });
         await sendMail({ to: recipient, subject, html, text, category: 'proposal_followup', jobId: job.id, jobNumber: job.project_number });
         await supabase.from('jobs').update({
           proposal_followups_sent_count: nextCount,
@@ -231,7 +232,7 @@ export async function GET(request) {
       if (claimError) { results.errors.push(`Job ${job.id}: ${claimError.message}`); continue; }
       try {
         const { subject, html, text } = buildEstimateExpiringEmail({
-          customerName: job.customer_contact || job.customer_name, jobType: job.job_type,
+          customerName: jobGreeting(job), jobType: job.job_type,
           validUntilLabel: longDate(until), estimateUrl: `${SITE_URL}/jobs/${job.id}/proposal`,
         });
         await sendMail({ to: recipient, subject, html, text, category: 'estimate_expiring', jobId: job.id, jobNumber: job.project_number });
@@ -321,10 +322,10 @@ export async function GET(request) {
       if (claimErr) throw new Error(claimErr.message);
       for (const r of claimed || []) {
         try {
-          const { data: job } = await supabase.from('jobs').select('billing_email, customer_email, job_type').eq('id', r.job_id).maybeSingle();
+          const { data: job } = await supabase.from('jobs').select('*').eq('id', r.job_id).maybeSingle();
           const to = job?.billing_email || job?.customer_email || r.customer_email;
           if (!to) throw new Error('No email on file');
-          const { subject, html, text } = buildReviewInviteEmail({ customerName: r.customer_name, reviewUrl: reviewUrl(r.token), projectLabel: r.project_label || job?.job_type, reminder });
+          const { subject, html, text } = buildReviewInviteEmail({ customerName: jobGreeting(job, r.customer_name), reviewUrl: reviewUrl(r.token), projectLabel: r.project_label || job?.job_type, reminder });
           await sendMail({ to, subject, html, text, category: 'review_request', jobId: r.job_id, jobNumber: r.project_number });
           if (reminder) results.review_reminders_sent++; else results.review_requests_sent++;
         } catch (err) {

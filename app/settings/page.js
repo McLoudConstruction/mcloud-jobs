@@ -20,6 +20,7 @@ import EmailTemplatesCard from '../../components/EmailTemplatesCard';
 import { deriveThemeAccents } from '../../lib/deriveAccent';
 import { DASHBOARD_WIDGET_LABELS, DASHBOARD_ORDER } from '../../lib/dashboardWidgets';
 import { settingsHref } from '../../lib/links';
+import { askConfirm } from '../../lib/dialogs';
 
 const SETTINGS_TABS = ['Cosmetic', 'Client Documents', 'Dashboard', 'Automation', 'Integrations', 'Consultations', 'Email Templates', 'Communications Log', 'Users', 'Bots', 'Account'];
 
@@ -126,7 +127,7 @@ function SettingsPageInner() {
   }
 
   async function disconnectProvider(provider) {
-    if (!confirm(`Disconnect ${provider}?`)) return;
+    if (!(await askConfirm(`Disconnect ${provider}?`))) return;
     setError('');
     try {
       const res = await fetch('/api/integrations/disconnect', { method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) });
@@ -164,7 +165,7 @@ function SettingsPageInner() {
   }
 
   async function removeCredential(provider) {
-    if (!confirm(`Remove the saved ${provider} key?`)) return;
+    if (!(await askConfirm(`Remove the saved ${provider} key?`))) return;
     setError('');
     try {
       const res = await fetch('/api/integrations/credentials', { method: 'DELETE', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) });

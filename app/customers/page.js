@@ -33,6 +33,7 @@ import Collapsible from '../../components/Collapsible';
 import RecencyDot from '../../components/RecencyDot';
 import { loadLastContacts } from '../../lib/contactRecency';
 import { jobChanged, jobTitle, logPreviousJob, setContactActive } from '../../lib/contactHistory';
+import { askConfirm, notify } from '../../lib/dialogs';
 
 const HOMEOWNER_TYPE = 'Residential - Homeowner';
 
@@ -236,7 +237,7 @@ export default function CustomersPage() {
 
   async function liftSuppression() {
     if (!form.contact_email) return;
-    if (!confirm('Take ' + form.contact_email + ' off the do not email list? Only do this if they asked to hear from us again.')) return;
+    if (!(await askConfirm('Take ' + form.contact_email + ' off the do not email list? Only do this if they asked to hear from us again.'))) return;
     const { error } = await supabase.rpc('crm_lift_suppression', { p_email: form.contact_email });
     if (error) { setSaveError(error.message); return; }
     await loadContacts();
@@ -266,7 +267,7 @@ export default function CustomersPage() {
   async function changeActive(next) {
     if (!editingId || (form.is_active !== false) === next) return;
     const who = [form.first_name, form.last_name].filter(Boolean).join(' ') || 'this person';
-    if (!next && !confirm(`Make ${who} inactive?\n\nThey are hidden from People unless Show inactive is ticked, and no automated email is sent to them. Their touches and history stay. You can switch them back any time.`)) return;
+    if (!next && !(await askConfirm(`Make ${who} inactive?\n\nThey are hidden from People unless Show inactive is ticked, and no automated email is sent to them. Their touches and history stay. You can switch them back any time.`))) return;
     setPopupError('');
     const res = await setContactActive(editingId, next);
     if (!res.ok) { setPopupError(res.error); return; }
@@ -386,7 +387,7 @@ export default function CustomersPage() {
       const now = (payload.management_company || payload.position)
         ? jobTitle({ company_name: payload.management_company, position: payload.position })
         : 'no job on file';
-      if (confirm(`${payload.name}'s job changed.\n\nWas: ${was}\nNow: ${now}\n\nAdd the old job to their contact history?`)) {
+      if ((await askConfirm(`${payload.name}'s job changed.\n\nWas: ${was}\nNow: ${now}\n\nAdd the old job to their contact history?`))) {
         const logged = await logPreviousJob(before.id, { company: before.management_company, position: before.position, property: before.property });
         if (logged.ok) setHistoryVersion(v => v + 1);
         else setPopupError(logged.error);
@@ -445,7 +446,7 @@ export default function CustomersPage() {
       const nextFields = await updateCustomFieldValue('contacts', contact.id, contact.custom_fields, key, value);
       setContacts(prev => prev.map(c => (c.id === contact.id ? { ...c, custom_fields: nextFields } : c)));
     } catch (err) {
-      alert('Failed to save: ' + err.message);
+      notify('Failed to save: ' + err.message);
     }
   }
 

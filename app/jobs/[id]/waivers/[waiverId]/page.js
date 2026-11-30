@@ -12,6 +12,7 @@ import { useSettings } from '../../../../../lib/useSettings';
 import { useStaffAuth } from '../../../../../lib/staffAuthContext';
 import { WAIVER_TYPE_LABELS, WAIVER_STATUS } from '../../../../../lib/lienWaivers';
 import { jobHref } from '../../../../../lib/links';
+import { notify } from '../../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -56,7 +57,7 @@ export default function LienWaiverDocumentPage() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }

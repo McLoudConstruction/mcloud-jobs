@@ -59,7 +59,10 @@ export default function EstimatingWorklistPage() {
       <div className="container">
         <div className="top-actions">
           <h2 style={{ margin: 0, color: 'var(--heading)' }}>Estimating</h2>
-          <Link href={appHref('assemblies')} className="btn btn-sm">Assemblies</Link>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link href={appHref('priceBook')} className="btn btn-sm">Price book</Link>
+            <Link href={appHref('assemblies')} className="btn btn-sm">Assemblies</Link>
+          </div>
         </div>
         <div style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '8px 0 16px' }}>
           Jobs that don't have a contract price set yet ({needsPricing.length}).

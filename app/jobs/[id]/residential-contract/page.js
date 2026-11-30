@@ -13,6 +13,7 @@ import { useSettings } from '../../../../lib/useSettings';
 import { jobHref } from '../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../lib/format';
 import PendingPicksNotice from '../../../../components/PendingPicksNotice';
+import { askConfirm, notify } from '../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -61,7 +62,7 @@ export default function ContractDocumentPage() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -99,7 +100,7 @@ export default function ContractDocumentPage() {
 
   async function submitContract() {
     if (!sigs.owner?.signature) return;
-    if (!confirm('Submit this contract? Once submitted, the signature can no longer be changed.')) return;
+    if (!(await askConfirm('Submit this contract? Once submitted, the signature can no longer be changed.'))) return;
 
     setSaving(true);
 
@@ -339,7 +340,7 @@ export default function ContractDocumentPage() {
           const { error } = await supabase.from('jobs').update({ contract_sent_at: sentAt }).eq('id', id);
           setJob(prev => prev ? { ...prev, contract_sent_at: sentAt } : prev);
           setJustSent(true);
-          if (error) alert("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
+          if (error) notify("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
         }}
       />
 

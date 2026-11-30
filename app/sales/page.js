@@ -15,6 +15,7 @@ import LossReasonPicker from '../../components/LossReasonPicker';
 import LeadPopup from '../../components/LeadPopup';
 import { formatPhone } from '../../lib/constants';
 import { verticalLabel } from '../../lib/verticals';
+import { askConfirm } from '../../lib/dialogs';
 
 // Stage -> badge color, reusing the site's existing badge palette rather
 // than inventing new colors just for this page's mobile cards.
@@ -212,7 +213,7 @@ export default function SalesDashboardPage() {
   }
 
   async function removeOpp(id) {
-    if (!confirm('Delete this opportunity?')) return;
+    if (!(await askConfirm('Delete this opportunity?'))) return;
     const { error } = await supabase.from('opportunities').delete().eq('id', id);
     if (error) { setSaveError(error.message); return; }
     setOpenLeadId(null);

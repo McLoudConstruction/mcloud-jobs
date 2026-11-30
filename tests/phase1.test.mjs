@@ -133,7 +133,8 @@ test('names, dates and titles', () => {
   assert.equal(model.validUntil({ proposal_sent_at: '2026-11-29T05:30:00Z' }, { default_estimate_valid_days: 30 }), '2026-12-28');
   assert.equal(model.validUntil({ estimate_valid_until: '2027-01-01' }, {}), '2027-01-01');
   assert.equal(model.longDate('2026-11-29'), 'November 29, 2026');
-  assert.equal(model.fillTokens('{client_first_name}, {project_title} at {address}', { customer_name: 'Pat Lee', job_type: 'Bath', project_address: '1 A St' }), 'Pat, Bath at 1 A St');
+  assert.equal(model.fillTokens('{client_first_name}, {project_title} at {address}', { client_first_name: 'Pat', customer_name: 'Pat Lee', job_type: 'Bath', project_address: '1 A St' }), 'Pat, Bath at 1 A St');
+  assert.equal(model.fillTokens('{client_first_name}', { customer_name: 'Pat Lee' }), 'Pat Lee');
 });
 
 const readyJob = { customer_name: 'Pat', project_address: '1 A', scope_items: [{ text: 'x' }], project_type: 'residential' };
@@ -160,7 +161,7 @@ const bathKit = {
   recommendation_snippet: '{client_first_name}, go with A.', timeline: [{ label: 'Week 1', duration_days: 5 }],
   payment_terms: { kind: 'deposit_percent', deposit_percent: 40 },
 };
-const emptyJob = { estimate_mode: 'single', scope_items: [], additional_terms: [], estimate_timeline: [], payment_terms: {}, customer_name: 'Pat Lee' };
+const emptyJob = { estimate_mode: 'single', scope_items: [], additional_terms: [], estimate_timeline: [], payment_terms: {}, client_first_name: 'Pat', customer_name: 'Pat Lee' };
 
 test('applying a kit fills an empty estimate', () => {
   const plan = planKit({ kit: bathKit, items: [], current: { job: emptyJob }, makeId });

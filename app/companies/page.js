@@ -18,6 +18,7 @@ import { formatPhone } from '../../lib/constants';
 import { useCustomColumns, updateCustomFieldValue } from '../../lib/customColumns';
 import { syncCompanyContact } from '../../lib/contactSync';
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
+import { notify } from '../../lib/dialogs';
 
 const COMPANY_TYPES = ['Management Company', 'Ownership Group', 'REIT', 'Developer', 'Other'];
 
@@ -175,7 +176,7 @@ export default function CompaniesPage() {
       const nextFields = await updateCustomFieldValue('companies', company.id, company.custom_fields, key, value);
       setCompanies(prev => prev.map(c => (c.id === company.id ? { ...c, custom_fields: nextFields } : c)));
     } catch (err) {
-      alert('Failed to save: ' + err.message);
+      notify('Failed to save: ' + err.message);
     }
   }
 

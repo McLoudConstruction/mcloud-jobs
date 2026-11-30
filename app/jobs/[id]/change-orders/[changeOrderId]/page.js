@@ -16,6 +16,7 @@ import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
 import ChangeOrderView, { useChangeOrderData } from '../../../../../components/billing/ChangeOrderView';
 import { downloadBillingPdf, billingPdfBase64 } from '../../../../../components/billing/pdfActions';
 import { isEarlierSignedChange } from '../../../../../lib/billing';
+import { notify } from '../../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -77,7 +78,7 @@ export default function ChangeOrderDocumentPage() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -267,7 +268,7 @@ export default function ChangeOrderDocumentPage() {
           // what triggered this callback) — this write is just recording
           // it. If it fails, don't imply the send itself failed; just
           // flag that the "sent" status may not survive a page reload.
-          if (error) alert("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
+          if (error) notify("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
         }}
       />
 

@@ -5,6 +5,7 @@ import { usePortalAuth } from '../../../lib/usePortalAuth';
 import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
 import CustomerPortalShell from '../../../components/CustomerPortalShell';
 import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
+import { notify } from '../../../lib/dialogs';
 
 const CATEGORY_LABELS = {
   message: 'New Message',
@@ -44,7 +45,7 @@ export default function CustomerNotificationsPage() {
     const unreadIds = (items || []).filter(i => !i.read_at).map(i => i.id);
     if (unreadIds.length === 0) return;
     const { error } = await supabase.from('portal_notifications').update({ read_at: new Date().toISOString() }).in('id', unreadIds);
-    if (error) { alert('Failed to mark as read: ' + error.message); return; }
+    if (error) { notify('Failed to mark as read: ' + error.message); return; }
     load();
   }
 

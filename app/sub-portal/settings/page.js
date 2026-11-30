@@ -6,6 +6,7 @@ import { useSubPortalData } from '../../../lib/useSubPortalData';
 import SubPortalShell from '../../../components/SubPortalShell';
 import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
 import SubComplianceSection from '../../../components/SubComplianceSection';
+import { askConfirm, notify } from '../../../lib/dialogs';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -72,9 +73,9 @@ export default function SubPortalSettingsPage() {
   }
 
   async function removeUser(id) {
-    if (!confirm('Remove this login? They will no longer be able to sign in to the subcontractor portal.')) return;
+    if (!(await askConfirm('Remove this login? They will no longer be able to sign in to the subcontractor portal.'))) return;
     const { error } = await supabase.rpc('remove_sub_portal_user', { target_id: id });
-    if (error) alert(error.message);
+    if (error) notify(error.message);
   }
 
   async function submitTeammatePassword(e, targetEmail) {

@@ -2,6 +2,7 @@ import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { sendMail } from '../../../../lib/sendMail';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { buildMessageReceivedEmail, buildRfpAwardedEmail, buildRfpReminderEmail, buildPaymentFailedEmail, buildPortalAlertEmail } from '../../../../lib/emailTemplates';
+import { jobGreeting } from '../../../../lib/names';
 
 const PORTAL_URL = 'https://jobs.mcloudconstruction.com/customerportal';
 const SUB_PORTAL_URL = 'https://jobs.mcloudconstruction.com/sub-portal';
@@ -61,16 +62,16 @@ export async function POST(request) {
   try {
     if (recipientKind === 'customer') {
       if (!jobId) return Response.json({ error: 'Missing job_id for a customer notification.' }, { status: 400 });
-      const { data: job } = await admin.from('jobs').select('customer_email, billing_email, customer_name, project_address').eq('id', jobId).maybeSingle();
+      const { data: job } = await admin.from('jobs').select('*').eq('id', jobId).maybeSingle();
       to = job?.customer_email || job?.billing_email;
       if (!to) return Response.json({ skipped: true, reason: 'No email on file for this job.' });
 
       const customerAlert = ALERT_CATEGORIES.customer[category];
       payload = category === 'payment_failed'
-        ? buildPaymentFailedEmail({ customerName: job.customer_name, projectAddress: job.project_address, declineReason: meta?.decline_reason || null })
+        ? buildPaymentFailedEmail({ customerName: jobGreeting(job), projectAddress: job.project_address, declineReason: meta?.decline_reason || null })
         : customerAlert && message
-          ? buildPortalAlertEmail({ recipientName: job.customer_name, headline: customerAlert.headline, message, ctaLabel: customerAlert.ctaLabel, ctaUrl: PORTAL_URL + customerAlert.path })
-          : buildMessageReceivedEmail({ recipientName: job.customer_name, senderLabel: 'McLoud Construction', portalUrl: PORTAL_URL, portalLabel: 'Customer Portal' });
+          ? buildPortalAlertEmail({ recipientName: jobGreeting(job), headline: customerAlert.headline, message, ctaLabel: customerAlert.ctaLabel, ctaUrl: PORTAL_URL + customerAlert.path })
+          : buildMessageReceivedEmail({ recipientName: jobGreeting(job), senderLabel: 'McLoud Construction', portalUrl: PORTAL_URL, portalLabel: 'Customer Portal' });
     } else if (recipientKind === 'subcontractor') {
       if (!companyId) return Response.json({ error: 'Missing company_id for a subcontractor notification.' }, { status: 400 });
       const { data: company } = await admin.from('companies').select('contact_email, company_name').eq('id', companyId).maybeSingle();

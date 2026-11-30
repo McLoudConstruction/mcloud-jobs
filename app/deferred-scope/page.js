@@ -6,6 +6,7 @@ import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
 import PopupModal from '../../components/PopupModal';
 import DataTable from '../../components/DataTable';
+import { askConfirm, notify } from '../../lib/dialogs';
 
 const STATUS_LABELS = { open: 'Open', contacted: 'Contacted', won: 'Won', dead: 'Dead' };
 const STATUS_COLORS = { open: '#8a5a3f', contacted: '#2F4858', won: '#3a6b45', dead: '#8a8a8a' };
@@ -53,15 +54,15 @@ export default function DeferredScopePage() {
 
   async function saveEdit(patch) {
     const { error } = await supabase.from('deferred_scope_items').update(patch).eq('id', editing.id);
-    if (error) { alert('Failed to save: ' + error.message); return; }
+    if (error) { notify('Failed to save: ' + error.message); return; }
     setEditing(null);
     await load();
   }
 
   async function deleteItem(item) {
-    if (!window.confirm(`Remove "${item.label}" from the bucket? This can't be undone.`)) return;
+    if (!(await askConfirm(`Remove "${item.label}" from the bucket? This can't be undone.`))) return;
     const { error } = await supabase.from('deferred_scope_items').delete().eq('id', item.id);
-    if (error) { alert('Failed to delete: ' + error.message); return; }
+    if (error) { notify('Failed to delete: ' + error.message); return; }
     await load();
   }
 

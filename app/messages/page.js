@@ -8,6 +8,7 @@ import ScrollFadeRow from '../../components/ScrollFadeRow';
 import SwipeableRow from '../../components/SwipeableRow';
 import NotificationRow from '../../components/NotificationRow';
 import InboxConversations from '../../components/InboxConversations';
+import { notify } from '../../lib/dialogs';
 
 // Collapsed feed rows show a relative time (Mail/Messages convention) rather
 // than a full timestamp — the full one still appears once a row is open.
@@ -64,7 +65,7 @@ export default function MessagesPage() {
 
   async function markNotificationRead(id) {
     const { error } = await supabase.from('notifications').update({ read: true }).eq('id', id);
-    if (error) { alert('Failed to mark as read: ' + error.message); return; }
+    if (error) { notify('Failed to mark as read: ' + error.message); return; }
     await loadNotifications();
   }
 
@@ -72,7 +73,7 @@ export default function MessagesPage() {
   // can never sit there still counting toward the unread badge.
   async function dismissNotification(id) {
     const { error } = await supabase.from('notifications').update({ dismissed: true, read: true }).eq('id', id);
-    if (error) { alert('Failed to dismiss: ' + error.message); return; }
+    if (error) { notify('Failed to dismiss: ' + error.message); return; }
     await loadNotifications();
   }
 

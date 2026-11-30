@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
 import NotificationRow from '../../components/NotificationRow';
+import { notify } from '../../lib/dialogs';
 
 export default function NotificationsPage() {
   const { session, loading } = useRequireAuth();
@@ -30,7 +31,7 @@ export default function NotificationsPage() {
 
   async function markNotificationRead(id) {
     const { error } = await supabase.from('notifications').update({ read: true }).eq('id', id);
-    if (error) { alert('Failed to mark as read: ' + error.message); return; }
+    if (error) { notify('Failed to mark as read: ' + error.message); return; }
     await loadNotifications();
   }
 
@@ -38,7 +39,7 @@ export default function NotificationsPage() {
     const unreadIds = notifications.filter(n => !n.read && !n.dismissed).map(n => n.id);
     if (unreadIds.length === 0) return;
     const { error } = await supabase.from('notifications').update({ read: true }).in('id', unreadIds);
-    if (error) { alert('Failed to mark all as read: ' + error.message); return; }
+    if (error) { notify('Failed to mark all as read: ' + error.message); return; }
     await loadNotifications();
   }
 
@@ -46,7 +47,7 @@ export default function NotificationsPage() {
   // can never sit there still counting toward the unread badge.
   async function dismissNotification(id) {
     const { error } = await supabase.from('notifications').update({ dismissed: true, read: true }).eq('id', id);
-    if (error) { alert('Failed to dismiss: ' + error.message); return; }
+    if (error) { notify('Failed to dismiss: ' + error.message); return; }
     await loadNotifications();
   }
 
@@ -54,7 +55,7 @@ export default function NotificationsPage() {
     const readIds = notifications.filter(n => n.read && !n.dismissed).map(n => n.id);
     if (readIds.length === 0) return;
     const { error } = await supabase.from('notifications').update({ dismissed: true }).in('id', readIds);
-    if (error) { alert('Failed to dismiss all: ' + error.message); return; }
+    if (error) { notify('Failed to dismiss all: ' + error.message); return; }
     await loadNotifications();
   }
 

@@ -9,6 +9,7 @@ import DocBackLink from '../../../../../components/DocBackLink';
 import { generatePdfBase64, downloadPdf } from '../../../../../lib/generatePdf';
 import { useSettings } from '../../../../../lib/useSettings';
 import { jobHref } from '../../../../../lib/links';
+import { notify } from '../../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -69,7 +70,7 @@ export default function UpdateDocumentPage() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -158,7 +159,7 @@ export default function UpdateDocumentPage() {
           const { error } = await supabase.from('job_updates').update({ sent_at: sentAt }).eq('id', updateId);
           setUpdate(prev => prev ? { ...prev, sent_at: sentAt } : prev);
           setJustSent(true);
-          if (error) alert("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
+          if (error) notify("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
         }}
       />
 

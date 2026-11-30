@@ -10,6 +10,7 @@ import DocBackLink from '../../../../../components/DocBackLink';
 import { jobHref } from '../../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
 import { authedFetch } from '../../../../../lib/aiFetch';
+import { notify } from '../../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -59,7 +60,7 @@ export default function WorkOrderDocumentPage() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -73,7 +74,7 @@ export default function WorkOrderDocumentPage() {
       const attachmentBase64 = await generatePdfBase64('doc-preview', docFilename('Work-Order', company?.company_name || job.customer_name));
       const subject = `Work Order from McLoud Construction`; // the [Project #] tag is appended on send
       const html = `<div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #1C1B19; line-height: 1.6;">
-        <p>Hi${company?.contact_name ? ' ' + company.contact_name.split(' ')[0] : ''},</p>
+        <p>Hi${company?.contact_name ? ' ' + company.contact_name.trim() : ''},</p>
         <p>Attached is a work order from McLoud Construction for project #${job.project_number} (${job.project_address || ''}).</p>
         <p>Please reach out with any questions.</p>
         <p>Kind Regards,<br>Stachys — McLoud Construction</p>

@@ -2794,3 +2794,37 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .scope-line-details{ border-left: 3px solid #9b773d; padding: 4px 0 8px 12px; margin-bottom: 4px; }
 .scope-line-details label{ font-size: 11px; margin-top: 8px; }
 .scope-line-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+
+/* Price book */
+.pb-defaults, .pb-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.pb-filters { align-items: center; }
+.pb-filters > input { flex: 1 1 220px; }
+.pb-filters > select { width: auto; }
+.pb-defaults label, .pb-add > label { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.pb-defaults label input { width: 160px; }
+.pb-check { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.pb-check input { width: auto; }
+.pb-check select { width: auto; }
+.pb-add { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr 0.8fr 1.2fr auto; gap: 8px; align-items: end; }
+.pb-row { display: grid; grid-template-columns: minmax(180px, 2.4fr) 1fr 0.9fr 1fr 0.8fr 1fr auto; gap: 8px; align-items: center; padding: 6px 0; }
+.pb-item { border-top: 1px solid var(--line); }
+.pb-head { font-size: 11.5px; color: var(--ink-soft); margin-top: 12px; }
+.pb-head > span:last-child { width: 150px; }
+.pb-cell { margin: 0; min-width: 0; }
+.pb-cell > span { display: none; }
+.pb-cell input { width: 100%; }
+.pb-static { font-size: 13px; }
+.pb-actions { display: flex; gap: 6px; justify-content: flex-end; width: 150px; }
+.pb-history { margin: 6px 0 8px; padding-left: 18px; font-size: 12px; color: var(--ink-soft); }
+@media (max-width: 760px) {
+  .pb-add { grid-template-columns: 1fr 1fr; }
+  .pb-add > label:first-child, .pb-add > button { grid-column: 1 / -1; }
+  .pb-add > button, .pb-actions .btn, .pb-filters .btn, .pb-defaults .btn { min-height: 48px; }
+  .pb-add input, .pb-add select, .pb-defaults input { min-height: 48px; font-size: 16px; }
+  .pb-head { display: none; }
+  .pb-row { grid-template-columns: 1fr 1fr; padding: 12px 0; }
+  .pb-cell:first-child, .pb-actions { grid-column: 1 / -1; }
+  .pb-cell > span { display: block; font-size: 11px; color: var(--ink-soft); }
+  .pb-cell input { min-height: 48px; font-size: 16px; }
+  .pb-actions { width: auto; }
+}

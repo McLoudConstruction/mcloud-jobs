@@ -9,6 +9,7 @@ import ImageDropzone from '../../../../../components/ImageDropzone';
 import MaterialOptionCard from '../../../../../components/MaterialOptionCard';
 import DocBackLink from '../../../../../components/DocBackLink';
 import { jobHref } from '../../../../../lib/links';
+import { askConfirm, notify } from '../../../../../lib/dialogs';
 
 const EMPTY_OPTION = { brand: '', item: '', model_number: '', color: '' };
 
@@ -112,7 +113,7 @@ export default function MaterialSelectionPage() {
   }
 
   async function deleteOption(optionId) {
-    if (!confirm('Remove this option?')) return;
+    if (!(await askConfirm('Remove this option?'))) return;
     const { error } = await supabase.from('material_selection_options').delete().eq('id', optionId);
     if (error) { setError(error.message); return; }
     await load();
@@ -121,7 +122,7 @@ export default function MaterialSelectionPage() {
   async function sendToCustomer() {
     const { error } = await supabase.from('material_selections').update({ status: 'sent', sent_at: new Date().toISOString() }).eq('id', selectionId);
     setJustSent(true);
-    if (error) alert("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
+    if (error) notify("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
   }
 
   // Records a tentative pick — doesn't finalize anything. The customer
@@ -134,7 +135,7 @@ export default function MaterialSelectionPage() {
     const { error } = await supabase.rpc('pick_material_selection_option', { target_selection_id: targetSelectionId, chosen_option_id: optionId });
     setChoosing(false);
     if (error) {
-      alert('Failed to record your pick: ' + error.message);
+      notify('Failed to record your pick: ' + error.message);
       return;
     }
     // Update immediately rather than waiting on the realtime round-trip.
@@ -162,7 +163,7 @@ export default function MaterialSelectionPage() {
       setSiblingSelections(prev => prev.map(s => ({ ...s, status: 'approved' })));
       setSelection(prev => prev && { ...prev, status: 'approved', approved_at: new Date().toISOString() });
     } else {
-      alert('Failed to submit your selections: ' + error.message);
+      notify('Failed to submit your selections: ' + error.message);
     }
     setSubmitting(false);
   }

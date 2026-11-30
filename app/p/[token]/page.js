@@ -13,6 +13,7 @@ import { useFamilyComments } from '../../../components/estimate/useComments';
 import { downloadEstimatePdf } from '../../../components/estimate/pdfActions';
 import { supabase } from '../../../lib/supabaseClient';
 import { signedPortalPath } from '../../../lib/portalHandoff';
+import { notify } from '../../../lib/dialogs';
 
 const signInHref = path => `/customerportal?next=${encodeURIComponent(path)}`;
 
@@ -27,7 +28,7 @@ function Estimate({ doc, token, family }) {
 
   async function download() {
     setDownloading(true);
-    try { tracking.onDownload(); await downloadEstimatePdf(doc); } catch (err) { alert(`The PDF could not be made: ${err.message}`); } finally { setDownloading(false); }
+    try { tracking.onDownload(); await downloadEstimatePdf(doc); } catch (err) { notify(`The PDF could not be made: ${err.message}`); } finally { setDownloading(false); }
   }
 
   const trying = doc.open && (doc.choices.length > 0 || doc.options.length > 0);

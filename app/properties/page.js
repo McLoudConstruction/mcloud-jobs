@@ -23,6 +23,7 @@ import { syncPropertyContact, linkOrCreateCompanyByName } from '../../lib/contac
 import { contactsAtProperty, searchPeople, linkContactToProperty, unlinkContactFromProperty } from '../../lib/contactProperties';
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { mapRow, splitDuplicates } from '../../lib/propertyImport';
+import { askConfirm, notify } from '../../lib/dialogs';
 
 const EMPTY_FORM = {
   property_name: '', property_type: '', prospect_stage: 'prospecting',
@@ -254,7 +255,7 @@ export default function PropertiesPage() {
       const nextFields = await updateCustomFieldValue('properties', property.id, property.custom_fields, key, value);
       setProperties(prev => prev.map(p => (p.id === property.id ? { ...p, custom_fields: nextFields } : p)));
     } catch (err) {
-      alert('Failed to save: ' + err.message);
+      notify('Failed to save: ' + err.message);
     }
   }
 
@@ -323,7 +324,7 @@ export default function PropertiesPage() {
   }
 
   async function removePropertyContact(contactId, name) {
-    if (!confirm(`Remove ${name} from this property? They'll stay in Contacts, just unlinked from here. Any other properties they are linked to are not changed.`)) return;
+    if (!(await askConfirm(`Remove ${name} from this property? They'll stay in Contacts, just unlinked from here. Any other properties they are linked to are not changed.`))) return;
     const res = await unlinkContactFromProperty(contactId, editingId);
     if (!res.ok) {
       setContactNote(res.error);

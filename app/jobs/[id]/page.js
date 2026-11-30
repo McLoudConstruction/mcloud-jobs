@@ -68,6 +68,7 @@ import BlackoutDatesCard from '../../../components/BlackoutDatesCard';
 import PlansPanel from '../../../components/PlansPanel';
 import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDestination } from '../../../lib/links';
 import { attachCost } from '../../../lib/costFields';
+import { askConfirm } from '../../../lib/dialogs';
 
 // What the "+" button (phone) and the Quick actions menu (computer) offer, in this
 // order. One flat list, not regrouped by the stage the job is in.
@@ -465,7 +466,7 @@ export default function JobDetailPage() {
       setTimeout(() => setFlash(''), 8000);
       return;
     }
-    if (!confirm(`Move this job from ${STAGE_LABELS[job.stage]} to ${STAGE_LABELS[next]}?`)) return;
+    if (!(await askConfirm(`Move this job from ${STAGE_LABELS[job.stage]} to ${STAGE_LABELS[next]}?`))) return;
 
     const patch = { stage: next, ...(next === 'approved' && !job.approved_at ? { approved_at: new Date().toISOString() } : {}) };
 
@@ -529,7 +530,7 @@ export default function JobDetailPage() {
   }
 
   async function deleteJob() {
-    if (!confirm('Permanently delete this job? This cannot be undone.')) return;
+    if (!(await askConfirm('Permanently delete this job? This cannot be undone.'))) return;
     const { error } = await supabase.from('jobs').delete().eq('id', id);
     if (error) {
       setFlash(`Delete failed: ${error.message}`);
@@ -557,7 +558,7 @@ export default function JobDetailPage() {
 
   async function reopenLost() {
     const restoreTo = job.stage_before_lost && STAGE_ORDER.includes(job.stage_before_lost) ? job.stage_before_lost : 'new';
-    if (!confirm(`Reopen this opportunity? It will move back to ${STAGE_LABELS[restoreTo]}.`)) return;
+    if (!(await askConfirm(`Reopen this opportunity? It will move back to ${STAGE_LABELS[restoreTo]}.`))) return;
     await saveJob({ stage: restoreTo, stage_before_lost: null });
   }
 

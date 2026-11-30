@@ -22,6 +22,7 @@ import { useCustomColumns, updateCustomFieldValue } from '../../lib/customColumn
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { syncCompanyContact } from '../../lib/contactSync';
 import { authedFetch } from '../../lib/aiFetch';
+import { notify } from '../../lib/dialogs';
 
 const DECLINE_REASONS = [
   'COI information is incorrect or incomplete',
@@ -434,7 +435,7 @@ export default function SubcontractorsPage() {
       setReviewingApp(null);
       await Promise.all([loadApplications(), loadSubs()]);
     } catch (err) {
-      alert('Failed to approve: ' + err.message);
+      notify('Failed to approve: ' + err.message);
     } finally {
       setApproving(false);
     }
@@ -465,7 +466,7 @@ export default function SubcontractorsPage() {
       setReviewingApp(null);
       await loadApplications();
     } catch (err) {
-      alert('Failed to decline: ' + err.message);
+      notify('Failed to decline: ' + err.message);
     } finally {
       setDeclining(false);
     }
@@ -543,7 +544,7 @@ export default function SubcontractorsPage() {
       const nextFields = await updateCustomFieldValue('companies', sub.id, sub.custom_fields, key, value);
       setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, custom_fields: nextFields } : s)));
     } catch (err) {
-      alert('Failed to save: ' + err.message);
+      notify('Failed to save: ' + err.message);
     }
   }
 

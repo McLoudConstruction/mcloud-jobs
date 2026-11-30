@@ -7,6 +7,7 @@ import { WORK_ORDER_STATUS_LABELS, STAGE_LABELS, FIELD_PROGRESS_LABELS } from '.
 import SignaturePad from '../../../../components/SignaturePad';
 import SubPortalShell from '../../../../components/SubPortalShell';
 import { fmtMoney } from '../../../../lib/format';
+import { askConfirm, notify } from '../../../../lib/dialogs';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -53,11 +54,11 @@ export default function SubPortalWorkOrderPage() {
 
   async function submitAcceptance() {
     if (!draftSignature) return;
-    if (!confirm('Submit and accept this work order? Once submitted, the signature can no longer be changed.')) return;
+    if (!(await askConfirm('Submit and accept this work order? Once submitted, the signature can no longer be changed.'))) return;
     setSaving(true);
     const { error } = await supabase.rpc('accept_work_order', { target_work_order_id: workOrderId, signature_payload: draftSignature });
     setSaving(false);
-    if (error) { alert('Failed to sign: ' + error.message); return; }
+    if (error) { notify('Failed to sign: ' + error.message); return; }
     router.push(`/sub-portal/projects/${wo.job_id}`);
   }
 
@@ -65,7 +66,7 @@ export default function SubPortalWorkOrderPage() {
     setSaving(true);
     const { error } = await supabase.rpc('decline_work_order', { target_work_order_id: workOrderId, reason: declineReason || null });
     setSaving(false);
-    if (error) { alert('Failed to decline: ' + error.message); return; }
+    if (error) { notify('Failed to decline: ' + error.message); return; }
     setDeclining(false);
     setDeclineReason('');
   }
@@ -320,7 +321,7 @@ function WorkOrderPhotosSection({ workOrderId }) {
   }
 
   async function removePhoto(photoId, storagePath) {
-    if (!confirm('Remove this photo?')) return;
+    if (!(await askConfirm('Remove this photo?'))) return;
     await supabase.rpc('remove_work_order_photo', { target_photo_id: photoId });
     await supabase.storage.from('subcontractor-docs').remove([storagePath]);
   }
