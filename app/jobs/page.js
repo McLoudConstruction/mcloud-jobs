@@ -98,7 +98,7 @@ function ClassicJobTracker() {
     <AppShell>
       <div className="container">
         <div className="top-actions">
-          <h2 style={{ margin: 0, color: 'var(--heading)' }}>Jobs</h2>
+          <h2 style={{ margin: 0, color: 'var(--heading)' }}>Projects</h2>
           {!isMobile && <Link href="/jobs/new" className="btn btn-primary">+ New Opportunity</Link>}
         </div>
 

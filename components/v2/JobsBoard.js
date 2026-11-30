@@ -60,14 +60,19 @@ export default function JobsBoard() {
   const tone = row => (row.view === 'lost' ? 'red' : row.view === 'hold' ? 'amber' : ['approved', 'progress', 'completed'].includes(row.view) ? 'green' : '');
   const happened = row => (row.view === 'lost' ? row.job.loss_reason || '' : row.step?.sentence || '');
   const heading = VIEWS.find(v => v.key === view).label;
+  // The row shows the open stages that have something in them. Finished, held,
+  // lost and empty stages are under More.
+  const showInRow = v => v.key === 'all' || v.key === view || (!['completed', 'hold', 'lost'].includes(v.key) && counts[v.key] > 0);
+  const inRow = VIEWS.filter(showInRow);
+  const inMore = VIEWS.filter(v => !showInRow(v));
 
   return (
     <AppShell>
       <div className="container">
         <div className="v2-head">
           <div>
-            <div className="v2-kicker tan">Jobs</div>
-            <h1 className="v2-title">{view === 'all' ? 'All jobs' : heading}</h1>
+            <div className="v2-kicker tan">Projects</div>
+            <h1 className="v2-title">{view === 'all' ? 'All projects' : heading}</h1>
           </div>
           <div className="v2-chips">
             <button type="button" className={`v2-chip ${layout === 'list' ? 'active' : ''}`} aria-pressed={layout === 'list'} onClick={() => pick('list')}>List</button>
@@ -77,14 +82,20 @@ export default function JobsBoard() {
           </div>
         </div>
 
-        <input className="v2-input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, address or project number" aria-label="Search jobs" />
+        <input className="v2-input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, address or project number" aria-label="Search projects" />
         {layout !== 'board' && (
           <div className="v2-views" role="group" aria-label="Views">
-            {VIEWS.map(v => (
-              <button key={v.key} type="button" className={`v2-chip ${view === v.key ? 'active' : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
+            {inRow.map(v => (
+              <button key={v.key} type="button" className={`v2-view ${view === v.key ? 'active' : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
                 {v.label} {rows && <small>{counts[v.key]}</small>}
               </button>
             ))}
+            {inMore.length > 0 && (
+              <select className="v2-view v2-view-more" aria-label="More stages" value="" onChange={e => setView(e.target.value)}>
+                <option value="" disabled>More</option>
+                {inMore.map(v => <option key={v.key} value={v.key}>{v.label} ({counts[v.key] || 0})</option>)}
+              </select>
+            )}
           </div>
         )}
 

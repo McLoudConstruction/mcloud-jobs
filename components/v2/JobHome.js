@@ -44,7 +44,7 @@ export function useTimeline(job, tick) {
     });
     return () => { live = false; };
     // The job row itself only matters for its own dates.
-  }, [id, tick, job?.proposal_sent_at, job?.contract_sent_at, job?.contract_finalized_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, tick, job?.proposal_sent_at, job?.contract_sent_at, job?.contract_finalized_at, job?.contract_source, job?.notice_to_owner_given_on]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { items, counts, failed };
 }

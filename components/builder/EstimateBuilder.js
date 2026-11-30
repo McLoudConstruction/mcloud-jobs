@@ -8,6 +8,7 @@ import CostLines, { money } from './CostLines';
 import EstimateSetupCard from '../EstimateSetupCard';
 import EstimateSendStatus from '../EstimateSendStatus';
 import CompareCard from './CompareCard';
+import OutsideTracking from '../OutsideTracking';
 import { compareChoices } from '../../lib/choiceCompare';
 import { authedFetch } from '../../lib/aiFetch';
 import { supabase } from '../../lib/supabaseClient';
@@ -473,6 +474,7 @@ export default function EstimateBuilder({ jobId }) {
           {light && <Link href={jobHref(jobId, 'scope')} className="lt-sh-link">Open the scope page</Link>}
           <CompareCard compare={compare} />
           <EstimateSendStatus job={job} />
+          <OutsideTracking job={job} onChanged={async () => { await saver.flush(); await reload(); }} />
         </aside>
       </div>
 

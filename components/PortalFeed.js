@@ -79,7 +79,7 @@ export default function PortalFeed({ job }) {
       isNew: !job.proposal_viewed_at,
     });
   }
-  if (job.contract_sent_at) {
+  if (job.contract_sent_at && job.contract_source !== 'client') {
     const signed = !!job.contract_finalized_at;
     entries.push({
       id: 'contract',

@@ -26,7 +26,7 @@ export default function IssuedDocumentsCard({ jobId, job, updates, changeOrders 
     entries.push({ at: job.proposal_sent_at, label: 'Estimate', href: `/jobs/${jobId}/proposal` });
   }
   if (job.contract_finalized_at) {
-    entries.push({ at: job.contract_finalized_at, label: 'Contract — signed', href: contractPathFor(job) });
+    entries.push({ at: job.contract_finalized_at, label: job.contract_source === 'client' ? 'Client contract, signed' : 'Contract, signed', href: contractPathFor(job) });
   }
   draws.filter(d => d.status !== 'not_sent').forEach(d => {
     entries.push({ at: d.sent_at || d.created_at, label: `${d.description} (${d.status === 'paid' ? 'paid' : 'awaiting payment'})`, href: `/jobs/${jobId}/invoices/${d.id}` });

@@ -132,7 +132,7 @@ test('command search finds jobs and does verbs', () => {
   const first = searchCommands('send estimate jane', data)[0];
   assert.equal(first.title, 'Do');
   assert.equal(first.results[0].href, '/jobs/abc?tab=Sell&section=scope');
-  assert.equal(searchCommands('jane', data)[0].title, 'Jobs');
+  assert.equal(searchCommands('jane', data)[0].title, 'Projects');
   assert.ok(searchCommands('drain', data).some(g => g.title === 'Price book'));
   assert.ok(searchCommands('', data)[0].results.some(r => r.href === '/jobs/new'));
   assert.ok(!searchCommands('drain', { ...data, canOpen: () => false }).some(g => g.title === 'Price book'));

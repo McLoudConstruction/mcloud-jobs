@@ -27,7 +27,7 @@ export function JobHeader({ job, row, menu, onMessage, onPhoto }) {
 
   return (
     <>
-      <div className="lt-crumb"><Link href={appHref('jobs')}>Jobs</Link> / {formattedProjectNumber(job)}</div>
+      <div className="lt-crumb"><Link href={appHref('jobs')}>Projects</Link> / {formattedProjectNumber(job)}</div>
       <div className="lt-head" style={{ marginTop: 6 }}>
         <div style={{ minWidth: 0, flex: '1 1 360px' }}>
           <h1 className="lt-title">{[job.customer_name || 'Unnamed customer', job.job_type].filter(Boolean).join(' · ')}</h1>

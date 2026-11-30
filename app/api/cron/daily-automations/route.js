@@ -15,6 +15,7 @@ import { heldJobIds, remindHolds } from '../../../../lib/holdRun';
 import { usesSchedule, planFollowup } from '../../../../lib/followupRun';
 import { respondedJobs } from '../../../../lib/followupResponses';
 import { flagExpiredEstimates } from '../../../../lib/expiredEstimates';
+import { isSentOutside } from '../../../../lib/outsideContract';
 
 export const maxDuration = 60;
 
@@ -181,6 +182,7 @@ export async function GET(request) {
     const held = await heldJobIds(supabase, appSettings);
     for (const job of jobs || []) {
       if (held.has(job.id)) continue;
+      if (isSentOutside(job)) continue; // sent by hand, so no automatic reminders
       if (usesSchedule(job, appSettings)) continue; // handled by the scheduled follow ups below
       if (approved.has(job.id)) continue;
       if (phaseForStage(job.stage) !== 'opportunity' || job.stage === 'lost') continue; // won (converted past opportunity) or lost — no more follow-ups either way
@@ -292,7 +294,7 @@ export async function GET(request) {
 
     for (const job of jobs || []) {
       if (!('estimate_expiry_reminded_for' in job)) break;
-      if (approved.has(job.id) || isSigned(job)) continue;
+      if (approved.has(job.id) || isSigned(job) || isSentOutside(job)) continue;
       if (phaseForStage(job.stage) !== 'opportunity' || job.stage === 'lost') continue;
       const until = validUntil(job, appSettings || {}, null, today);
       const left = daysLeft(until, today);

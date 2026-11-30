@@ -57,11 +57,13 @@ export default function Approved({ job, approval, isAdmin }) {
       <ol className="cx-steps">
         <li><strong>Estimate approved</strong><span>{day(approval.approved_at)}</span></li>
         <Deposit approval={approval} isAdmin={isAdmin} />
-        <li>
+        {job.contract_source === 'client' ? (
+          <li><strong>{signed ? 'Contract signed' : 'Your contract'}</strong><span>{signed ? 'You are all set.' : 'We are working from your contract.'}</span></li>
+        ) : <li>
           <strong>{signed ? 'Contract signed' : 'Sign your contract'}</strong>
           <span>{signed ? 'You are all set.' : 'Your project is not reserved until the contract is signed.'}</span>
           <span><Link href={contractPathFor(job)} className={`cx-btn${signed ? '' : ' cx-btn-primary'}`}>{signed ? 'View contract' : 'Sign the contract'}</Link></span>
-        </li>
+        </li>}
         <li><strong>We confirm your start date</strong><span>Updates and your schedule appear in your portal.</span></li>
       </ol>
       <details className="cx-more">

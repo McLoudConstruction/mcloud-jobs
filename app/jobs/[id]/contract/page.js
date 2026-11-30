@@ -17,6 +17,8 @@ import { jobHref } from '../../../../lib/links';
 import ContractLienNotice from '../../../../components/ContractLienNotice';
 import { contractNotice, signatureWithNotice } from '../../../../lib/contractNotice';
 import PendingPicksNotice from '../../../../components/PendingPicksNotice';
+import ClientContractScreen from '../../../../components/ClientContractScreen';
+import { hasClientContract } from '../../../../lib/outsideContract';
 import { askConfirm, notify } from '../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
@@ -68,6 +70,7 @@ export default function ContractDocumentPage() {
   }
 
   if (loading || !session || !job) return null;
+  if (hasClientContract(job)) return <ClientContractScreen job={job} isStaff={session.user?.app_metadata?.role === 'admin'} onChanged={loadJob} />;
 
   const sigs = job.contract_signatures || {};
   const recipientEmail = job.billing_email || job.customer_email || '';

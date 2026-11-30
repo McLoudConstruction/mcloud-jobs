@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { followupList, sendWindow, usesSchedule } from '../lib/followupRun';
 import { respondedJobs } from '../lib/followupResponses';
 import { longDate, isSigned } from '../lib/estimateModel';
+import { isSentOutside } from '../lib/outsideContract';
 
 // After an estimate is sent: how long it stands and which follow ups are coming.
 // Shows nothing until the new follow ups are switched on.
@@ -13,7 +14,7 @@ export default function EstimateSendStatus({ job }) {
 
   const load = useCallback(async () => {
     const { data: settings } = await supabase.from('app_settings').select('*').eq('id', 1).maybeSingle();
-    if (!settings?.feature_followup_schedule || !job?.proposal_sent_at) { setInfo(null); return; }
+    if (!settings?.feature_followup_schedule || !job?.proposal_sent_at || isSentOutside(job)) { setInfo(null); return; }
     const { data: state, error: stateError } = await supabase.from('estimate_followups').select('*').eq('job_id', job.id).maybeSingle();
     if (stateError) { setError(stateError.message); return; }
     let responded = false;

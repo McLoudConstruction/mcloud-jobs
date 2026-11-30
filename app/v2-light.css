@@ -17,7 +17,7 @@
 }
 
 /* ---------- underline tabs under the top bar ---------- */
-.v2-tabbar{ display: flex; gap: 28px; flex-shrink: 0; height: 48px; align-items: stretch; padding: 0 var(--gut); border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; background: var(--bg); }
+.v2-tabbar{ display: flex; gap: 22px; flex-shrink: 0; height: 38px; font-size: 13px; align-items: stretch; padding: 0 var(--gut); border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; background: var(--bg); }
 .v2-tab{ display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-weight: 500; color: var(--ink-soft); border-bottom: 2px solid transparent; white-space: nowrap; }
 .v2-tab.active{ color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .v2-tab small{ font: 600 12px 'MC Mono', monospace; color: var(--tan-ui); }
@@ -291,7 +291,7 @@ button.lt-token{ font: 600 19px 'MC Mono', monospace; background: none; border: 
 
 .shell.v2 .v2-content > .container.lt-job{ overflow: visible; }
 .shell.v2 .v2-content > .container.lt > .v2-jobtabs{ margin: -28px -40px 24px; padding: 0 40px; position: sticky; top: 0; z-index: 30; }
-.v2 .v2-jobtabs button.v2-tab{ background: none; border-width: 0 0 2px; border-style: solid; border-color: transparent; border-radius: 0; padding: 0; margin: 0; font: 500 15px var(--font-family); cursor: pointer; min-height: 44px; }
+.v2 .v2-jobtabs button.v2-tab{ background: none; border-width: 0 0 2px; border-style: solid; border-color: transparent; border-radius: 0; padding: 0; margin: 0; font: 500 13px var(--font-family); cursor: pointer; min-height: 36px; }
 .v2 .v2-jobtabs button.v2-tab.active{ border-bottom-color: var(--ink); font-weight: 600; }
 .v2 .v2-jobtabs button.v2-tab.dim{ opacity: .7; }
 .lt-moneyline{ font-size: 16px; line-height: 27px; margin: 12px 0 8px; }
@@ -382,4 +382,8 @@ button.lt-filter.on{ color: var(--ink); border-bottom-color: var(--ink); font-we
 @media (max-width: 899px){
   .eb-dock .eb-wide{ display: none; }
   .eb-lt .eb-dock{ padding-bottom: 26px; }
+}
+@media (max-width: 899px){
+  .v2-tabbar{ height: 44px; }
+  .v2 .v2-jobtabs button.v2-tab{ min-height: 42px; }
 }

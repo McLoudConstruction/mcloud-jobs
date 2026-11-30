@@ -70,7 +70,7 @@ export default function NextSteps({ doc, job, approval, picks, isAdmin, onApprov
   const once = useSignOnce();
   if (stage === 'approved') return <Approved job={job} approval={approval} isAdmin={isAdmin} />;
   if (isAdmin) {
-    const next = once ? 'reviews the contract from here and signs it once.'
+    const next = doc.clientContract ? 'approves the estimate here, and the work is signed on their own contract.' : once ? 'reviews the contract from here and signs it once.'
       : job.estimate_approval_required || !job.proposal_sent_at ? 'approves the estimate here, pays any deposit, then signs the contract.' : 'continues to the contract from here.';
     return <p className="cx-muted">Staff preview. The customer {next} Anything you tap on this screen is not saved.</p>;
   }
@@ -86,7 +86,7 @@ export default function NextSteps({ doc, job, approval, picks, isAdmin, onApprov
     saved: <p>This is a saved version for you to review. Contact us to move forward with it.</p>,
     approve: <ApprovePanel doc={doc} job={job} picks={picks} onApproved={onApproved} />,
     selections: <SubmitSelections doc={doc} picks={picks} />,
-    contract: (
+    contract: doc.clientContract ? <p>{doc.submitted ? 'Your selections are in. ' : ''}We will be working from your contract.</p> : (
       <>
         <p>{doc.submitted ? 'Your selections are in. ' : ''}When you are ready, sign the contract to reserve your project.</p>
         <Link href={contractPathFor(job)} className="cx-btn cx-btn-primary">Sign the contract</Link>

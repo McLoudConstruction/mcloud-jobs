@@ -147,7 +147,7 @@ export default function LegacyProposal() {
             <button className="btn btn-sm" onClick={() => setModalOpen(true)}>{justSent ? '✓ Sent' : 'Send to Customer'}</button>
           )}
           <ShareLinkButton kind="proposal" jobId={id} customerName={job.customer_contact || job.customer_name} clientFirstName={job.client_first_name} />
-          {!job.contract_finalized_at && (
+          {!job.contract_finalized_at && job.contract_source !== 'client' && (
             <Link href={contractPathFor(job)} className="btn btn-primary btn-sm">Sign the Contract →</Link>
           )}
         </div>

@@ -1,6 +1,6 @@
 'use client';
 import LossReasonPicker from '../../../components/LossReasonPicker';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabaseClient';
@@ -48,7 +48,11 @@ import ScopeCard from '../../../components/ScopeCard';
 import EstimateSetupCard from '../../../components/EstimateSetupCard';
 import EstimateActivityCard from '../../../components/EstimateActivityCard';
 import { useSettings } from '../../../lib/useSettings';
-import { effectiveTerms, invoiceDrafts } from '../../../lib/paymentTerms';
+import { draftInvoices } from '../../../lib/jobApprove';
+import OutsideTracking from '../../../components/OutsideTracking';
+import { hasClientContract } from '../../../lib/outsideContract';
+import { buildRows } from '../../../lib/jobBoard';
+import { stageLabel, displayStage } from '../../../lib/redesign/stages';
 import ScheduleCard from '../../../components/ScheduleCard';
 import NewEventModal from '../../../components/NewEventModal';
 import ScheduleDelayCard from '../../../components/ScheduleDelayCard';
@@ -207,7 +211,12 @@ export default function JobDetailPage() {
   const layout = useLayout();
   const [tick, setTick] = useState(0);
   const board = useBoard(layout.on ? session : null, id);
-  const row = board.rows?.[0] || null;
+  // Worked out from the job on screen, so a change shows at once.
+  const row = useMemo(() => {
+    if (!board.data || !job) return board.rows?.[0] || null;
+    const jobs = board.data.jobs.map(j => (j.id === job.id ? { ...j, ...job } : j));
+    return buildRows({ ...board.data, jobs }, { today: board.today })[0] || null;
+  }, [board.data, board.rows, board.today, job]);
   const timeline = useTimeline(layout.on ? job : null, tick);
   const refreshHome = () => { setTick(t => t + 1); board.reload(); loadJob(); };
 
@@ -482,7 +491,12 @@ export default function JobDetailPage() {
       setTimeout(() => setFlash(''), 8000);
       return;
     }
-    if (!(await askConfirm(`Move this job from ${STAGE_LABELS[job.stage]} to ${STAGE_LABELS[next]}?`))) return;
+    // The new layout has its own stage names. Where two old stages share one,
+    // the old names are the only way to tell them apart.
+    const newName = stage => stageLabel(displayStage(stage));
+    const useNew = layout.on && newName(job.stage) !== newName(next);
+    const names = useNew ? [newName(job.stage), newName(next)] : [STAGE_LABELS[job.stage], STAGE_LABELS[next]];
+    if (!(await askConfirm(`Move this job from ${names[0]} to ${names[1]}?`))) return;
 
     const patch = { stage: next, ...(next === 'approved' && !job.approved_at ? { approved_at: new Date().toISOString() } : {}) };
 
@@ -498,19 +512,16 @@ export default function JobDetailPage() {
         return; // never advance the stage without a project number
       }
     }
-    await saveJob(patch);
+    if (!(await saveJob(patch))) return;
 
     if (next === 'approved' && job.contract_price) {
-      const { data: existing } = await supabase.from('invoices').select('id').eq('job_id', id).limit(1);
-      if (!existing || existing.length === 0) {
-        // One invoice per payment in this estimate's terms (or the company
-        // default), rounded so they add up to the contract price exactly.
-        const total = Math.round(parseFloat(job.contract_price) * 100) / 100;
-        const drafts = invoiceDrafts(effectiveTerms(job, settings).terms, total);
-        const { error: invoiceError } = await supabase.from('invoices').insert(drafts.map(d => ({ job_id: id, ...d, status: 'not_sent' })));
-        if (invoiceError) setFlash(`The job was approved, but the invoices were not created: ${invoiceError.message}`);
+      try {
+        await draftInvoices(supabase, job, job.contract_price, settings);
+      } catch (err) {
+        setFlash(`The job was approved, but the invoices were not created: ${err.message}`);
       }
     }
+    refreshHome();
   }
 
   async function invitePortal() {
@@ -634,8 +645,10 @@ export default function JobDetailPage() {
     next: nextInvoice ? `${fmtMoney(nextInvoice.amount)}${nextInvoice.description ? `, ${nextInvoice.description}` : ''}` : '',
   };
   const canLose = ['new', 'inspected', 'proposal_delivered'].includes(job.stage);
+  const nextStage = canAdvance ? STAGE_ORDER[STAGE_ORDER.indexOf(job.stage) + 1] : null;
+  const menuName = nextStage && stageLabel(displayStage(nextStage)) !== stageLabel(displayStage(job.stage)) ? stageLabel(displayStage(nextStage)) : advanceLabel;
   const statusMenu = [
-    canAdvance && { label: `Move to ${advanceLabel}`, run: advanceStage },
+    canAdvance && { label: `Move to ${v2 ? menuName : advanceLabel}`, run: advanceStage },
     canLose && { label: 'Mark lost', run: () => { goToTab('Overview', 'summary'); setClosingLost(true); setLossReasonText(''); } },
     job.stage === 'lost' && { label: 'Reopen', run: reopenLost },
     { label: 'Job details', run: () => { goToTab('Overview', 'summary'); setTimeout(() => document.getElementById('job-details')?.scrollIntoView({ behavior: 'smooth' }), 80); } },
@@ -779,6 +792,7 @@ export default function JobDetailPage() {
                     </div>
                   )}
                   <MoneySection job={job} money={money} tick={board.data} onOpen={() => goDest('scope')} />
+                  <OutsideTracking job={job} onChanged={refreshHome} />
                   <Timeline jobId={id} items={timeline.items} failed={timeline.failed} />
                   <Composer job={job} email={session.user.email} won={afterOpportunity && job.stage !== 'lost'} onCreate={goCreate} onSaved={refreshHome} />
                   <details id="job-details" className="v2-details lt-details">
@@ -819,11 +833,12 @@ export default function JobDetailPage() {
           <div className="tab-sections-actions" style={{ marginBottom: 18 }}>
             <Link href={`/jobs/${id}/proposal`} className="btn btn-primary btn-sm">Generate Estimate Document →</Link>
             {estimateBuilder.on && <Link href={`/jobs/${id}/estimate-builder`} className="btn btn-sm">One screen estimate</Link>}
-            {job.proposal_sent_at && (
-              <Link href={contractPathFor(job)} className="btn btn-sm">View / Send Contract →</Link>
+            {(job.proposal_sent_at || hasClientContract(job)) && (
+              <Link href={contractPathFor(job)} className="btn btn-sm">{hasClientContract(job) ? 'Their contract →' : 'View / Send Contract →'}</Link>
             )}
           </div>
         )}
+        {tab === 'Sell' && ['scope', 'pricing'].includes(section) && <OutsideTracking job={job} onChanged={refreshHome} />}
 
         {!v2 && tab === 'Overview' && section === 'summary' && (
           <>

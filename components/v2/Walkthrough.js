@@ -119,7 +119,7 @@ export default function Walkthrough({ jobId, session }) {
       .sort((a, b) => (room?.picks[b.id] ? 1 : 0) - (room?.picks[a.id] ? 1 : 0)).slice(0, 60);
   }, [book, search, trade, room]);
 
-  if (loaded && !job) return <div className="v2-panel v2-error" role="alert">This job could not be opened. Check your connection and try again. <Link className="v2-link" href={appHref('jobs')}>Back to jobs</Link></div>;
+  if (loaded && !job) return <div className="v2-panel v2-error" role="alert">This job could not be opened. Check your connection and try again. <Link className="v2-link" href={appHref('jobs')}>Back to projects</Link></div>;
   if (!draft || !job) return <><div className="v2-skeleton" /><div className="v2-skeleton" /></>;
 
   const patchRoom = patch => change(d => ({ ...d, rooms: d.rooms.map(r => (r.id === activeId ? { ...r, ...patch } : r)) }));
