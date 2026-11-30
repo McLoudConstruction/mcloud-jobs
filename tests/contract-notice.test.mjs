@@ -24,11 +24,15 @@ test('a new signature records the notice and keeps showing it', () => {
 });
 
 test('both contracts carry the notice and the old wording is only shown for earlier ones', () => {
-  for (const file of ['app/jobs/[id]/contract/page.js', 'app/jobs/[id]/residential-contract/page.js']) {
-    const page = readFileSync(file, 'utf8');
-    assert.ok(page.includes('<ContractLienNotice />'), file);
-    assert.ok(page.includes("{lienNotice !== 'statutory' && ("), file);
+  const read = file => readFileSync(file, 'utf8');
+  for (const [page, terms] of [['app/jobs/[id]/contract/page.js', 'CommercialTerms'], ['app/jobs/[id]/residential-contract/page.js', 'ResidentialTerms']]) {
+    assert.ok(read(page).includes('<ContractLienNotice />'), page);
+    assert.ok(read(page).includes(`<${terms} job={job} />`), page);
+    assert.ok(read(`components/contract/${terms}.js`).includes("{lienNotice !== 'statutory' && ("), terms);
   }
+  // The page signed once uses the same wording and carries the notice too.
+  const signing = read('components/contract/SignContract.js');
+  assert.ok(signing.includes('<ContractLienNotice />') && signing.includes('ResidentialTerms') && signing.includes('CommercialTerms'));
   assert.ok(NOTICE_TEXT.startsWith('FAILURE OF THIS CONTRACTOR TO PAY'));
   assert.ok(NOTICE_TEXT.endsWith('PAYING FOR LABOR AND MATERIAL TWICE.'));
 });

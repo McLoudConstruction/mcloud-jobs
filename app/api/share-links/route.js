@@ -78,13 +78,14 @@ export async function POST(request) {
     }
 
     let expiresAt = new Date(Date.now() + LINK_DAYS * 24 * 60 * 60 * 1000).toISOString();
-    // With the new follow ups on, an estimate link lasts 90 days from sending.
+    // With the new follow ups or one signature on, an estimate link lasts 90
+    // days from sending.
     if (kind === 'proposal') {
       const [{ data: settings }, { data: job }] = await Promise.all([
         admin.from('app_settings').select('*').eq('id', 1).maybeSingle(),
         admin.from('jobs').select('*').eq('id', jobId).maybeSingle(),
       ]);
-      if (settings?.feature_followup_schedule) {
+      if (settings?.feature_followup_schedule || settings?.feature_sign_once) {
         expiresAt = estimateLinkExpiry({ sentAt: job?.proposal_sent_at, validDays: job?.estimate_valid_days || settings.default_estimate_valid_days }).toISOString();
       }
     }

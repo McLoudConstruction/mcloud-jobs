@@ -2,6 +2,7 @@ import { getAdminClient } from '../../../../../lib/supabaseAdmin';
 import { loadEstimate } from '../../../../../lib/estimateLoad';
 import { isSigned } from '../../../../../lib/estimateModel';
 import { companyProfile } from '../../../../../lib/companyProfile';
+import { canSignOnce } from '../../../../../lib/signOnce';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,7 +129,17 @@ export async function GET(_request, { params }) {
     });
     // A forwarded link does not need the billing address.
     document.client.addressLines = [];
-    return Response.json({ kind: 'proposal', family: link.kind === 'family', expiresAt, document });
+    // Read with select('*') so this works before migration 199 has been run.
+    const { data: settings } = await admin.from('app_settings').select('*').eq('id', 1).maybeSingle();
+    const family = link.kind === 'family';
+    const once = !!settings?.feature_sign_once;
+    return Response.json({
+      kind: 'proposal', family, expiresAt, document,
+      logoUrl: settings?.logo_url || null,
+      signOnce: !family && canSignOnce({ enabled: once, doc: document }),
+      namedSigner: once && !!job.signer_email,
+      expired: once && document.daysLeft !== null && document.daysLeft < 0,
+    });
   } catch (err) {
     return Response.json({ error: 'Something went wrong loading this link.' }, { status: 500 });
   }

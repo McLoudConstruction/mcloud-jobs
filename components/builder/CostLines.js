@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ShowerCalc from './ShowerCalc';
 import MaterialImageChooser from '../MaterialImageChooser';
 import { supabase } from '../../lib/supabaseClient';
 import { SERVICES_OFFERED, COST_TYPES } from '../../lib/constants';
 import { lineFromBook, pastedCostLines, findBookItem } from '../../lib/estimateBuilder';
 import { nameKey } from '../../lib/priceBook';
+import { gridMove, isTyping } from '../../lib/gridKeys';
 
 export const money = v => (Number(v) || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const TYPES = [{ value: 'material', label: 'Material' }, ...COST_TYPES];
@@ -36,6 +37,18 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
   const [calc, setCalc] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [bookNote, setBookNote] = useState('');
+  const [alsoBook, setAlsoBook] = useState(false);
+  const save = useRef(onSaveToBook);
+  save.current = onSaveToBook;
+  const latest = useRef(item);
+  latest.current = item;
+  // While the box is ticked, a changed cost, unit or margin is copied to the
+  // price book once typing stops. Renaming a line does not.
+  useEffect(() => {
+    if (!alsoBook || locked) return undefined;
+    const timer = setTimeout(async () => setBookNote(await save.current(latest.current)), 1200);
+    return () => clearTimeout(timer);
+  }, [alsoBook, locked, item.unit_price, item.unit_label, item.margin_percent]);
   const type = typeOf(item);
   const material = type === 'material';
   const sub = type === 'subcontractor';
@@ -50,16 +63,16 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
   };
 
   return (
-    <div className="eb-line">
+    <div className="eb-line" onKeyDown={e => { if (e.key === 'Escape' && open && !choosing) { e.stopPropagation(); setOpen(false); e.currentTarget.querySelector('.eb-more')?.focus(); } }}>
       <div className="eb-row">
         <label className="eb-desc"><span>Description</span>
-          <input value={text(item.description)} disabled={locked} onChange={e => onChange({ description: e.target.value })} />
+          <input data-col="description" value={text(item.description)} disabled={locked} onChange={e => onChange({ description: e.target.value })} />
         </label>
         <label><span>{sub ? 'Qty' : QTY[type]}</span>
-          <input inputMode="decimal" value={text(item.quantity)} disabled={locked} onChange={e => onChange({ quantity: e.target.value, qty_source: null })} />
+          <input data-col="quantity" inputMode="decimal" value={text(item.quantity)} disabled={locked} onChange={e => onChange({ quantity: e.target.value, qty_source: null })} />
         </label>
         <label><span>{COST[type]}</span>
-          <input inputMode="decimal" value={text(item.unit_price)} disabled={locked} onChange={e => onChange({ unit_price: e.target.value })} />
+          <input data-col="cost" inputMode="decimal" value={text(item.unit_price)} disabled={locked} onChange={e => onChange({ unit_price: e.target.value })} />
         </label>
         <div className="eb-num"><span>Sells for</span><b>{money(price?.sell)}</b></div>
         <button type="button" className="btn btn-sm eb-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? 'Close' : 'Details'}</button>
@@ -69,6 +82,7 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
         {item.unit_label ? ` · ${item.unit_label}` : ''}
         {` · margin ${Math.round((price?.margin || 0) * 10) / 10}%${item.margin_percent !== null && item.margin_percent !== undefined ? ' (set here)' : ''}`}
         {item.qty_source?.kind === 'shower' ? ' · quantity from shower size' : ''}
+        {alsoBook ? ' · changes also update the price book' : ''}
       </div>
       {open && (
         <div className="eb-drawer">
@@ -93,6 +107,12 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
           </div>
           <div className="eb-sub">Cost {money(price?.cost)}{material && price && price.cost !== price.base ? ` including ${money(price.cost - price.base)} sales tax` : ''}</div>
           {material && <Photo item={item} />}
+          {!locked && (
+            <label className="eb-bookbox">
+              <input type="checkbox" checked={alsoBook} onChange={e => { setAlsoBook(e.target.checked); setBookNote(''); }} />
+              <span>Also update the price book</span>
+            </label>
+          )}
           {!locked && (
             <div className="eb-actions">
               {material && <button type="button" className="btn btn-sm" onClick={() => setChoosing(true)}>{item.image_url || item.image_storage_path ? 'Change photo' : 'Add photo'}</button>}
@@ -153,7 +173,7 @@ function AddLine({ book, onAdd }) {
   return (
     <div className="eb-add">
       <form onSubmit={submit} className="eb-addrow">
-        <input aria-label="Add a cost line" placeholder="Add a cost line: type a name" value={name} onChange={e => setName(e.target.value)} />
+        <input data-add-line aria-label="Add a cost line" placeholder="Add a cost line: type a name" value={name} onChange={e => setName(e.target.value)} />
         <select aria-label="Type for a new line" value={type} onChange={e => setType(e.target.value)}>{TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
         {type !== 'material' && (
           <select aria-label="Trade for a new line" value={trade} onChange={e => setTrade(e.target.value)}>{SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}</select>
@@ -183,14 +203,29 @@ function AddLine({ book, onAdd }) {
 }
 
 export default function CostLines({ items, prices, book, locked, onChange, onDelete, onAdd, onSaveToBook }) {
+  const root = useRef(null);
+  // L adds a line, / searches the price book. Both go to the add box.
+  useEffect(() => {
+    if (locked) return undefined;
+    const onKey = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
+      if (e.key !== 'l' && e.key !== 'L' && e.key !== '/') return;
+      const box = root.current?.querySelector('[data-add-line]');
+      if (box) { e.preventDefault(); box.focus(); box.scrollIntoView({ block: 'nearest' }); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [locked]);
+
   return (
-    <div>
+    <div ref={root} onKeyDown={e => gridMove(e, root.current)}>
       {items.length === 0 && <div className="empty-state" style={{ padding: '10px 0' }}>No costs yet.</div>}
       {items.map(it => (
         <Line key={it.id} item={it} price={prices[it.id]} locked={locked}
           onChange={patch => onChange(it.id, patch)} onDelete={() => onDelete(it)} onSaveToBook={onSaveToBook} />
       ))}
       {!locked && <AddLine book={book} onAdd={onAdd} />}
+      {!locked && <div className="eb-sub eb-keys">Keys: L or / to add a line, up and down arrows or Enter to move between lines, Esc to close details.</div>}
     </div>
   );
 }

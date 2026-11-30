@@ -7,6 +7,8 @@ import Breadcrumb from '../Breadcrumb';
 import CostLines, { money } from './CostLines';
 import EstimateSetupCard from '../EstimateSetupCard';
 import EstimateSendStatus from '../EstimateSendStatus';
+import CompareCard from './CompareCard';
+import { compareChoices } from '../../lib/choiceCompare';
 import { authedFetch } from '../../lib/aiFetch';
 import { supabase } from '../../lib/supabaseClient';
 import { jobHref, settingsHref } from '../../lib/links';
@@ -195,6 +197,8 @@ export default function EstimateBuilder({ jobId }) {
   const expected = priceToSave({ saved, calculated: calc.sale, minimum: floor });
   const differs = calc.sale > 0 && Math.abs(saved - expected) >= 0.01;
 
+  const compare = compareChoices(choices);
+  const changesFor = id => compare?.others.find(o => o.id === id && !o.empty)?.changes;
   const recommended = choices.find(c => c.id === job.recommended_scope_option_id) || choices[0] || null;
   const summary = estimateSummary({
     job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings,
@@ -211,7 +215,7 @@ export default function EstimateBuilder({ jobId }) {
   const chip = t => (
     <button key={t.key} type="button" role="tab" aria-selected={t.key === target.key} className={`eb-chip ${t.key === target.key ? 'active' : ''}`} onClick={() => setActiveKey(t.key)}>
       <span>{t.label}</span>
-      <small>{Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}</small>
+      <small>{Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
     </button>
   );
 
@@ -460,6 +464,7 @@ export default function EstimateBuilder({ jobId }) {
               <Link href={jobHref(jobId, 'scope')} className="btn btn-sm">Scope page</Link>
             </div>
           </div>
+          <CompareCard compare={compare} />
           <EstimateSendStatus job={job} />
         </aside>
       </div>

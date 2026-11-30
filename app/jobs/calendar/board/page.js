@@ -138,7 +138,7 @@ export default function ScheduleBoardPage() {
     <AppShell>
       <div className="container container-wide">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-          <div className="tab-sections-pills">
+          <div className="tab-sections-pills v1-switch">
             <Link href={appHref('calendar')} className="tab-section-btn" style={{ textDecoration: 'none' }}>Calendar</Link>
             <span className="tab-section-btn active">Crew board</span>
             <Link href={appHref('calendarOverview')} className="tab-section-btn" style={{ textDecoration: 'none' }}>Project overview</Link>

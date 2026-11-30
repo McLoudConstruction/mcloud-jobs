@@ -88,10 +88,13 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <ScrollFadeRow trackClassName="stage-tabs">
-          <button type="button" className={`stage-tab ${view === 'conversations' ? 'active' : ''}`} onClick={() => setView('conversations')}>Conversations</button>
-          <button type="button" className={`stage-tab ${view === 'system' ? 'active' : ''}`} onClick={() => setView('system')}>System</button>
-        </ScrollFadeRow>
+        {/* The new layout has its own Conversations and Alerts chips. */}
+        <div className="v1-switch">
+          <ScrollFadeRow trackClassName="stage-tabs">
+            <button type="button" className={`stage-tab ${view === 'conversations' ? 'active' : ''}`} onClick={() => setView('conversations')}>Conversations</button>
+            <button type="button" className={`stage-tab ${view === 'system' ? 'active' : ''}`} onClick={() => setView('system')}>System</button>
+          </ScrollFadeRow>
+        </div>
 
         {view === 'conversations' ? (
           <InboxConversations session={session} />

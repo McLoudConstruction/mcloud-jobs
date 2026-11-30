@@ -164,7 +164,7 @@ export default function ProjectOverviewPage() {
     <AppShell>
       <div className="container container-wide">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-          <div className="tab-sections-pills">
+          <div className="tab-sections-pills v1-switch">
             <Link href={appHref('calendar')} className="tab-section-btn" style={{ textDecoration: 'none' }}>Calendar</Link>
             <Link href={appHref('calendarBoard')} className="tab-section-btn" style={{ textDecoration: 'none' }}>Crew board</Link>
             <span className="tab-section-btn active">Project overview</span>

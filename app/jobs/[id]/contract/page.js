@@ -1,5 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
+import { fmtContractDate as fmtDate } from '../../../../components/contract/fmtContractDate';
+import ContractStyles from '../../../../components/contract/ContractStyles';
+import CommercialTerms from '../../../../components/contract/CommercialTerms';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { useDocumentAuth } from '../../../../lib/useDocumentAuth';
@@ -11,7 +14,6 @@ import SignatureAuditTrail from '../../../../components/SignatureAuditTrail';
 import { generatePdfBase64, downloadPdf } from '../../../../lib/generatePdf';
 import { useSettings } from '../../../../lib/useSettings';
 import { jobHref } from '../../../../lib/links';
-import { fmtMoneyLoose as fmtMoney } from '../../../../lib/format';
 import ContractLienNotice from '../../../../components/ContractLienNotice';
 import { contractNotice, signatureWithNotice } from '../../../../lib/contractNotice';
 import PendingPicksNotice from '../../../../components/PendingPicksNotice';
@@ -19,11 +21,6 @@ import { askConfirm, notify } from '../../../../lib/dialogs';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
-function fmtDate(v) {
-  if (!v) return '—';
-  const d = new Date(v.length === 10 ? v + 'T00:00:00' : v);
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-}
 
 export default function ContractDocumentPage() {
   const { settings } = useSettings();
@@ -72,9 +69,6 @@ export default function ContractDocumentPage() {
 
   if (loading || !session || !job) return null;
 
-  const scope = job.scope_items || [];
-  const milestones = job.milestones || [];
-  const extraTerms = (job.additional_terms || []).filter(t => t.text && t.text.trim());
   const sigs = job.contract_signatures || {};
   const recipientEmail = job.billing_email || job.customer_email || '';
 
@@ -186,111 +180,7 @@ export default function ContractDocumentPage() {
           </div>
 
           <div className="doc-body">
-            <h1 className="doc-title">Commercial Construction Contract</h1>
-
-            <div className="party-grid">
-              <div>
-                <h4>Contractor</h4>
-                <p>McLoud Construction</p>
-              </div>
-              <div>
-                <h4>Owner</h4>
-                <p>{job.customer_name || 'Owner / client name'}</p>
-                {job.customer_contact && job.customer_contact.trim().toLowerCase() !== (job.customer_name || '').trim().toLowerCase() && (
-                  <p className="dim">{job.customer_contact}</p>
-                )}
-                <p className="dim">{job.billing_address || '—'}</p>
-              </div>
-            </div>
-
-            <div className="section">
-              <h3>Project</h3>
-              <p style={{ marginBottom: 4 }}><b>Jobsite:</b> {job.project_address || '—'}</p>
-              <p style={{ marginBottom: 12 }}><b>Contract date:</b> {fmtDate(new Date().toISOString().slice(0, 10))}</p>
-              <p className={job.description ? '' : 'empty'}>{job.description || 'No description entered yet.'}</p>
-            </div>
-
-            <div className="section">
-              <h3>Scope of work</h3>
-              {scope.length === 0
-                ? <ul className="doc-list"><li className="empty">No scope items added yet.</li></ul>
-                : <ul className="doc-list">{scope.map((s, i) => <li key={i}>{s.text}</li>)}</ul>}
-            </div>
-
-            <div className="group-heading">
-              <h2>Terms &amp; Conditions</h2>
-              <p>The following provisions apply to this contract and are not part of the job-specific scope or project details above.</p>
-            </div>
-
-            {extraTerms.length > 0 && (
-              <div className="section">
-                <h3>Additional terms</h3>
-                <ul className="doc-list">{extraTerms.map((t, i) => <li key={i}>{t.text}</li>)}</ul>
-              </div>
-            )}
-
-            <div className="section clause">
-              <h3>Scope of work and additional work</h3>
-              <p>McLoud Construction agrees to perform the Work referenced on page 1. Owner agrees that any supplements or additions to Work ("Additional Work") may be accomplished verbally or with a written change order. The Additional Work includes betterment, owner selected changes, and/or enforcement of code or requirements by municipality or building department ("Code Upgrade Work"). McLoud Construction is specifically authorized, and Owner agrees to pay for, all Code Upgrade Work as well as other Additional Work. The foregoing notwithstanding, McLoud Construction shall NOT be required to perform Code Upgrade or Additional Work without satisfactory payment arrangements.</p>
-            </div>
-
-            <div className="section clause">
-              <h3>Change orders</h3>
-              <p>Any change to the scope of work, contract price, or project schedule must be documented in a written change order signed by both parties before the additional work begins. Verbal authorizations are not binding.</p>
-            </div>
-
-            <div className="section clause">
-              <h3>Concealed &amp; unforeseen conditions</h3>
-              <p>The contract price is based on visible conditions and information available at the time of this agreement. If concealed or unforeseen conditions are discovered once work begins, Contractor will notify Owner promptly and the parties will address the additional cost and schedule impact through a written change order.</p>
-            </div>
-
-            <div className="section clause">
-              <h3>Insurance &amp; indemnification</h3>
-              <p>Contractor will maintain commercial general liability insurance and workers' compensation coverage as required by law, and will provide certificates of insurance upon request. Each party agrees to indemnify and hold the other harmless from claims arising from its own negligent acts or omissions, to the extent permitted by applicable law.</p>
-            </div>
-
-            <div className="section clause">
-              <h3>Warranty</h3>
-              <p>Contractor warrants its workmanship to be free from defects for one (1) year from the date of substantial completion. This warranty does not cover normal wear, misuse, lack of maintenance, or work performed by others.</p>
-            </div>
-
-            <div className="section clause">
-              <h3>Limitation of liability</h3>
-              <p>Contractor's total liability arising out of this contract will not exceed the total contract price. Neither party is liable for indirect, incidental, or consequential damages.</p>
-            </div>
-
-            {lienNotice !== 'statutory' && (
-              <div className="section clause">
-                <h3>Mechanic's lien notice</h3>
-                <p>Under {job.governing_state || 'Missouri'} law, contractors, subcontractors, and material suppliers who furnish labor or materials for this project may have lien rights against the property if not paid in full.</p>
-              </div>
-            )}
-
-            <div className="section clause">
-              <h3>Dispute resolution</h3>
-              <p>The parties agree to first attempt to resolve any dispute through good-faith negotiation, then mediation before litigation. This contract is governed by the laws of the State of {job.governing_state || 'Missouri'}.</p>
-            </div>
-
-            <div className="section clause">
-              <h3>Termination</h3>
-              <p>Either party may terminate this contract for material breach not cured within fourteen (14) days of written notice. Owner will pay for all work completed and materials procured through the date of termination.</p>
-            </div>
-
-            <div className="section">
-              <h3>Contract price</h3>
-              <div className="price-box">
-                <span className="price-label">Total Contract Price</span>
-                <span className="price-amount">{fmtMoney(job.contract_price)}</span>
-              </div>
-              {milestones.length > 0 && (
-                <table className="milestone-table">
-                  <thead><tr><th>Payment milestone</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
-                  <tbody>
-                    {milestones.map((m, i) => <tr key={i}><td>{m.desc}</td><td className="amt">{m.amount}</td></tr>)}
-                  </tbody>
-                </table>
-              )}
-            </div>
+            <CommercialTerms job={job} />
 
             <div className="section">
               <h3>Signature</h3>
@@ -356,59 +246,7 @@ export default function ContractDocumentPage() {
         }}
       />
 
-      <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@700;800&display=swap');
-        body { background: #EDE7DA; margin: 0; }
-        .doc-outer { padding: 40px; display: flex; justify-content: center; }
-        .doc-page { background: #fff; width: 100%; max-width: 800px; min-height: 1000px; box-shadow: 0 6px 24px rgba(0,0,0,0.12); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-        .doc-header { background: #fff; padding: 28px 48px 22px; display: flex; align-items: center; gap: 16px; border-bottom: 4px solid #1C1B19; }
-        .doc-logo { width: 170px; height: auto; display: block; }
-        .doc-header-tagline { font-family: 'Big Shoulders', sans-serif; font-weight: 800; line-height: 0.92; text-transform: uppercase; letter-spacing: -0.01em; align-self: flex-end; }
-        .doc-tagline-l1, .doc-tagline-l2 { display: block; font-size: 19px; }
-        .doc-tagline-l1 { color: #1C1B19; }
-        .doc-tagline-l2 { color: #9B773D; }
-        .doc-brand-tag { margin-left: auto; font-weight: 700; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #9B773D; text-align: right; }
-        .doc-num { display: block; font-weight: 500; font-size: 10.5px; letter-spacing: 0.05em; color: #6b6350; text-transform: none; margin-top: 3px; }
-        .doc-body { padding: 38px 48px 56px; }
-        .doc-title { font-weight: 700; font-size: 22px; color: #9B773D; margin: 0 0 18px; }
-        .party-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid #ded7c0; }
-        .party-grid h4 { font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #9B773D; margin: 0 0 6px; }
-        .party-grid p { font-size: 12.5px; line-height: 1.55; color: #1C1B19; margin: 0; }
-        .party-grid p.dim { color: #6b6350; }
-        .section { margin-bottom: 24px; break-inside: avoid; }
-        .section h3 { font-weight: 700; font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #9B773D; margin: 0 0 10px; padding-left: 11px; border-left: 3px solid #9B773D; break-after: avoid; }
-        .section p { font-size: 12.5px; line-height: 1.65; color: #1C1B19; margin: 0 0 6px; }
-        .section p.empty { color: #a8a29a; font-style: italic; }
-        .doc-list { margin: 0; padding-left: 0; list-style: none; }
-        .doc-list li { font-size: 12.5px; line-height: 1.6; color: #1C1B19; padding-left: 20px; position: relative; margin-bottom: 7px; break-inside: avoid; }
-        .doc-list li::before { content: "—"; position: absolute; left: 0; color: #9B773D; }
-        .doc-list li.empty { color: #a8a29a; font-style: italic; }
-        .group-heading { margin: 32px 0 18px; padding-top: 20px; border-top: 2px solid #1C1B19; break-after: avoid; }
-        .group-heading h2 { font-weight: 700; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: #1C1B19; margin: 0 0 4px; }
-        .group-heading p { font-size: 11px; color: #6b6350; font-style: italic; margin: 0; }
-        .price-box { background: #faf6ec; border: 1px solid #ded7c0; border-radius: 6px; padding: 16px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; break-inside: avoid; }
-        .price-label { font-weight: 700; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: #9B773D; }
-        .price-amount { font-weight: 700; font-size: 19px; color: #1C1B19; }
-        .milestone-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .milestone-table th { text-align: left; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6350; font-weight: 600; padding: 0 0 6px; border-bottom: 1px solid #ded7c0; }
-        .milestone-table td { padding: 7px 0; border-bottom: 1px solid #f0ece0; color: #1C1B19; }
-        .milestone-table td.amt { text-align: right; white-space: nowrap; padding-left: 12px; }
-        .sig-block { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 10px; }
-        .party-grid { break-inside: avoid; }
-        .milestone-table { break-inside: avoid; }
-        @media (max-width: 700px) {
-          .doc-outer { padding: 12px; }
-          .doc-header { padding: 18px 20px; flex-wrap: wrap; }
-          .doc-tagline-l1, .doc-tagline-l2 { font-size: 14px; }
-          .doc-body { padding: 20px 20px 40px; }
-          .party-grid { grid-template-columns: 1fr; }
-          .sig-block { grid-template-columns: 1fr; gap: 20px; }
-          .doc-logo { width: 130px; }
-        }
-        .continued-note { display: none; font-size: 11px; font-style: italic; color: #6b6350; text-align: center; padding-top: 14px; margin-bottom: 10px; border-top: 1px dashed #ded7c0; }
-        @media print { .continued-note { display: block; } .no-print { display: none !important; } body { background: #fff; } .doc-outer { padding: 0; } .doc-page { box-shadow: none; max-width: none; } .sig-editing { display: none !important; } }
-        @page { margin: 0.4in 0.5in; }
-      `}</style>
+      <ContractStyles />
     </div>
   );
 }

@@ -18,7 +18,7 @@ export function Notice() {
 }
 
 // What was on screen, without the temporary photo links.
-function viewedDocument(doc, selection) {
+export function viewedDocument(doc, selection) {
   const strip = lines => (lines || []).map(({ photos, swatches, ...line }) => line);
   const { materials, preparer, ...rest } = doc;
   return {

@@ -315,3 +315,36 @@ html[data-big] .v2 .v2-muted{ font-size: 16px; color: var(--ink); }
 /* The walkthrough's total bar stays on screen while the list scrolls. */
 .v2-content > .container:has(.v2-walk-bar){ overflow: visible; }
 @media (max-width: 899px){ .v2-walk-bar{ bottom: 18px; } }
+
+/* Jobs map */
+.v2-map{ position: relative; height: min(68vh, 640px); min-height: 360px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.v2-map-legend{ display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; font-size: 13px; }
+.v2-map-legend span{ display: inline-flex; align-items: center; gap: 6px; }
+.v2-map-legend i{ width: 10px; height: 10px; border-radius: 50%; }
+.v2-map-pop{ display: grid; gap: 8px; max-height: 220px; overflow-y: auto; color: #1C1B19; }
+.v2-map-pop a{ display: grid; text-decoration: underline; color: inherit; }
+
+/* Older page content inside the new layout: Money, Calendar, Inbox, Contacts,
+   Library and the rest. Every older sub menu becomes the same chips. */
+.v2 .v2-content .stage-tabs, .v2 .v2-content .sub-portal-tabs, .v2 .v2-content .tab-sections-pills, .v2 .v2-content .segmented{ display: flex !important; flex-wrap: wrap; gap: 8px; border: 0 !important; border-radius: 0 !important; overflow: visible !important; padding-block: 3px; }
+.v2 .v2-content .stage-tabs{ flex-wrap: nowrap; overflow-x: auto !important; scrollbar-width: none; margin-bottom: 18px; }
+.v2 .v2-content .stage-tab, .v2 .v2-content .tab-section-btn, .v2 .v2-content .sub-portal-tabs button, .v2 .v2-content .segmented button{ flex-shrink: 0; min-height: 36px; padding: 6px 14px !important; border-radius: 999px !important; border: 1px solid var(--line) !important; background: var(--card-bg) !important; color: var(--ink) !important; font-size: 13.5px !important; font-weight: 600 !important; font-family: var(--font-family); text-decoration: none; }
+.v2 .v2-content .stage-tab.active, .v2 .v2-content .tab-section-btn.active, .v2 .v2-content .sub-portal-tabs button.active, .v2 .v2-content .segmented button[aria-pressed="true"]{ background: var(--ink) !important; border-color: var(--ink) !important; color: var(--bg) !important; }
+.v2 .v2-content .stage-tabs-divider{ margin: 8px 2px; }
+.v2 .v2-content .card{ padding: 18px 20px; margin-bottom: 14px; }
+.v2 .v2-content .card h2, .v2 .v2-content .card h3, .v2 .v2-content .dash-section h3{ color: var(--heading); font-size: 16px; letter-spacing: 0; text-transform: none; border-left: 0; padding-left: 0; }
+.v2 .v2-content .dash-section h3.dash-section-heading-rust{ color: var(--red); }
+.v2 .v2-content .btn-primary{ background: var(--tan-ui); border-color: var(--tan-ui); color: #fff; }
+.v2 .v2-content .empty-state{ font-style: normal; font-size: 14px; }
+.v2 .v2-content table th{ font: 600 10.5px 'MC Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+.v2 .v2-content .kpi-card, .v2 .v2-content .fin-job-list, .v2 .v2-content .entity-mobile-list{ border-radius: 14px; }
+@media (max-width: 899px){
+  .v2 .v2-content .stage-tab, .v2 .v2-content .tab-section-btn, .v2 .v2-content .sub-portal-tabs button, .v2 .v2-content .segmented button{ min-height: 44px; }
+}
+/* The older page switchers repeat the new chips, so they are put away. */
+.v2 .v2-content .v1-switch{ display: none !important; }
+.v2 .v2-content .cal-views{ flex-wrap: nowrap; }
+@media (max-width: 899px){
+  .v2 .v2-content .cal-views .tab-section-btn{ padding: 6px 11px !important; }
+  .v2 .v2-content .cal-views + .section-actions{ flex-wrap: nowrap; }
+}

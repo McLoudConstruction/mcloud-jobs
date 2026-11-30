@@ -33,12 +33,15 @@ function Deposit({ approval, isAdmin }) {
 
   if (!(Number(approval.deposit_amount) > 0)) return null;
   const paid = invoice?.status === 'paid';
+  // Drafted at signing and not yet sent by the office.
+  const unsent = invoice?.status === 'not_sent';
   return (
     <li>
-      <strong>{paid ? 'Deposit received' : `Pay your deposit of ${money(approval.deposit_amount)}`}</strong>
+      <strong>{paid ? 'Deposit received' : unsent ? `Deposit of ${money(approval.deposit_amount)}` : `Pay your deposit of ${money(approval.deposit_amount)}`}</strong>
       {paid && <span>Thank you. Your receipt is in your portal.</span>}
+      {unsent && <span>We will send your deposit invoice shortly.</span>}
       {!paid && sent && <span>Your payment is on its way. Bank transfers take a few business days to clear. We email a receipt when it does.</span>}
-      {!paid && !sent && invoice && !isAdmin && (
+      {!paid && !sent && !unsent && invoice && !isAdmin && (
         <span className="cx-pay"><PaymentFlow jobId={approval.job_id} invoiceId={invoice.id} amountDue={Number(invoice.amount)} createdBy="customer" label="Deposit" onSuccess={() => { setSent(true); load(); }} /></span>
       )}
       {!paid && !sent && !invoice && <span>We will send your deposit invoice shortly.</span>}

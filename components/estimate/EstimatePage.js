@@ -23,6 +23,8 @@ import ItemThread from './ItemThread';
 import FamilyLinkButton from './FamilyLinkButton';
 import useEngagement from './useEngagement';
 import BookCall from './BookCall';
+import SignerCard from './SignerCard';
+import useSignOnce from './useSignOnce';
 import { SITE_URL } from '../../lib/brand/email';
 import { useSignedInComments } from './useComments';
 import { notify } from '../../lib/dialogs';
@@ -34,6 +36,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
   const { doc, job, proposal, approval } = estimate;
   const save = !isAdmin && !!doc?.open;
   const router = useRouter();
+  const signOnce = useSignOnce();
   // Once the contract is signed, a customer arriving from an old link lands in
   // their project portal. The document is one tap away from there.
   const handOff = !!job && !isAdmin && isSigned(job) && typeof window !== 'undefined' && !wantsDocument(window.location.search);
@@ -110,6 +113,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
         nextSteps={<NextSteps doc={doc} job={job} approval={approval} picks={picks} isAdmin={isAdmin} onApproved={estimate.reload} bookingSlot={!isAdmin && !approval && !isSigned(job) && doc.sent ? <div style={{ marginTop: 14 }}><BookCall jobId={jobId} company={doc.company} defaultPhone={job.customer_phone || ''} /></div> : null} />}
       />
       {!isAdmin && !approval && !isSigned(job) && doc.sent && <FamilyLinkButton jobId={jobId} proposalId={proposalId} />}
+      {isAdmin && signOnce && !approval && !isSigned(job) && <SignerCard key={`${job.signer_name}|${job.signer_email}`} job={job} proposalId={proposalId} onSaved={estimate.reload} />}
       {isAdmin && (
         <SendDocModal
           open={modalOpen}
@@ -122,7 +126,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
           projectType={job.project_type}
           pdfFilename={estimatePdfName(doc)}
           buildAttachment={() => estimatePdfBase64(doc)}
-          defaultEmail={job.billing_email || job.customer_email || ''}
+          defaultEmail={(signOnce && job.signer_email) || job.billing_email || job.customer_email || ''}
           onSendSuccess={recordSent}
         />
       )}

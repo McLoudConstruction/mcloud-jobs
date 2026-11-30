@@ -133,6 +133,7 @@ export default function ComplianceOverviewPage() {
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
+              aria-pressed={filter === f.key}
               style={{
                 padding: '7px 14px', border: 'none', borderRight: '1px solid var(--line)', cursor: 'pointer', fontSize: 12.5,
                 background: filter === f.key ? 'var(--heading)' : 'transparent', color: filter === f.key ? '#fff' : 'inherit', fontWeight: filter === f.key ? 700 : 400,

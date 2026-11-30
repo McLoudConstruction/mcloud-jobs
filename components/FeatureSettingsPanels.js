@@ -427,6 +427,25 @@ function EstimateBuilderSettings() {
   );
 }
 
+const SIGN_FIELDS = ['feature_sign_once'];
+
+function SignOnceSettings() {
+  const s = useSection(SIGN_FIELDS);
+  const v = s.values || {};
+  return (
+    <SectionShell
+      title="One signature"
+      intro="The client reads the contract, with the Notice to Owner in it, and signs once. That approves the estimate and signs the contract. From the estimate link they confirm their email with a code first. At signing the portal invite goes out and the deposit invoice is drafted for you to send. Estimate links last 90 days."
+      section={s}
+    >
+      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, cursor: 'pointer' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={!!v.feature_sign_once} onChange={e => s.set('feature_sign_once', e.target.checked)} />
+        Sign the contract once, from the estimate
+      </label>
+    </SectionShell>
+  );
+}
+
 const SENDING_FIELDS = ['feature_send_preview', 'feature_followup_schedule'];
 
 function SendingSettings() {
@@ -466,6 +485,7 @@ export default function FeatureSettingsPanels() {
     <>
       <NewLayoutSettings />
       <EstimateBuilderSettings />
+      <SignOnceSettings />
       <SendingSettings />
       <JobHoldSettings />
       <ContractMinimumSettings />

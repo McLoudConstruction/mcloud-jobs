@@ -1,8 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { supabase } from '../../lib/supabaseClient';
 import { summarize } from '../../lib/estimateDocument';
 import { approvalStage } from '../../lib/approval';
+import { canSignOnce, signQuery } from '../../lib/signOnce';
+import useSignOnce from './useSignOnce';
 import { contractPathFor } from '../../lib/constants';
 import ApprovePanel from './ApprovePanel';
 import Approved from './Approved';
@@ -32,12 +35,49 @@ function SubmitSelections({ doc, picks }) {
   );
 }
 
+// One signature: on to the contract.
+function SignStep({ doc, job, picks }) {
+  const named = (job.signer_email || '').trim();
+  const waiting = doc.choices.length > 0 && !picks.savedChoiceId;
+  const query = signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds });
+  const proposal = doc.proposalId ? `${query ? '&' : '?'}proposal=${doc.proposalId}` : '';
+  return (
+    <>
+      <p>When you are ready, review the contract and sign it once. That approves the estimate and reserves your project.</p>
+      {named && <p className="cx-muted">{job.signer_name || named} is the signer for this project. Others can read the estimate and ask questions.</p>}
+      {waiting && <p className="cx-muted">Choose one of the Choices first.</p>}
+      <SignerOnly email={named}>
+        {waiting || picks.busy ? <button type="button" className="cx-btn cx-btn-primary" disabled>Continue to contract</button>
+          : <Link href={`/jobs/${job.id}/sign${query}${proposal}`} className="cx-btn cx-btn-primary">Continue to contract</Link>}
+      </SignerOnly>
+    </>
+  );
+}
+
+// Shows the button only to the named signer, when there is one.
+function SignerOnly({ email, children }) {
+  const [mine, setMine] = useState(!email);
+  useEffect(() => {
+    if (!email) { setMine(true); return; }
+    supabase.auth.getSession().then(({ data }) => setMine((data.session?.user?.email || '').toLowerCase() === email.toLowerCase()));
+  }, [email]);
+  return mine ? children : null;
+}
+
 // What the signed in customer does after reading the estimate.
 export default function NextSteps({ doc, job, approval, picks, isAdmin, onApproved, bookingSlot }) {
   const stage = approvalStage({ doc, job, approval });
+  const once = useSignOnce();
   if (stage === 'approved') return <Approved job={job} approval={approval} isAdmin={isAdmin} />;
   if (isAdmin) {
-    return <p className="cx-muted">Staff preview. The customer {job.estimate_approval_required || !job.proposal_sent_at ? 'approves the estimate here, pays any deposit, then signs the contract.' : 'continues to the contract from here.'} Anything you tap on this screen is not saved.</p>;
+    const next = once ? 'reviews the contract from here and signs it once.'
+      : job.estimate_approval_required || !job.proposal_sent_at ? 'approves the estimate here, pays any deposit, then signs the contract.' : 'continues to the contract from here.';
+    return <p className="cx-muted">Staff preview. The customer {next} Anything you tap on this screen is not saved.</p>;
+  }
+  // One signature in place of approving and then signing.
+  if (once === null) return null;
+  if (once && stage !== 'expired' && canSignOnce({ enabled: true, doc })) {
+    return <><SignStep doc={doc} job={job} picks={picks} />{bookingSlot}</>;
   }
   const body = {
     unpriced: <p>We will let you know as soon as your price is ready.</p>,

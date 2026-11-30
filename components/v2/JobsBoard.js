@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../AppShell';
 import { ActionLink } from './NextAction';
+import JobsMap from './JobsMap';
 import { useBoard } from '../../lib/useBoard';
 import { VIEWS, filterRows, sortRows, viewCounts, leadRows } from '../../lib/jobBoard';
 import { stageLabel } from '../../lib/redesign/stages';
@@ -33,7 +34,10 @@ export default function JobsBoard() {
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('view');
     if (VIEWS.some(v => v.key === wanted)) setView(wanted);
-    try { if (window.localStorage.getItem('mc-jobs-layout') === 'board') setLayout('board'); } catch { /* private window */ }
+    try {
+      const kept = window.localStorage.getItem('mc-jobs-layout');
+      if (kept === 'board' || kept === 'map') setLayout(kept);
+    } catch { /* private window */ }
   }, []);
 
   if (loading || !session) return null;
@@ -68,12 +72,13 @@ export default function JobsBoard() {
           <div className="v2-chips">
             <button type="button" className={`v2-chip ${layout === 'list' ? 'active' : ''}`} aria-pressed={layout === 'list'} onClick={() => pick('list')}>List</button>
             <button type="button" className={`v2-chip ${layout === 'board' ? 'active' : ''}`} aria-pressed={layout === 'board'} onClick={() => pick('board')}>Board</button>
+            <button type="button" className={`v2-chip ${layout === 'map' ? 'active' : ''}`} aria-pressed={layout === 'map'} onClick={() => pick('map')}>Map</button>
             <button type="button" className="v2-btn v2-primary" onClick={() => router.push(appHref('newJob'))}>New job</button>
           </div>
         </div>
 
         <input className="v2-input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, address or project number" aria-label="Search jobs" />
-        {layout === 'list' && (
+        {layout !== 'board' && (
           <div className="v2-views" role="group" aria-label="Views">
             {VIEWS.map(v => (
               <button key={v.key} type="button" className={`v2-chip ${view === v.key ? 'active' : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
@@ -133,6 +138,11 @@ export default function JobsBoard() {
               </div>
             )}
           </>
+        )}
+
+        {rows && layout === 'map' && (
+          view === 'leads' ? <div className="v2-panel v2-empty">Leads are not on the map yet. Pick another view.</div>
+            : <JobsMap rows={view === 'all' ? shown.filter(r => !['lost', 'completed'].includes(r.view)) : shown} label={label} />
         )}
 
         {rows && layout === 'board' && (

@@ -14,6 +14,7 @@ import { jobGreeting } from '../../../../lib/names';
 import { heldJobIds, remindHolds } from '../../../../lib/holdRun';
 import { usesSchedule, planFollowup } from '../../../../lib/followupRun';
 import { respondedJobs } from '../../../../lib/followupResponses';
+import { flagExpiredEstimates } from '../../../../lib/expiredEstimates';
 
 export const maxDuration = 60;
 
@@ -317,6 +318,22 @@ export async function GET(request) {
     }
   } catch (err) {
     results.errors.push(`Expiring estimate reminders failed: ${err.message}`);
+  }
+
+  // ── Expired estimates: one staff notice when a sent estimate passes its
+  // valid date. Needs migration 199.
+  try {
+    const [{ data: appSettings, error: settingsError }, { data: approvals, error: approvalsError }] = await Promise.all([
+      supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('estimate_approvals').select('job_id').eq('status', 'active'),
+    ]);
+    if (settingsError || approvalsError) throw new Error((settingsError || approvalsError).message);
+    if (appSettings?.feature_sign_once) {
+      const skip = new Set([...(approvals || []).map(a => a.job_id), ...await heldJobIds(supabase, appSettings)]);
+      results.expired_estimates_flagged = await flagExpiredEstimates(supabase, { settings: appSettings, skip });
+    }
+  } catch (err) {
+    results.errors.push(`Expired estimate notices failed: ${err.message}`);
   }
 
   // ── RFP proposal reminders: one nudge per recipient, on the next

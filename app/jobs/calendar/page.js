@@ -893,7 +893,7 @@ export default function JobCalendarPage() {
   }
 
   const viewPicker = (
-    <div className="tab-sections-pills" style={{ margin: 0 }}>
+    <div className="tab-sections-pills cal-views" style={{ margin: 0 }}>
       <button type="button" className={`tab-section-btn ${view === 'month' ? 'active' : ''}`} onClick={() => setView('month')}>Month</button>
       <button type="button" className={`tab-section-btn ${view === 'week' ? 'active' : ''}`} onClick={() => setView('week')}>Week</button>
       <button type="button" className={`tab-section-btn ${view === 'day' ? 'active' : ''}`} onClick={() => setView('day')}>Day</button>
@@ -1117,7 +1117,7 @@ export default function JobCalendarPage() {
   return (
     <AppShell>
       <div className="container container-wide" style={!isMobile && view !== 'month' ? { paddingBottom: 0 } : undefined}>
-        <div className="tab-sections-pills" style={{ marginBottom: 12 }}>
+        <div className="tab-sections-pills v1-switch" style={{ marginBottom: 12 }}>
           <span className="tab-section-btn active">Calendar</span>
           <Link href={appHref('calendarBoard')} className="tab-section-btn" style={{ textDecoration: 'none' }}>Crew board</Link>
           <Link href={appHref('calendarOverview')} className="tab-section-btn" style={{ textDecoration: 'none' }}>Project overview</Link>
