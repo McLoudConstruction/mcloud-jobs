@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
 import { sendPaymentReceipt } from '../../../../lib/receipts';
+import { paymentSucceeded } from '../../../../lib/paymentEvents';
 
 function serviceClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -23,36 +24,7 @@ export async function POST(request) {
   const supabase = serviceClient();
 
   if (event.type === 'payment_intent.succeeded') {
-    const intent = event.data.object;
-    const { data: payment } = await supabase.from('payments').select('*').eq('stripe_payment_intent_id', intent.id).single();
-    // The status change is claimed first, so a repeated delivery of the same
-    // event cannot run this twice.
-    const succeededAt = new Date().toISOString();
-    const { data: claimed } = payment && payment.status !== 'succeeded'
-      ? await supabase.from('payments').update({ status: 'succeeded', succeeded_at: succeededAt }).eq('id', payment.id).neq('status', 'succeeded').select('id')
-      : { data: null };
-    if (claimed?.length) {
-
-      if (payment.invoice_id) {
-        await supabase.from('invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', payment.invoice_id);
-      } else {
-        await supabase.from('job_financials').update({ invoice_status: 'paid' }).eq('job_id', payment.job_id);
-      }
-
-      await supabase.from('notifications').insert({
-        job_id: payment.job_id,
-        message: `Payment received: $${Number(payment.total_charged).toFixed(2)} via ${payment.payment_method.replace('_', ' ')}.`,
-      });
-
-      // The payment is recorded either way. If the receipt cannot be sent the
-      // office is told, so it can be sent by hand.
-      try {
-        await sendPaymentReceipt(supabase, { ...payment, status: 'succeeded', succeeded_at: succeededAt });
-      } catch (err) {
-        console.error('Payment receipt failed:', err);
-        await supabase.from('notifications').insert({ job_id: payment.job_id, message: `The receipt email for a $${Number(payment.total_charged).toFixed(2)} payment did not send: ${err.message}` });
-      }
-    }
+    await paymentSucceeded(supabase, event.data.object, sendPaymentReceipt);
   }
 
   if (event.type === 'payment_intent.payment_failed') {

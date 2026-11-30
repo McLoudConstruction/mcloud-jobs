@@ -3,6 +3,7 @@
 // draw invoices and for the single invoice kept on a job.
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import { readAppSettings } from '../../lib/appSettings';
 import { useDocumentAuth } from '../../lib/useDocumentAuth';
 import { buildInvoice, buildReceipt, formatMoney, signedMoney } from '../../lib/billing';
 import { docFilename } from '../../lib/docFilename';
@@ -29,7 +30,7 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
       supabase.from('invoices').select('*').eq('job_id', jobId).order('created_at'),
       supabase.from('payments').select('*').eq('job_id', jobId),
       supabase.from('change_orders').select('*').eq('job_id', jobId),
-      supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+      readAppSettings(supabase),
     ]);
     const invoice = invoiceId ? (invoices.data || []).find(i => i.id === invoiceId) : null;
     if (!job.data || (invoiceId && !invoice)) { setError('This invoice could not be found.'); return; }

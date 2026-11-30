@@ -7,13 +7,13 @@ import MaterialImageChooser from './MaterialImageChooser';
 import { SERVICES_OFFERED, COST_TYPES, costTypeLabel } from '../lib/constants';
 import { authedFetch } from '../lib/aiFetch';
 import { useContractMinimumSetting } from '../lib/contractMinimum';
+import { costSummary, lineTotal } from '../lib/estimateTotals';
 import { attachCosts } from '../lib/costFields';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return '$0.00';
   return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
-function lineTotal(it) { return (Number(it.quantity) || 0) * (Number(it.unit_price) || 0); }
 
 // In multi-option mode, every cost item (material or subcontractor line)
 // belongs to one scope option — job_estimate_items.option_id — and each
@@ -57,6 +57,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
   const taxSaveTimer = useRef(null);
   const materialDescRef = useRef(null);
   const laborDescRef = useRef(null);
+  const addingCost = useRef(false); // a second tap must not add the same cost twice
 
   // ─── Scope options (multi-option mode) ───────────────────────────────
   const [scopeOptions, setScopeOptions] = useState([]);
@@ -183,8 +184,11 @@ export default function EstimateTab({ job, jobId, section, children }) {
   }, [jobId, inAlt, altId]);
 
   const loadItemsSeq = useRef(0);
+  const shownTarget = useRef('');
   const loadItems = useCallback(async () => {
     const seq = ++loadItemsSeq.current;
+    const target = `${jobId}:${altId || ''}:${optionScopeId || ''}`;
+    if (shownTarget.current !== target) { shownTarget.current = target; setItems([]); }
     if (needsOption) { setItems([]); return; }
     let query = supabase.from('job_estimate_items').select('*').eq('job_id', jobId).order('created_at');
     if (inAlt) query = query.eq('group_id', altId);
@@ -373,12 +377,15 @@ export default function EstimateTab({ job, jobId, section, children }) {
 
   async function savePriceBook(item) {
     if (!item.description.trim() || !item.unit_price) return;
-    await supabase.from('material_prices').upsert({
+    // item_key ignores capitals and outside spaces (migration 190).
+    const { error } = await supabase.from('material_prices').upsert({
       item_name: item.description.trim(),
       unit_label: item.unit_label,
       unit_price: item.unit_price,
       updated_at: new Date().toISOString(),
-    }, { onConflict: 'item_name' });
+    }, { onConflict: 'item_key' });
+    flashRowStatus(item.id, error ? 'error' : 'saved', error ? 4000 : 1400);
+    if (error) return;
     const { data } = await supabase.from('material_prices').select('*');
     if (data) setPriceBook(data);
   }
@@ -414,7 +421,8 @@ export default function EstimateTab({ job, jobId, section, children }) {
 
   async function addLaborItem(e) {
     e.preventDefault();
-    if (needsOption) return;
+    if (needsOption || addingCost.current) return;
+    addingCost.current = true;
     const isSupervision = newLabor.cost_type === 'supervision';
     const trade = isSupervision ? (newLabor.trade || '') : (newLabor.trade || SERVICES_OFFERED[0]);
     const fallbackDescription = isSupervision
@@ -431,6 +439,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
       unit_price: parseFloat(newLabor.unit_price) || 0,
       source: 'manual',
     }).select().single();
+    addingCost.current = false;
     if (error) {
       setTradesError(error.message.includes('cost_type') ? 'Cost types need migration 159 run in Supabase first.' : error.message);
     } else if (data) {
@@ -481,11 +490,7 @@ export default function EstimateTab({ job, jobId, section, children }) {
     }, 500);
   }
 
-  const materialItems = items.filter(it => it.category !== 'labor');
-  const laborItems = items.filter(it => it.category === 'labor');
-  const materialSubtotal = materialItems.reduce((s, it) => s + lineTotal(it), 0);
-  const laborSubtotal = laborItems.reduce((s, it) => s + lineTotal(it), 0);
-  const costByType = Object.fromEntries(COST_TYPES.map(t => [t.value, laborItems.filter(it => (it.cost_type || 'subcontractor') === t.value).reduce((sum, it) => sum + lineTotal(it), 0)]));
+  const { materialItems, laborItems, materialSubtotal, laborSubtotal, costByType } = costSummary(items);
   const typesWithCost = COST_TYPES.filter(t => costByType[t.value] > 0);
   const taxNum = parseFloat(salesTax) || 0;
   const salesTaxDollars = materialSubtotal * (taxNum / 100);

@@ -96,10 +96,10 @@ export default function FloorplanPanel({ jobId, embedded = false, extraActions =
       const priced = lines.filter(l => l.unitPrice > 0);
       if (priced.length) {
         const { data: ex } = await supabase.from('material_prices').select('id, item_name');
-        const idByName = {}; (ex || []).forEach(p => { idByName[String(p.item_name).toLowerCase()] = p.id; });
+        const idByName = {}; (ex || []).forEach(p => { idByName[String(p.item_name).trim().toLowerCase()] = p.id; });
         for (const l of priced) {
-          const id = idByName[l.name.toLowerCase()];
-          const row = { item_name: l.name, unit_label: l.orderUnit, unit_price: l.unitPrice, updated_at: new Date().toISOString() };
+          const id = idByName[l.name.trim().toLowerCase()];
+          const row = { item_name: l.name.trim(), unit_label: l.orderUnit, unit_price: l.unitPrice, updated_at: new Date().toISOString() };
           if (id) await supabase.from('material_prices').update(row).eq('id', id);
           else await supabase.from('material_prices').insert(row);
         }

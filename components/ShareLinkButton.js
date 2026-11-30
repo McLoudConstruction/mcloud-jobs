@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabaseClient';
 
-// Staff-only "get a link I can text or email" button. Creates (or reuses)
+// Staff-only "get a link to send" button. Creates (or reuses)
 // a no-login share link for one proposal or one photo folder, then shows a
 // small sheet with the actions that matter on a phone: the native share
-// sheet (Messages, WhatsApp, Mail…), a pre-filled text message, or copy.
+// sheet, email or copy. On a phone it also offers "Text this link", which
+// opens the phone's own messaging app.
 // The sheet is a second tap on purpose — phones only allow the share sheet
 // to open straight from a tap, not after a network request finishes.
 //
@@ -81,7 +82,9 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
       window.prompt('Copy this link:', link.url);
     }
   }
-  const isIos = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const agent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIos = /iPhone|iPad|iPod/i.test(agent);
+  const isPhone = /iPhone|iPod|Android.+Mobile|Windows Phone/i.test(agent);
   const smsHref = link ? `sms:${isIos ? '&' : '?'}body=${encodeURIComponent(`${message} ${link.url}`)}` : '#';
   const emailHref = link ? `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${message}\n\n${link.url}`)}` : '#';
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -114,8 +117,8 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
             <input readOnly value={link.url} onFocus={e => e.target.select()} style={{ width: '100%', fontSize: 12.5, marginBottom: 12 }} />
             <div style={{ display: 'grid', gap: 8 }}>
               {canNativeShare && <button className="btn btn-primary" type="button" onClick={nativeShare}>Share…</button>}
-              <a className={canNativeShare ? 'btn' : 'btn btn-primary'} href={smsHref} style={{ textAlign: 'center' }}>Text message</a>
-              <a className="btn" href={emailHref} style={{ textAlign: 'center' }}>Email</a>
+              {isPhone && <a className={canNativeShare ? 'btn' : 'btn btn-primary'} href={smsHref} style={{ textAlign: 'center' }}>Text this link</a>}
+              <a className={canNativeShare || isPhone ? 'btn' : 'btn btn-primary'} href={emailHref} style={{ textAlign: 'center' }}>Email</a>
               <button className="btn" type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 12, display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>

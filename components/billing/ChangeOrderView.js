@@ -3,6 +3,7 @@
 // approve or decline. Uses the same signature and decline functions as before.
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import { readAppSettings } from '../../lib/appSettings';
 import { buildChangeOrder, formatMoney, signedMoney, CHANGE_ORDER_TERMS } from '../../lib/billing';
 import Shell from '../estimate/Shell';
 import DocBackLink from '../DocBackLink';
@@ -16,7 +17,7 @@ export function useChangeOrderData({ job, changeOrder, enabled }) {
     const [money, changes, settings] = await Promise.all([
       supabase.from('job_financials').select('contract_price').eq('job_id', jobId).maybeSingle(),
       supabase.from('change_orders').select('*').eq('job_id', jobId),
-      supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+      readAppSettings(supabase),
     ]);
     setExtra({ contractPrice: money.data?.contract_price, changeOrders: changes.data || [], settings: settings.data || {} });
   }, [jobId]);

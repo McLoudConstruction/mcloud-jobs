@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { readAppSettings } from '../lib/appSettings';
 import { fmtPunchDate } from '../lib/punch';
 
 function rangeLabel(start, end) {
@@ -37,7 +38,7 @@ export default function CustomerBlackoutCard({ job }) {
 
   useEffect(() => {
     load();
-    supabase.from('app_settings').select('blackout_notice_days').eq('id', 1).maybeSingle().then(({ data }) => {
+    readAppSettings(supabase).then(({ data }) => {
       if (data?.blackout_notice_days) setNoticeDays(data.blackout_notice_days);
     });
     const channel = supabase.channel(`portal-blackout-${job.id}`)
