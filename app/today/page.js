@@ -1,27 +1,62 @@
 'use client';
-// The home screen of the new layout: what needs you, today's calendar, weather
-// and the money still open.
+// The home screen of the new layout: one sentence, the numbers behind it, then
+// what needs you, with today's calendar and the weather beside it.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import { useRequireAuth } from '../../lib/useAuth';
 import { canAccessPath } from '../../lib/permissions';
 import AppShell from '../../components/AppShell';
-import { useCompanyForecast, WeatherRibbon } from '../../components/dashboard/WeatherWidgets';
+import { useCompanyForecast } from '../../components/dashboard/WeatherWidgets';
 import { ActionLink, NotNow } from '../../components/v2/NextAction';
+import Lede from '../../components/v2/Lede';
+import SectionHead from '../../components/v2/SectionHead';
 import { useBoard } from '../../lib/useBoard';
 import { needsYou } from '../../lib/nextUp';
 import { leadRows } from '../../lib/jobBoard';
+import { todayLede, plural } from '../../lib/ledes';
 import { appHref, jobHref } from '../../lib/links';
 import { fmtMoney } from '../../lib/format';
-import { EVENT_TYPE_LABELS } from '../../lib/constants';
+import { EVENT_TYPE_LABELS, projectNumber } from '../../lib/constants';
 
-const SHOWN = 8;
+const SHOWN = 5;
+const DAYS = 3;
 
 function timeLabel(value) {
   if (!value) return '';
   const [h, m] = String(value).split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const weekday = day => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+const forecastDay = at => new Date(at).toLocaleDateString('en-US', { weekday: 'short' });
+const isWet = d => d.pop >= 40;
+const sky = d => (isWet(d) ? (/snow/i.test(d.condition || '') ? 'snow' : 'rain') : d.windMph >= 20 ? 'wind' : 'dry');
+
+function Weather({ weather }) {
+  const days = (weather.forecast?.daily || []).slice(0, 5);
+  const wet = days.filter(isWet).map(d => new Date(d.at).toLocaleDateString('en-US', { weekday: 'long' }));
+  return (
+    <section aria-labelledby="today-weather">
+      <SectionHead id="today-weather" title="Weather">
+        <Link href={appHref('weatherRisk')} className="lt-sh-link">Risk on scheduled work</Link>
+      </SectionHead>
+      {weather.loading && <div className="lt-empty">Loading the forecast…</div>}
+      {!weather.loading && weather.error && <div className="lt-empty">{weather.error}</div>}
+      {days.length > 0 && (
+        <>
+          <p style={{ fontSize: 14, margin: '12px 0 0' }}>
+            {wet.length ? `Rain or snow is likely ${wet.length === 1 ? wet[0] : `${wet.slice(0, -1).join(', ')} and ${wet.at(-1)}`}.` : 'Rain is unlikely over the next five days.'}
+          </p>
+          <div className="lt-forecast">
+            {days.map(d => (
+              <div key={d.at}>{forecastDay(d.at)}<b>{d.maxF}°</b><span className={isWet(d) ? 'wet' : ''}>{sky(d)}</span></div>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
 
 export default function TodayPage() {
@@ -31,11 +66,12 @@ export default function TodayPage() {
   const { data, rows, error, reload, today } = useBoard(canJobs ? session : null);
   const weather = useCompanyForecast();
   const [all, setAll] = useState(false);
-  const [events, setEvents] = useState([]);
+  const [events, setEvents] = useState(null);
 
   useEffect(() => {
     if (!session) return;
-    supabase.from('schedule_events').select('id, job_id, event_type, description, event_date, event_time').eq('event_date', today).order('event_time')
+    supabase.from('schedule_events').select('id, job_id, event_type, description, event_date, event_time')
+      .gte('event_date', today).lte('event_date', addDays(today, DAYS - 1)).order('event_date').order('event_time')
       .then(({ data: found }) => setEvents(found || []));
   }, [session, today]);
 
@@ -47,93 +83,121 @@ export default function TodayPage() {
   const leads = leadRows(data?.opportunities).filter(o => o.stage === 'prospecting' && (Date.now() - Date.parse(o.created_at)) < 30 * 86400000)
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const needs = rows ? needsYou(rows) : [];
-  const cards = [
+  const list = [
     ...needs.filter(r => r.step.urgency >= 90).map(r => ({ row: r })),
     ...leads.map(lead => ({ lead })),
     ...needs.filter(r => r.step.urgency < 90).map(r => ({ row: r })),
   ];
-  const visits = events.map(e => ({ key: e.id, time: e.event_time, title: EVENT_TYPE_LABELS[e.event_type] || String(e.event_type || 'visit').replace(/_/g, ' '), detail: e.description, job: jobsById.get(e.job_id) }));
   const openInvoices = (data?.invoices || []).filter(i => i.status === 'sent').reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
-  const waitingValue = (rows || []).filter(r => r.view === 'waiting').reduce((sum, r) => sum + r.value, 0);
+  const waiting = (rows || []).filter(r => r.view === 'waiting');
+  const waitingValue = waiting.reduce((sum, r) => sum + r.value, 0);
   const count = view => (rows || []).filter(r => r.view === view).length;
   const stats = [
-    { label: 'Waiting on clients', value: fmtMoney(waitingValue), sub: `${count('waiting')} ${count('waiting') === 1 ? 'estimate' : 'estimates'}`, href: appHref('jobs', { view: 'waiting' }) },
-    canMoney && { label: 'Open invoices', value: fmtMoney(openInvoices), sub: 'Sent, not paid', href: '/financials/receivable' },
-    { label: 'In progress', value: count('progress'), sub: 'Jobs under way', href: appHref('jobs', { view: 'progress' }) },
-    { label: 'Closing out', value: count('closing'), sub: 'Punch or final payment', href: appHref('jobs', { view: 'closing' }) },
+    { label: 'Waiting on clients', value: fmtMoney(waitingValue), sub: plural(waiting.length, 'estimate'), href: appHref('jobs', { view: 'waiting' }) },
+    canMoney && { label: 'Open invoices', value: fmtMoney(openInvoices), sub: openInvoices ? 'sent, not paid' : 'nothing owed', href: '/financials/receivable' },
+    { label: 'In progress', value: count('progress'), sub: count('progress') === 1 ? 'job' : 'jobs', href: appHref('jobs', { view: 'progress' }) },
+    { label: 'Closing out', value: count('closing'), sub: count('closing') === 1 ? 'job' : 'jobs', href: appHref('jobs', { view: 'closing' }) },
   ].filter(Boolean);
+  const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
+
+  const need = (item, index) => {
+    if (item.lead) {
+      const lead = item.lead;
+      return (
+        <li key={lead.id} className="lt-need">
+          <span className="lt-index">{String(index + 1).padStart(2, '0')}</span>
+          <span className="lt-kind blue">New lead</span>
+          <div>
+            <p>{lead.contact_name || lead.company || 'Someone'} asked about {lead.project || 'a project'}.</p>
+            <small>{[lead.source && `From ${lead.source}`, lead.created_at && new Date(lead.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</small>
+          </div>
+          <div className="lt-actions"><Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href="/sales">Open lead</Link></div>
+        </li>
+      );
+    }
+    const { row } = item;
+    return (
+      <li key={row.id} className="lt-need">
+        <span className="lt-index">{String(index + 1).padStart(2, '0')}</span>
+        <span className={`lt-kind ${row.step.tone}`}>{row.step.status}</span>
+        <div>
+          <p>{row.step.sentence}</p>
+          <small>
+            <Link href={jobHref(row.id)}>{[row.job.customer_name, projectNumber(row.job) && `#${projectNumber(row.job)}`].filter(Boolean).join(' · ') || 'Open job'}</Link>
+            {row.job.project_address ? ` · ${row.job.project_address}` : ''}
+          </small>
+        </div>
+        <div className="lt-actions">
+          <ActionLink job={row.job} step={row.step} builder={builder} primary={index === 0} />
+          <NotNow job={row.job} step={row.step} today={today} email={session.user.email} onDone={reload} />
+        </div>
+      </li>
+    );
+  };
 
   return (
     <AppShell>
-      <div className="container">
-        <div className="v2-head">
-          <div>
-            <div className="v2-kicker tan">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-            <h1 className="v2-title">Today</h1>
-          </div>
-          <Link href={appHref('dashboard')} className="v2-link">All the numbers</Link>
+      <div className="container lt">
+        <div className="lt-head">
+          <h1 className="lt-title">Today</h1>
+          <div className="lt-eyebrow">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</div>
         </div>
 
-        {error && <div className="v2-error" role="alert"><span>{error}</span><button type="button" className="v2-btn" onClick={reload}>Try again</button></div>}
-        {data?.missing?.length > 0 && <div className="v2-note">Some details are not available yet ({data.missing.map(m => m.name.replace(/_/g, ' ')).join(', ')}). A database update may still need to be run.</div>}
+        {error && <div className="lt-error" role="alert"><span>{error}</span><button type="button" className="v2-btn" onClick={reload}>Try again</button></div>}
+        {data?.missing?.length > 0 && <div className="lt-note">Some details are not available yet ({data.missing.map(m => m.name.replace(/_/g, ' ')).join(', ')}). A database update may still need to be run.</div>}
 
-        <div className="v2-today">
-          <section aria-label="Needs you">
-            <h2 className="v2-h2">Needs you{rows ? ` · ${cards.length}` : ''}</h2>
-            {!rows && !error && canJobs && [0, 1, 2].map(i => <div key={i} className="v2-skeleton" />)}
-            {(rows || !canJobs) && !cards.length && <div className="v2-panel v2-empty">Nothing is waiting on you.</div>}
-            {cards.slice(0, all ? cards.length : SHOWN).map(card => (card.lead ? (
-              <article key={card.lead.id} className="v2-panel v2-need">
-                <div className="v2-need-top"><span className="v2-pill green">New lead</span><span className="v2-muted">{card.lead.source || card.lead.project_type || ''}</span></div>
-                <p>{card.lead.contact_name || card.lead.company || 'Someone'} asked about {card.lead.project || 'a project'}.</p>
-                <div className="v2-need-actions">
-                  <Link className="v2-btn" href="/sales">Open lead</Link>
-                </div>
-              </article>
-            ) : (
-              <article key={card.row.id} className="v2-panel v2-need">
-                <div className="v2-need-top">
-                  <span className={`v2-pill ${card.row.step.tone}`}>{card.row.step.status}</span>
-                  <Link href={jobHref(card.row.id)} className="v2-muted">{card.row.job.job_type || card.row.job.project_address || 'Open job'}</Link>
-                </div>
-                <p>{card.row.step.sentence}</p>
-                <div className="v2-muted">{card.row.job.customer_name}{card.row.job.project_address ? ` · ${card.row.job.project_address}` : ''}</div>
-                <div className="v2-need-actions">
-                  <ActionLink job={card.row.job} step={card.row.step} builder={builder} primary={card === cards[0]} />
-                  <NotNow job={card.row.job} step={card.row.step} today={today} email={session.user.email} onDone={reload} />
-                </div>
-              </article>
-            )))}
-            {cards.length > SHOWN && <button type="button" className="v2-btn v2-wide" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show all ${cards.length}`}</button>}
-          </section>
-
-          <div className="v2-today-side">
-            {canJobs && (
-              <div className="v2-stats">
-                {stats.map(s => (
-                  <Link key={s.label} href={s.href} className="v2-panel v2-stat">
-                    <span className="v2-kicker">{s.label}</span>
-                    <b>{rows ? s.value : '…'}</b>
-                    <small>{s.sub}</small>
-                  </Link>
-                ))}
-              </div>
-            )}
-            <div className="v2-panel">
-              <h3>On the calendar</h3>
-              {!visits.length && <div className="v2-muted">Nothing booked today.</div>}
-              {visits.map(v => (
-                <Link key={v.key} className="v2-visit" href={v.job ? jobHref(v.job.id, 'schedule') : appHref('calendar')}>
-                  <span>{timeLabel(v.time) || 'Any time'}</span>
-                  <div><b>{v.title}</b><small>{[v.job?.customer_name, v.detail || v.job?.project_address].filter(Boolean).join(' · ')}</small></div>
+        {canJobs && rows && (
+          <>
+            <Lede parts={todayLede({ needs: list.length, waitingValue, waitingCount: waiting.length, openInvoices: canMoney ? openInvoices : null, inProgress: count('progress'), closing: count('closing') })} />
+            <div className="lt-strip">
+              {stats.map(s => (
+                <Link key={s.label} href={s.href}>
+                  <span className="lt-eyebrow">{s.label}</span>
+                  <span className="lt-v">{s.value}</span>
+                  <small>{s.sub}</small>
                 </Link>
               ))}
-              <Link href={appHref('calendar')} className="v2-link">Open calendar</Link>
             </div>
-            <div className="v2-panel v2-weather">
-              <WeatherRibbon forecast={weather.forecast} loading={weather.loading} error={weather.error} />
-              <Link href={appHref('weatherRisk')} className="v2-link">Weather risk on scheduled work</Link>
-            </div>
+          </>
+        )}
+
+        <div className="lt-columns">
+          <section aria-labelledby="today-needs">
+            {canJobs && (
+              <>
+                <SectionHead id="today-needs" title="Needs you" count={rows ? list.length : null}><span className="lt-sub">Most urgent first</span></SectionHead>
+                {!rows && !error && <div className="lt-empty">Loading…</div>}
+                {rows && !list.length && <div className="lt-empty">Nothing is waiting on you.</div>}
+                <ol className="lt-needs">{list.slice(0, all ? list.length : SHOWN).map(need)}</ol>
+                {list.length > SHOWN && <button type="button" className="lt-text" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show ${list.length - SHOWN} more`}</button>}
+              </>
+            )}
+          </section>
+
+          <div>
+            <section aria-labelledby="today-calendar">
+              <SectionHead id="today-calendar" title="On the calendar"><Link href={appHref('calendar')} className="lt-sh-link">Open calendar</Link></SectionHead>
+              {days.map((day, i) => {
+                const found = (events || []).filter(e => e.event_date === day);
+                return (
+                  <div key={day} className="lt-day">
+                    <span>{i === 0 ? 'Today' : weekday(day)}</span>
+                    <div>
+                      {!events ? '…' : !found.length ? <span className="lt-muted">Open</span> : found.map(e => {
+                        const job = jobsById.get(e.job_id);
+                        return (
+                          <Link key={e.id} href={job ? jobHref(job.id, 'schedule') : appHref('calendar')}>
+                            <b>{[timeLabel(e.event_time), EVENT_TYPE_LABELS[e.event_type] || String(e.event_type || 'visit').replace(/_/g, ' ')].filter(Boolean).join(' · ')}</b>
+                            <small>{[job?.customer_name, e.description || job?.project_address].filter(Boolean).join(' · ')}</small>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+            <Weather weather={weather} />
           </div>
         </div>
       </div>

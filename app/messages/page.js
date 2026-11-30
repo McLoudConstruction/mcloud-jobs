@@ -9,6 +9,7 @@ import SwipeableRow from '../../components/SwipeableRow';
 import NotificationRow from '../../components/NotificationRow';
 import InboxConversations from '../../components/InboxConversations';
 import { notify } from '../../lib/dialogs';
+import { useLayout } from '../../lib/useLayout';
 
 // Collapsed feed rows show a relative time (Mail/Messages convention) rather
 // than a full timestamp — the full one still appears once a row is open.
@@ -36,6 +37,7 @@ export default function MessagesPage() {
   const [view, setView] = useState('conversations');
   const [expandedNotifId, setExpandedNotifId] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
+  const { on: newLayout } = useLayout();
 
   useEffect(() => {
     function checkSize() { setIsMobile(window.innerWidth < 900); }
@@ -79,6 +81,19 @@ export default function MessagesPage() {
 
   const visible = notifications.filter(n => !n.dismissed);
 
+  // The new layout has its own Conversations and Alerts tabs, so this page is
+  // the conversations and nothing else.
+  if (newLayout) {
+    return (
+      <AppShell>
+        <div className="container lt lt-flush">
+          <h1 className="lt-sr">Inbox</h1>
+          <InboxConversations session={session} />
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <div className="container container-wide">
@@ -88,13 +103,10 @@ export default function MessagesPage() {
           </div>
         )}
 
-        {/* The new layout has its own Conversations and Alerts chips. */}
-        <div className="v1-switch">
-          <ScrollFadeRow trackClassName="stage-tabs">
-            <button type="button" className={`stage-tab ${view === 'conversations' ? 'active' : ''}`} onClick={() => setView('conversations')}>Conversations</button>
-            <button type="button" className={`stage-tab ${view === 'system' ? 'active' : ''}`} onClick={() => setView('system')}>System</button>
-          </ScrollFadeRow>
-        </div>
+        <ScrollFadeRow trackClassName="stage-tabs">
+          <button type="button" className={`stage-tab ${view === 'conversations' ? 'active' : ''}`} onClick={() => setView('conversations')}>Conversations</button>
+          <button type="button" className={`stage-tab ${view === 'system' ? 'active' : ''}`} onClick={() => setView('system')}>System</button>
+        </ScrollFadeRow>
 
         {view === 'conversations' ? (
           <InboxConversations session={session} />

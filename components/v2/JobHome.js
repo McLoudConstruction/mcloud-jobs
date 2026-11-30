@@ -8,8 +8,10 @@ import { queueInternalUpdate, flushQueue } from '../../lib/syncQueue';
 import { buildTimeline, filterTimeline, TIMELINE_FILTERS } from '../../lib/jobTimeline';
 import { ActionLink, NotNow } from './NextAction';
 import { jobHref } from '../../lib/links';
+import { fmtMoney } from '../../lib/format';
+import SectionHead from './SectionHead';
 
-const SHOWN = 12;
+const SHOWN = 8;
 const when = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export function useTimeline(job, tick) {
@@ -48,23 +50,53 @@ export function useTimeline(job, tick) {
 }
 
 export function NextUpCard({ job, step, builder, today, email, onChanged, ready }) {
-  if (!ready) return <div className="v2-skeleton" style={{ height: 150 }} />;
-  if (!step) {
-    return (
-      <section className="v2-next quiet" aria-label="Next up">
-        <div className="v2-kicker">Next up</div>
-        <p>Nothing is waiting on this job.</p>
-      </section>
-    );
-  }
+  if (!ready) return <div className="lt-nextup" aria-label="Next up"><div><div className="lt-eyebrow tan">Next up</div><p>Loading…</p></div></div>;
   return (
-    <section className="v2-next" aria-label="Next up">
-      <div className="v2-next-top"><div className="v2-kicker">Next up</div><small>{step.why}</small></div>
-      <p>{step.sentence}</p>
-      <div className="v2-need-actions">
-        <ActionLink job={job} step={step} builder={builder} primary={step.needsYou} />
-        {step.needsYou && <NotNow job={job} step={step} today={today} email={email} onDone={onChanged} />}
+    <section className="lt-nextup" aria-label="Next up">
+      <div>
+        <div className="lt-eyebrow tan">Next up{step?.why ? ` · ${step.why}` : ''}</div>
+        <p>{step ? step.sentence : 'Nothing is waiting on this job.'}</p>
       </div>
+      {step && (
+        <div className="lt-actions">
+          <ActionLink job={job} step={step} builder={builder} primary={step.needsYou} />
+          {step.needsYou && <NotNow job={job} step={step} today={today} email={email} onDone={onChanged} />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// The price in a sentence, then each Choice and Option on its own line.
+export function MoneySection({ job, money, tick, onOpen }) {
+  const [parts, setParts] = useState({ choices: [], groups: [] });
+  const id = job.id;
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      supabase.from('estimate_scope_options').select('id, label, price, sort_order').eq('job_id', id).order('sort_order'),
+      supabase.from('estimate_groups').select('*').eq('job_id', id).order('sort_order'),
+    ]).then(([c, g]) => { if (live) setParts({ choices: c.data || [], groups: g.data || [] }); });
+    return () => { live = false; };
+  }, [id, tick]);
+
+  const signed = !!job.contract_finalized_at;
+  const extras = parts.groups.filter(g => !g.is_general_conditions);
+  const general = parts.groups.find(g => g.is_general_conditions);
+  const priced = v => (Number(v) ? fmtMoney(v) : 'No price');
+  return (
+    <section aria-labelledby="job-money">
+      <SectionHead id="job-money" title="Money"><button type="button" className="lt-sh-link" onClick={onOpen}>Open estimate</button></SectionHead>
+      <p className="lt-moneyline">
+        {money.price
+          ? <>The {signed ? 'contract' : 'estimate'} is <span className="lt-num">{fmtMoney(money.price)}</span>{money.margin !== null && <> at a <span className="lt-num">{money.margin.toFixed(1)}%</span> margin</>}. </>
+          : <>This job is not priced yet. </>}
+        {money.paid > 0 ? <><span className="lt-num">{fmtMoney(money.paid)}</span> has been paid.</> : 'Nothing has been paid yet.'}
+        {money.next && <> Next payment: {money.next}.</>}
+      </p>
+      {parts.choices.map(c => <div key={c.id} className="lt-line"><span>{c.label || 'Choice'}</span><span className="lt-num">{priced(c.price)}</span></div>)}
+      {extras.map(g => <div key={g.id} className="lt-line"><span>Option: {g.label || 'Unnamed'}</span><span className="lt-num lt-muted">{Number(g.price) ? `+${fmtMoney(g.price)}` : 'No price'}</span></div>)}
+      {general && <div className="lt-line"><span>{general.label || 'General conditions'}, charged once</span><span className="lt-num lt-muted">{priced(general.price)}</span></div>}
     </section>
   );
 }
@@ -92,14 +124,15 @@ export function Composer({ job, email, won, onCreate, onSaved }) {
   }
 
   return (
-    <section className="v2-panel v2-composer" aria-label="Add to this job">
+    <section className="v2-composer" aria-labelledby="job-add">
+      <SectionHead id="job-add" title="Add to this job" />
       <textarea rows={2} value={text} onChange={e => setText(e.target.value)} placeholder="Log something on this job (staff only)" aria-label="Daily log note" />
       <div className="v2-chips">
         <button type="button" className="v2-btn v2-primary" onClick={save} disabled={busy || !text.trim()}>{busy ? 'Saving…' : 'Save daily log'}</button>
-        {won && <button type="button" className="v2-chip" onClick={() => onCreate('updates')}>Client update</button>}
-        <button type="button" className="v2-chip" onClick={() => onCreate('photos')}>Photo</button>
-        <button type="button" className="v2-chip" onClick={() => onCreate('jobCosts')}>Receipt</button>
-        {won && <button type="button" className="v2-chip" onClick={() => onCreate('changeOrders')}>Change order</button>}
+        {won && <button type="button" className="lt-text" onClick={() => onCreate('updates')}>Client update</button>}
+        <button type="button" className="lt-text" onClick={() => onCreate('photos')}>Photo</button>
+        <button type="button" className="lt-text" onClick={() => onCreate('jobCosts')}>Receipt</button>
+        {won && <button type="button" className="lt-text" onClick={() => onCreate('changeOrders')}>Change order</button>}
       </div>
       {note && <div className="v2-muted" role="status">{note}</div>}
     </section>
@@ -111,17 +144,14 @@ export function Timeline({ jobId, items, failed }) {
   const [all, setAll] = useState(false);
   const shown = filterTimeline(items || [], filter);
   return (
-    <section className="v2-panel" aria-label="Timeline">
-      <div className="v2-timeline-head">
-        <h3>Timeline</h3>
-        <div className="v2-chips">
-          {TIMELINE_FILTERS.map(f => <button key={f.key} type="button" className={`v2-chip small ${filter === f.key ? 'active' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>)}
-        </div>
-      </div>
-      {!items && <div className="v2-skeleton" />}
-      {failed && <div className="v2-muted">Some history could not be loaded.</div>}
-      {items && !shown.length && <div className="v2-empty">Nothing here yet.</div>}
-      <ul className="v2-timeline">
+    <section aria-labelledby="job-history">
+      <SectionHead id="job-history" title="What happened">
+        {TIMELINE_FILTERS.map(f => <button key={f.key} type="button" className={`lt-filter ${filter === f.key ? 'on' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>)}
+      </SectionHead>
+      {!items && <div className="lt-empty">Loading…</div>}
+      {failed && <div className="lt-note">Some history could not be loaded.</div>}
+      {items && !shown.length && <div className="lt-empty">Nothing here yet.</div>}
+      <ul className="lt-history">
         {shown.slice(0, all ? shown.length : SHOWN).map((item, i) => (
           <li key={`${item.at}-${i}`} className={item.kind}>
             <time dateTime={item.at}>{when(item.at)}</time>
@@ -131,39 +161,44 @@ export function Timeline({ jobId, items, failed }) {
           </li>
         ))}
       </ul>
-      {shown.length > SHOWN && <button type="button" className="v2-link" onClick={() => setAll(v => !v)}>{all ? 'Show less' : `Show all ${shown.length}`}</button>}
+      {shown.length > SHOWN && <button type="button" className="lt-text" onClick={() => setAll(v => !v)}>{all ? 'Show less' : `Show all ${shown.length}`}</button>}
     </section>
   );
 }
 
-export function JobContext({ job, opens, approved, inviting, onInvite, onClient, onPortal }) {
+export function JobContext({ job, opens, photos, approved, inviting, onInvite, onClient, onPortal, onPhotos, onFiles }) {
+  const short = v => new Date(String(v).length === 10 ? `${v}T12:00:00` : v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return (
     <>
-      <section className="v2-panel" aria-label="Client">
-        <h3>Client</h3>
-        <b>{job.customer_name || 'No name yet'}</b>
-        <div className="v2-muted v2-contact">
-          {job.customer_email && <a href={`mailto:${job.customer_email}`}>{job.customer_email}</a>}
-          {job.customer_phone && <a href={`tel:${job.customer_phone}`}>{job.customer_phone}</a>}
-        </div>
-        <div className="v2-context-row">
-          <span>Portal</span>
-          <span className={`v2-pill ${job.portal_invited_at ? 'green' : ''}`}>{job.portal_invited_at ? 'Invited' : 'Not invited'}</span>
-        </div>
-        <button type="button" className="v2-btn v2-wide" onClick={onInvite} disabled={inviting}>{inviting ? 'Sending…' : job.portal_invited_at ? 'Send invite again' : 'Invite to portal'}</button>
-        <div className="v2-chips" style={{ marginTop: 6 }}>
-          <button type="button" className="v2-link" onClick={onClient}>Client details</button>
-          <button type="button" className="v2-link" onClick={onPortal}>Portal and notifications</button>
+      <section aria-labelledby="job-details-head">
+        <SectionHead id="job-details-head" title="Details"><button type="button" className="lt-sh-link" onClick={onClient}>Edit</button></SectionHead>
+        <dl className="lt-dl">
+          <div><dt>Client</dt><dd>{job.customer_name || 'No name yet'}</dd></div>
+          <div><dt>Email</dt><dd>{job.customer_email ? <a href={`mailto:${job.customer_email}`}>{job.customer_email}</a> : <span className="lt-muted">None</span>}</dd></div>
+          <div><dt>Phone</dt><dd>{job.customer_phone ? <a href={`tel:${job.customer_phone}`}>{job.customer_phone}</a> : <span className="lt-muted">None</span>}</dd></div>
+          <div><dt>Portal</dt><dd>{job.portal_invited_at ? `Invited ${short(job.portal_invited_at)}` : <span className="lt-muted">Not invited</span>}</dd></div>
+          <div><dt>Start</dt><dd>{job.scheduled_start_date ? short(job.scheduled_start_date) : <span className="lt-muted">Not scheduled</span>}</dd></div>
+        </dl>
+        <div className="lt-actions" style={{ justifyContent: 'flex-start', marginTop: 10 }}>
+          <button type="button" className="v2-btn" onClick={onInvite} disabled={inviting}>{inviting ? 'Sending…' : job.portal_invited_at ? 'Send invite again' : 'Invite to portal'}</button>
+          <button type="button" className="lt-text" onClick={onPortal}>Portal settings</button>
         </div>
       </section>
       {job.proposal_sent_at && (
-        <section className="v2-panel" aria-label="Estimate activity">
-          <h3>Estimate</h3>
-          <div className="v2-context-row"><span>Sent</span><b>{new Date(job.proposal_sent_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b></div>
-          <div className="v2-context-row"><span>Visits by the client</span><b>{opens}</b></div>
-          <div className="v2-context-row"><span>Approved</span><b>{approved ? 'Yes' : 'Not yet'}</b></div>
+        <section aria-labelledby="job-estimate-head">
+          <SectionHead id="job-estimate-head" title="Estimate" />
+          <dl className="lt-dl">
+            <div><dt>Sent</dt><dd>{short(job.proposal_sent_at)}</dd></div>
+            <div><dt>Visits</dt><dd>{opens}</dd></div>
+            <div><dt>Approved</dt><dd>{approved ? 'Yes' : 'Not yet'}</dd></div>
+          </dl>
         </section>
       )}
+      <section aria-labelledby="job-files-head">
+        <SectionHead id="job-files-head" title="Files" />
+        <button type="button" className="lt-line" onClick={onPhotos}><span>Photos</span><span className="lt-num lt-muted">{photos}</span></button>
+        <button type="button" className="lt-line" onClick={onFiles}><span>Issued documents</span><span className="lt-muted">Open</span></button>
+      </section>
     </>
   );
 }

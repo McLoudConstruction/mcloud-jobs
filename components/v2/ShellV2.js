@@ -159,12 +159,17 @@ export default function ShellV2({ children }) {
           <button type="button" className="v2-avatar-btn v2-phone" aria-label="More places and your account" onClick={() => setMenuOpen(true)}>{avatar(40)}</button>
         </header>
 
+        {showPages && (
+          <nav className="v2-tabbar" aria-label={`${place.label} pages`}>
+            {place.pages.map(p => (
+              <Link key={p.href} href={p.href} className={`v2-tab ${p.href === pathname ? 'active' : ''}`} aria-current={p.href === pathname ? 'page' : undefined}>
+                {p.label}{p.href === '/notifications' && unread > 0 && <small>{unread > 99 ? '99+' : unread}</small>}
+              </Link>
+            ))}
+          </nav>
+        )}
+
         <main className="shell-content v2-content">
-          {showPages && (
-            <nav className="v2-pages" aria-label={`${place.label} pages`}>
-              {place.pages.map(p => <Link key={p.href} href={p.href} className={`v2-chip ${p.href === pathname ? 'active' : ''}`}>{p.label}</Link>)}
-            </nav>
-          )}
           {children}
         </main>
 

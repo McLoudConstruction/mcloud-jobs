@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { authedFetch } from '../lib/aiFetch';
 import { askConfirm } from '../lib/dialogs';
+import { useLayout } from '../lib/useLayout';
+import InboxLight from './v2/InboxLight';
 
 // The Inbox: one flat list of conversations, styled like Apple's Messages.
 // Every communication the platform sends on a job files here —
@@ -75,6 +77,7 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const { on: newLayout } = useLayout();
   const scrollRef = useRef(null);
   const scopedJobRef = useRef(scopedJob);
   scopedJobRef.current = scopedJob;
@@ -152,7 +155,7 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
         convs.push(conv);
       }
       conv.msgs.push({
-        id: m.id, out, at: m.received_at, subject: cleanSubject(m.subject),
+        id: m.id, out, at: m.received_at, subject: cleanSubject(m.subject), topic: out ? m.topic || null : null,
         text: m.body_text || m.snippet || '', unread: !out && !m.read,
       });
     }
@@ -199,7 +202,7 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [selectedKey, selected?.msgs.length]);
+  }, [selectedKey, selected?.msgs.length, newLayout]);
 
   async function open(c) {
     setSelectedKey(c.key);
@@ -285,6 +288,16 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
   }
 
   if (!loaded) return <div className="empty-state">Loading…</div>;
+
+  if (newLayout) {
+    return (
+      <InboxLight
+        conversations={conversations} selected={selected} jobId={jobId} onOpen={open} onBack={() => setSelectedKey(null)}
+        reply={reply} setReply={setReply} onSend={send} sending={sending} error={error}
+        onDelete={deleteConversation} deleting={deleting} scrollRef={scrollRef}
+      />
+    );
+  }
 
   return (
     <div className={`em-shell ${selected ? 'em-chat-open' : ''}`}>

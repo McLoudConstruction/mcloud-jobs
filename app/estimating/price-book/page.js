@@ -6,6 +6,9 @@ import AppShell from '../../../components/AppShell';
 import Breadcrumb from '../../../components/Breadcrumb';
 import PriceBookImport from '../../../components/PriceBookImport';
 import PriceBookRow from '../../../components/PriceBookRow';
+import PriceBookLight from '../../../components/v2/PriceBookLight';
+import { useLayout } from '../../../lib/useLayout';
+import { askConfirm } from '../../../lib/dialogs';
 import { COST_TYPES, SERVICES_OFFERED } from '../../../lib/constants';
 import { appHref } from '../../../lib/links';
 import { nameKey, parseAmount } from '../../../lib/priceBook';
@@ -27,6 +30,9 @@ export default function PriceBookPage() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
   const [limit, setLimit] = useState(200);
+  const [savedAt, setSavedAt] = useState('');
+  const { on: newLayout } = useLayout();
+  const stamp = () => setSavedAt(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
 
   const load = useCallback(async () => {
     const all = [];
@@ -49,16 +55,33 @@ export default function PriceBookPage() {
 
   useEffect(() => { if (session) { load(); loadDefaults(); } }, [session, load, loadDefaults]);
 
-  async function saveDefaults(e) {
-    e.preventDefault();
-    const margin = parseAmount(defaultsForm.margin);
-    const tax = parseAmount(defaultsForm.tax);
-    if (margin === null || !(margin >= 0 && margin < 100)) { setDefaultsNote('Margin must be 0 to under 100.'); return; }
-    if (tax !== null && !(tax >= 0 && tax < 100)) { setDefaultsNote('Tax must be 0 to under 100.'); return; }
+  async function writeDefaults(values) {
+    const margin = parseAmount(values.margin);
+    const tax = parseAmount(values.tax);
+    if (margin === null || !(margin >= 0 && margin < 100)) { setDefaultsNote('Margin must be 0 to under 100.'); return false; }
+    if (tax !== null && !(tax >= 0 && tax < 100)) { setDefaultsNote('Tax must be 0 to under 100.'); return false; }
     const { data, error: err } = await supabase.from('app_settings').update({ default_margin_percent: margin, default_material_tax_percent: tax }).eq('id', 1).select('id');
-    if (err || !data?.length) { setDefaultsNote(`Not saved: ${err?.message || 'you do not have access to settings.'}`); return; }
+    if (err || !data?.length) { setDefaultsNote(`Not saved: ${err?.message || 'you do not have access to settings.'}`); return false; }
     setDefaultsNote('Saved.');
-    loadDefaults();
+    stamp();
+    await loadDefaults();
+    return true;
+  }
+  function saveDefaults(e) {
+    e.preventDefault();
+    writeDefaults(defaultsForm);
+  }
+
+  // Clears the margins set item by item, so every item follows the company margin.
+  async function useDefaultEverywhere() {
+    const own = (items || []).filter(i => i.active && i.margin_percent !== null);
+    if (!own.length) return;
+    if (!(await askConfirm(`Replace the margin on ${own.length} ${own.length === 1 ? 'item' : 'items'} with the company margin of ${defaults.marginPercent}%? Estimates already written are not repriced.`))) return;
+    const { error: err } = await supabase.from('price_book_items').update({ margin_percent: null }).eq('active', true).not('margin_percent', 'is', null);
+    if (err) { setError(err.message); return; }
+    setError('');
+    stamp();
+    load();
   }
 
   // Returns an error message, or '' when saved.
@@ -66,6 +89,7 @@ export default function PriceBookPage() {
     const { data, error: err } = await supabase.from('price_book_items').update(patch).eq('id', id).select().single();
     if (err) return err.code === '23505' ? 'Another item of this type already has that name.' : err.message;
     setItems(prev => prev.map(i => (i.id === id ? data : i)));
+    stamp();
     return '';
   }, []);
 
@@ -89,6 +113,8 @@ export default function PriceBookPage() {
     if (err) return setError(err.message);
     setItems(prev => [...prev, data].sort((a, b) => a.name_key.localeCompare(b.name_key)));
     setForm(f => ({ ...EMPTY, cost_type: f.cost_type, trade: f.trade }));
+    stamp();
+    return true;
   }
 
   const shown = useMemo(() => {
@@ -100,6 +126,20 @@ export default function PriceBookPage() {
 
   if (loading || !session) return null;
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
+
+  if (newLayout) {
+    return (
+      <AppShell>
+        <PriceBookLight
+          items={items} shown={shown} types={TYPES} defaults={defaults} defaultsForm={defaultsForm} setDefaultsForm={setDefaultsForm}
+          defaultsNote={defaultsNote} setDefaultsNote={setDefaultsNote} writeDefaults={writeDefaults} useDefaultEverywhere={useDefaultEverywhere}
+          search={search} setSearch={setSearch} type={type} setType={setType} showRemoved={showRemoved} setShowRemoved={setShowRemoved}
+          form={form} set={set} addItem={addItem} adding={adding} error={error} limit={limit} setLimit={setLimit}
+          saveItem={saveItem} reload={load} savedAt={savedAt}
+        />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

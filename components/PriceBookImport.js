@@ -5,9 +5,11 @@ import { textToRows, readRows, planImport } from '../lib/priceBook';
 
 // Paste from a spreadsheet, or open a file. Nothing is saved until the preview
 // has been shown and Import is pressed.
-export default function PriceBookImport({ items, onDone }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+// With bare, the screen around it owns the open button and may hand in text
+// that was pasted into the price book.
+export default function PriceBookImport({ items, onDone, bare = false, initialText = '' }) {
+  const [open, setOpen] = useState(bare);
+  const [text, setText] = useState(initialText);
   const [fileRows, setFileRows] = useState(null);
   const [fileName, setFileName] = useState('');
   const [defaultType, setDefaultType] = useState('material');
@@ -67,9 +69,9 @@ export default function PriceBookImport({ items, onDone }) {
   }
 
   return (
-    <div className="card">
+    <div className={bare ? 'pb-bare' : 'card'}>
       <div className="pb-filters">
-        <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(o => !o)}>Paste or import a list</button>
+        {!bare && <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(o => !o)}>Paste or import a list</button>}
         <span role="status" style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{note}</span>
       </div>
       {open && (

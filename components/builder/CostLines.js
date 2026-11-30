@@ -32,7 +32,7 @@ function Photo({ item }) {
   return src ? <img className="eb-photo" src={src} alt={`Photo for ${item.description || 'this material'}`} /> : null;
 }
 
-function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
+function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook }) {
   const [open, setOpen] = useState(false);
   const [calc, setCalc] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -71,10 +71,17 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
         <label><span>{sub ? 'Qty' : QTY[type]}</span>
           <input data-col="quantity" inputMode="decimal" value={text(item.quantity)} disabled={locked} onChange={e => onChange({ quantity: e.target.value, qty_source: null })} />
         </label>
-        <label><span>{COST[type]}</span>
+        {ledger && (
+          <label className="eb-unit"><span>Unit</span>
+            {material
+              ? <input data-col="unit" value={text(item.unit_label)} disabled={locked} placeholder="ea" onChange={e => onChange({ unit_label: e.target.value })} />
+              : <output>{type === 'subcontractor' ? 'flat' : 'hours'}</output>}
+          </label>
+        )}
+        <label><span>{ledger ? 'Your cost' : COST[type]}</span>
           <input data-col="cost" inputMode="decimal" value={text(item.unit_price)} disabled={locked} onChange={e => onChange({ unit_price: e.target.value })} />
         </label>
-        <div className="eb-num"><span>Sells for</span><b>{money(price?.sell)}</b></div>
+        <div className="eb-num"><span>{ledger ? 'Client sees' : 'Sells for'}</span><b>{money(price?.sell)}</b></div>
         <button type="button" className="btn btn-sm eb-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? 'Close' : 'Details'}</button>
       </div>
       <div className="eb-sub">
@@ -141,7 +148,7 @@ function Line({ item, price, locked, onChange, onDelete, onSaveToBook }) {
 }
 
 // Typing a name offers matching price book items. Anything else adds a new line.
-function AddLine({ book, onAdd }) {
+function AddLine({ book, onAdd, ledger }) {
   const [name, setName] = useState('');
   const [type, setType] = useState('material');
   const [trade, setTrade] = useState(SERVICES_OFFERED[0]);
@@ -173,13 +180,13 @@ function AddLine({ book, onAdd }) {
   return (
     <div className="eb-add">
       <form onSubmit={submit} className="eb-addrow">
-        <input data-add-line aria-label="Add a cost line" placeholder="Add a cost line: type a name" value={name} onChange={e => setName(e.target.value)} />
+        <input data-add-line aria-label="Add a cost line" placeholder={ledger ? '+ Add a line: type a name' : 'Add a cost line: type a name'} value={name} onChange={e => setName(e.target.value)} />
         <select aria-label="Type for a new line" value={type} onChange={e => setType(e.target.value)}>{TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
         {type !== 'material' && (
           <select aria-label="Trade for a new line" value={trade} onChange={e => setTrade(e.target.value)}>{SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}</select>
         )}
         <button type="submit" className="btn btn-primary btn-sm">Add</button>
-        <button type="button" className="btn btn-sm" aria-expanded={pasting} onClick={() => setPasting(p => !p)}>Paste rows</button>
+        <button type="button" className="btn btn-sm" aria-expanded={pasting} onClick={() => setPasting(p => !p)}>{ledger ? 'Paste a list' : 'Paste rows'}</button>
       </form>
       {matches.length > 0 && (
         <div className="eb-matches">
@@ -202,7 +209,7 @@ function AddLine({ book, onAdd }) {
   );
 }
 
-export default function CostLines({ items, prices, book, locked, onChange, onDelete, onAdd, onSaveToBook }) {
+export default function CostLines({ items, prices, book, locked, ledger, onChange, onDelete, onAdd, onSaveToBook }) {
   const root = useRef(null);
   // L adds a line, / searches the price book. Both go to the add box.
   useEffect(() => {
@@ -220,11 +227,14 @@ export default function CostLines({ items, prices, book, locked, onChange, onDel
   return (
     <div ref={root} onKeyDown={e => gridMove(e, root.current)}>
       {items.length === 0 && <div className="empty-state" style={{ padding: '10px 0' }}>No costs yet.</div>}
+      {ledger && items.length > 0 && (
+        <div className="eb-row eb-colheads" aria-hidden="true"><span>Line</span><span>Qty</span><span>Unit</span><span>Your cost</span><span className="eb-num">Client sees</span><span /></div>
+      )}
       {items.map(it => (
-        <Line key={it.id} item={it} price={prices[it.id]} locked={locked}
+        <Line key={it.id} item={it} price={prices[it.id]} locked={locked} ledger={ledger}
           onChange={patch => onChange(it.id, patch)} onDelete={() => onDelete(it)} onSaveToBook={onSaveToBook} />
       ))}
-      {!locked && <AddLine book={book} onAdd={onAdd} />}
+      {!locked && <AddLine book={book} onAdd={onAdd} ledger={ledger} />}
       {!locked && <div className="eb-sub eb-keys">Keys: L or / to add a line, up and down arrows or Enter to move between lines, Esc to close details.</div>}
     </div>
   );

@@ -71,7 +71,7 @@ import { attachCost } from '../../../lib/costFields';
 import { askConfirm } from '../../../lib/dialogs';
 import JobHoldCard from '../../../components/JobHoldCard';
 import { JobHeader, JobRail, AreaTabs } from '../../../components/v2/JobFrame';
-import { useTimeline, NextUpCard, Composer, Timeline, JobContext } from '../../../components/v2/JobHome';
+import { useTimeline, NextUpCard, MoneySection, Composer, Timeline, JobContext } from '../../../components/v2/JobHome';
 import { useLayout } from '../../../lib/useLayout';
 import { useBoard } from '../../../lib/useBoard';
 import { isHome, notYet, areaFor } from '../../../lib/jobRail';
@@ -650,12 +650,14 @@ export default function JobDetailPage() {
 
   return (
     <AppShell sidebar={jobNav('sidebar')}>
-      <div className="container">
+      <div className={v2 ? 'container lt lt-job' : 'container'}>
         {isMobile && !v2 && <Breadcrumb href="/jobs" label="Back to Overview" />}
         {v2 && (
           <>
-            <JobHeader job={job} row={row} money={money} menu={statusMenu} onMessage={() => goDest('messages')} onPhoto={() => goDest('photos')} />
-            {flash && <div className="v2-note" role="status">{flash}</div>}
+            <JobRail job={job} tab={tab} section={section} facts={row?.facts} extra={timeline.counts} onSelect={goToTab} />
+            <JobHeader job={job} row={row} menu={statusMenu} onMessage={() => goDest('messages')} onPhoto={() => goDest('photos')} />
+            {flash && <div className="lt-note" role="status">{flash}</div>}
+            {home && <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={board.reload} />}
           </>
         )}
         <JobHoldCard jobId={id} session={session} />
@@ -755,20 +757,19 @@ export default function JobDetailPage() {
             {inviteResult}
           </div>
         )}
-        {/* In the new layout this is three columns: the rail, the page, and the
-            client panel on Home. In the old one these wrappers do nothing. */}
+        {/* In the new layout Home is two columns: the page and the details beside
+            it. In the old one these wrappers do nothing. */}
         <div className={v2 ? `v2-job ${home ? 'home' : ''}` : undefined}>
-          {v2 && <JobRail job={job} tab={tab} section={section} facts={row?.facts} extra={timeline.counts} onSelect={goToTab} />}
           <div className={v2 ? 'v2-job-main' : undefined}>
           {v2 && (
             <>
               <AreaTabs job={job} tab={tab} section={section} onSelect={goToTab} />
-              {notYet(area.key, job) && <div className="v2-note">{notYet(area.key, job)}</div>}
+              {notYet(area.key, job) && <div className="lt-note">{notYet(area.key, job)}</div>}
               {home && (
                 <>
-                  {job.stage === 'lost' && job.loss_reason && <div className="v2-note">Lost: {job.loss_reason}</div>}
+                  {job.stage === 'lost' && job.loss_reason && <div className="lt-note">Lost: {job.loss_reason}</div>}
                   {closingLost && (
-                    <div className="v2-panel">
+                    <div className="card">
                       <h3>Why was it lost?</h3>
                       <LossReasonPicker value={lossReasonText} onChange={setLossReasonText} />
                       <div className="section-actions">
@@ -777,10 +778,10 @@ export default function JobDetailPage() {
                       </div>
                     </div>
                   )}
-                  <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={board.reload} />
-                  <Composer job={job} email={session.user.email} won={afterOpportunity && job.stage !== 'lost'} onCreate={goCreate} onSaved={refreshHome} />
+                  <MoneySection job={job} money={money} tick={board.data} onOpen={() => goDest('scope')} />
                   <Timeline jobId={id} items={timeline.items} failed={timeline.failed} />
-                  <details id="job-details" className="v2-panel v2-details">
+                  <Composer job={job} email={session.user.email} won={afterOpportunity && job.stage !== 'lost'} onCreate={goCreate} onSaved={refreshHome} />
+                  <details id="job-details" className="v2-details lt-details">
                     <summary>Job details and milestones</summary>
                     <div className="overview-split">
                       <ProjectInfoCard job={job} onSave={saveJob} onNavigate={goDest} />
@@ -1094,8 +1095,8 @@ export default function JobDetailPage() {
           </div>
             {home && (
               <aside className="v2-job-context">
-                <JobContext job={job} opens={timeline.counts.opens} approved={!!row?.facts.approved} inviting={inviting} onInvite={inviteWithCheck}
-                  onClient={() => goDest('customer')} onPortal={() => goDest('portal')} />
+                <JobContext job={job} opens={timeline.counts.opens} photos={timeline.counts.photos} approved={!!row?.facts.approved} inviting={inviting} onInvite={inviteWithCheck}
+                  onClient={() => goDest('customer')} onPortal={() => goDest('portal')} onPhotos={() => goDest('photos')} onFiles={() => goDest('documents')} />
               </aside>
             )}
         </div>
