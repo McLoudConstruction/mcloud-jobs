@@ -1,0 +1,164 @@
+'use client';
+// Every lead and job in one list or board, with a view for each part of the work
+// and the next step on each row.
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useRequireAuth } from '../../lib/useAuth';
+import AppShell from '../AppShell';
+import { ActionLink } from './NextAction';
+import { useBoard } from '../../lib/useBoard';
+import { VIEWS, filterRows, sortRows, viewCounts, leadRows } from '../../lib/jobBoard';
+import { stageLabel } from '../../lib/redesign/stages';
+import { appHref, jobHref } from '../../lib/links';
+import { fmtMoney } from '../../lib/format';
+
+const BOARD_VIEWS = ['leads', 'walkthroughs', 'estimating', 'waiting', 'approved', 'progress', 'closing'];
+
+function ago(value, today) {
+  if (!value) return '';
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${String(value).slice(0, 10)}T00:00:00Z`)) / 86400000);
+  if (days <= 0) return 'Today';
+  return days < 60 ? `${days}d` : new Date(value).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+export default function JobsBoard() {
+  const { session, loading } = useRequireAuth();
+  const router = useRouter();
+  const { data, rows, error, reload, today } = useBoard(session);
+  const [view, setView] = useState('all');
+  const [layout, setLayout] = useState('list');
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('view');
+    if (VIEWS.some(v => v.key === wanted)) setView(wanted);
+    try { if (window.localStorage.getItem('mc-jobs-layout') === 'board') setLayout('board'); } catch { /* private window */ }
+  }, []);
+
+  if (loading || !session) return null;
+
+  function pick(next) {
+    setLayout(next);
+    try { window.localStorage.setItem('mc-jobs-layout', next); } catch { /* private window */ }
+  }
+
+  const builder = !!data?.settings?.feature_estimate_builder;
+  const leads = leadRows(data?.opportunities);
+  const counts = rows ? viewCounts(rows, leads.length) : {};
+  const q = search.trim().toLowerCase();
+  const shownLeads = ['all', 'leads'].includes(view)
+    ? leads.filter(l => !q || [l.contact_name, l.company, l.project, l.address].some(v => String(v || '').toLowerCase().includes(q)))
+    : [];
+  const shown = rows ? sortRows(filterRows(rows, view, search)) : [];
+  const total = shown.reduce((sum, r) => sum + r.value, 0);
+  const label = row => (row.view === 'hold' ? 'On hold' : row.view === 'waiting' ? 'Estimate sent' : stageLabel(row.stage));
+  const tone = row => (row.view === 'lost' ? 'red' : row.view === 'hold' ? 'amber' : ['approved', 'progress', 'completed'].includes(row.view) ? 'green' : '');
+  const happened = row => (row.view === 'lost' ? row.job.loss_reason || '' : row.step?.sentence || '');
+  const heading = VIEWS.find(v => v.key === view).label;
+
+  return (
+    <AppShell>
+      <div className="container">
+        <div className="v2-head">
+          <div>
+            <div className="v2-kicker tan">Jobs</div>
+            <h1 className="v2-title">{view === 'all' ? 'All jobs' : heading}</h1>
+          </div>
+          <div className="v2-chips">
+            <button type="button" className={`v2-chip ${layout === 'list' ? 'active' : ''}`} aria-pressed={layout === 'list'} onClick={() => pick('list')}>List</button>
+            <button type="button" className={`v2-chip ${layout === 'board' ? 'active' : ''}`} aria-pressed={layout === 'board'} onClick={() => pick('board')}>Board</button>
+            <button type="button" className="v2-btn v2-primary" onClick={() => router.push(appHref('newJob'))}>New job</button>
+          </div>
+        </div>
+
+        <input className="v2-input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, address or project number" aria-label="Search jobs" />
+        {layout === 'list' && (
+          <div className="v2-views" role="group" aria-label="Views">
+            {VIEWS.map(v => (
+              <button key={v.key} type="button" className={`v2-chip ${view === v.key ? 'active' : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
+                {v.label} {rows && <small>{counts[v.key]}</small>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {error && <div className="v2-error" role="alert"><span>{error}</span><button type="button" className="v2-btn" onClick={reload}>Try again</button></div>}
+        {data?.missing?.length > 0 && <div className="v2-note">Some details are not available yet ({data.missing.map(m => m.name.replace(/_/g, ' ')).join(', ')}). A database update may still need to be run.</div>}
+        {!rows && !error && [0, 1, 2, 3].map(i => <div key={i} className="v2-skeleton" />)}
+
+        {rows && layout === 'list' && (
+          <>
+            {shownLeads.length > 0 && (
+              <div className="v2-table v2-leads">
+                {shownLeads.map(l => (
+                  <div key={l.id} className="v2-row">
+                    <Link href="/sales" className="v2-row-who"><b>{l.contact_name || l.company || 'Unnamed lead'}</b><small>{l.address || l.site_address || l.contact_email || ''}</small></Link>
+                    <span className="v2-row-type">{l.project || ''}</span>
+                    <span><span className="v2-pill green">Lead</span></span>
+                    <span className="v2-row-money" />
+                    <span className="v2-row-what">{l.source ? `From ${l.source}` : 'Not a job yet'}</span>
+                    <span><Link className="v2-btn" href="/sales">Open lead</Link></span>
+                    <span className="v2-row-when">{ago(l.created_at, today)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {shown.length > 0 && (
+              <div className="v2-table">
+                <div className="v2-row v2-row-head" aria-hidden="true">
+                  <span>Client</span><span>Job type</span><span>Status</span><span className="v2-row-money">Value</span><span>What is happening</span><span>Next up</span><span>Updated</span>
+                </div>
+                {shown.map((row, i) => (
+                  <div key={row.id} className="v2-row">
+                    <Link href={jobHref(row.id)} className="v2-row-who">
+                      <b>{row.job.customer_name || 'Unnamed customer'}</b>
+                      <small>{[row.job.project_number, row.job.project_address || row.job.property_name].filter(Boolean).join(' · ') || 'No address yet'}</small>
+                    </Link>
+                    <span className="v2-row-type">{row.job.job_type || ''}</span>
+                    <span><span className={`v2-pill ${tone(row)}`}>{label(row)}</span></span>
+                    <span className="v2-row-money">{row.value ? fmtMoney(row.value) : ''}</span>
+                    <span className="v2-row-what">{happened(row)}</span>
+                    <span>{row.view !== 'lost' && <ActionLink job={row.job} step={row.step} builder={builder} primary={i === 0 && row.step?.needsYou} />}</span>
+                    <span className="v2-row-when">{ago(row.updated, today)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!shown.length && !shownLeads.length && <div className="v2-panel v2-empty">{search ? 'No job matches that search.' : 'No jobs in this view.'}</div>}
+            {shown.length > 0 && (
+              <div className="v2-foot">
+                <span>{shown.length} {shown.length === 1 ? 'job' : 'jobs'}{total ? ` · ${fmtMoney(total)}` : ''}. Needs action first.</span>
+                {view === 'completed' && <Link className="v2-link" href={appHref('completedJobs')}>Completed table and warranty dates</Link>}
+              </div>
+            )}
+          </>
+        )}
+
+        {rows && layout === 'board' && (
+          <div className="v2-board">
+            {BOARD_VIEWS.map(key => {
+              const list = sortRows(filterRows(rows, key, search));
+              const extra = key === 'leads' ? leads.filter(l => !q || String(l.contact_name || '').toLowerCase().includes(q)) : [];
+              return (
+                <section key={key} className="v2-column" aria-label={VIEWS.find(v => v.key === key).label}>
+                  <h2 className="v2-kicker">{VIEWS.find(v => v.key === key).label} {list.length + extra.length}</h2>
+                  {extra.map(l => <Link key={l.id} href="/sales" className="v2-card"><b>{l.contact_name || l.company || 'Unnamed lead'}</b><small>{l.project || 'New lead'}</small></Link>)}
+                  {list.map(row => (
+                    <Link key={row.id} href={jobHref(row.id)} className="v2-card">
+                      <b>{row.job.customer_name || 'Unnamed customer'}</b>
+                      <small>{row.job.job_type || row.job.project_address}</small>
+                      {row.value > 0 && <small className="v2-mono">{fmtMoney(row.value)}</small>}
+                      {row.step?.needsYou && <span className={`v2-pill ${row.step.tone}`}>{row.step.status}</span>}
+                    </Link>
+                  ))}
+                  {!list.length && !extra.length && <div className="v2-muted">None</div>}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

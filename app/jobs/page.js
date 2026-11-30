@@ -10,6 +10,8 @@ import { STAGE_ORDER, STAGE_LABELS, formattedProjectNumber } from '../../lib/con
 
 // Work is finished once a job reaches Completed — through invoicing and
 // payment it stays on the Completed tab rather than crowding Active.
+import JobsBoard from '../../components/v2/JobsBoard';
+import { useLayout } from '../../lib/useLayout';
 import { useJobHoldOn } from '../../lib/useJobHold';
 import { appHref } from '../../lib/links';
 const COMPLETED_STAGES = ['completed', 'invoiced', 'paid'];
@@ -22,7 +24,7 @@ function fmtDate(v) {
   return new Date(v).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function JobTrackerPage() {
+function ClassicJobTracker() {
   const { session, loading } = useRequireAuth();
   const router = useRouter();
   const [jobs, setJobs] = useState([]);
@@ -211,3 +213,8 @@ export default function JobTrackerPage() {
   );
 }
 
+
+export default function JobTrackerPage() {
+  const { on } = useLayout();
+  return on ? <JobsBoard /> : <ClassicJobTracker />;
+}

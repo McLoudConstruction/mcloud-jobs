@@ -70,6 +70,11 @@ import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDest
 import { attachCost } from '../../../lib/costFields';
 import { askConfirm } from '../../../lib/dialogs';
 import JobHoldCard from '../../../components/JobHoldCard';
+import { JobHeader, JobRail, AreaTabs } from '../../../components/v2/JobFrame';
+import { useTimeline, NextUpCard, Composer, Timeline, JobContext } from '../../../components/v2/JobHome';
+import { useLayout } from '../../../lib/useLayout';
+import { useBoard } from '../../../lib/useBoard';
+import { isHome, notYet, areaFor } from '../../../lib/jobRail';
 import EstimateSendStatus from '../../../components/EstimateSendStatus';
 import { useEstimateBuilderSettings } from '../../../lib/useEstimateBuilderSettings';
 
@@ -198,6 +203,13 @@ export default function JobDetailPage() {
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [rfpPanelOpen, setRfpPanelOpen] = useState(false);
   const [scheduleItemOpen, setScheduleItemOpen] = useState(false);
+  // The new layout: header, rail of things and a Home with the next step.
+  const layout = useLayout();
+  const [tick, setTick] = useState(0);
+  const board = useBoard(layout.on ? session : null, id);
+  const row = board.rows?.[0] || null;
+  const timeline = useTimeline(layout.on ? job : null, tick);
+  const refreshHome = () => { setTick(t => t + 1); board.reload(); loadJob(); };
 
   useEffect(() => {
     function goOnline() { setIsOnline(true); }
@@ -320,9 +332,9 @@ export default function JobDetailPage() {
       return;
     }
     if (urlNamedTabRef.current) return;
-    const landing = stageLanding(job.stage);
+    const landing = layout.on ? { tab: 'Overview', section: 'summary' } : stageLanding(job.stage);
     goToTab(landing.tab, landing.section);
-  }, [job, goToTab, goDest]);
+  }, [job, goToTab, goDest, layout.on]);
 
   // A tab can disappear out from under the current selection — e.g. the
   // job just got approved and Financials was hidden while it was still
@@ -608,10 +620,44 @@ export default function JobDetailPage() {
       onSelect={(tabKey, sectionKey) => { goToTab(tabKey, sectionKey); if (after) after(); }}
     />
   );
+  const v2 = layout.on;
+  const home = v2 && isHome(tab, section);
+  const area = v2 ? areaFor(tab, section) : null;
+  const invoices = board.data?.invoices || [];
+  const price = Number(job.contract_price) || 0;
+  const cost = Number(job.projected_cost) || 0;
+  const nextInvoice = invoices.find(i => i.status !== 'paid');
+  const money = {
+    price,
+    margin: price > 0 && cost > 0 ? ((price - cost) / price) * 100 : null,
+    paid: invoices.filter(i => i.status === 'paid').reduce((sum, i) => sum + (Number(i.amount) || 0), 0),
+    next: nextInvoice ? `${fmtMoney(nextInvoice.amount)}${nextInvoice.description ? `, ${nextInvoice.description}` : ''}` : '',
+  };
+  const canLose = ['new', 'inspected', 'proposal_delivered'].includes(job.stage);
+  const statusMenu = [
+    canAdvance && { label: `Move to ${advanceLabel}`, run: advanceStage },
+    canLose && { label: 'Mark lost', run: () => { goToTab('Overview', 'summary'); setClosingLost(true); setLossReasonText(''); } },
+    job.stage === 'lost' && { label: 'Reopen', run: reopenLost },
+    { label: 'Job details', run: () => { goToTab('Overview', 'summary'); setTimeout(() => document.getElementById('job-details')?.scrollIntoView({ behavior: 'smooth' }), 80); } },
+    { label: 'Delete job', danger: true, run: deleteJob },
+  ].filter(Boolean);
+  async function inviteWithCheck() {
+    const to = job.customer_email || job.billing_email;
+    if (to && !(await askConfirm(`Send a portal invite to ${to}?`))) return;
+    await invitePortal();
+    board.reload();
+  }
+
   return (
     <AppShell sidebar={jobNav('sidebar')}>
       <div className="container">
-        {isMobile && <Breadcrumb href="/jobs" label="Back to Overview" />}
+        {isMobile && !v2 && <Breadcrumb href="/jobs" label="Back to Overview" />}
+        {v2 && (
+          <>
+            <JobHeader job={job} row={row} money={money} menu={statusMenu} onMessage={() => goDest('messages')} onPhoto={() => goDest('photos')} />
+            {flash && <div className="v2-note" role="status">{flash}</div>}
+          </>
+        )}
         <JobHoldCard jobId={id} session={session} />
 
         {offlineViewing && (
@@ -642,7 +688,7 @@ export default function JobDetailPage() {
           </div>
         )}
 
-        {(isMobile || flash || (job.stage === 'lost' && job.loss_reason)) && (
+        {!v2 && (isMobile || flash || (job.stage === 'lost' && job.loss_reason)) && (
         <div className="top-actions">
           <div>
             {isMobile && (<>
@@ -671,7 +717,7 @@ export default function JobDetailPage() {
         </div>
         )}
 
-        {isMobile && (
+        {isMobile && !v2 && (
           <>
             <button
               type="button"
@@ -709,7 +755,43 @@ export default function JobDetailPage() {
             {inviteResult}
           </div>
         )}
-        {isMobile && (
+        {/* In the new layout this is three columns: the rail, the page, and the
+            client panel on Home. In the old one these wrappers do nothing. */}
+        <div className={v2 ? `v2-job ${home ? 'home' : ''}` : undefined}>
+          {v2 && <JobRail job={job} tab={tab} section={section} facts={row?.facts} extra={timeline.counts} onSelect={goToTab} />}
+          <div className={v2 ? 'v2-job-main' : undefined}>
+          {v2 && (
+            <>
+              <AreaTabs job={job} tab={tab} section={section} onSelect={goToTab} />
+              {notYet(area.key, job) && <div className="v2-note">{notYet(area.key, job)}</div>}
+              {home && (
+                <>
+                  {job.stage === 'lost' && job.loss_reason && <div className="v2-note">Lost: {job.loss_reason}</div>}
+                  {closingLost && (
+                    <div className="v2-panel">
+                      <h3>Why was it lost?</h3>
+                      <LossReasonPicker value={lossReasonText} onChange={setLossReasonText} />
+                      <div className="section-actions">
+                        <button type="button" className="btn btn-primary btn-sm" onClick={confirmCloseLost}>Save and mark lost</button>
+                        <button type="button" className="btn btn-sm" onClick={() => setClosingLost(false)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                  <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={board.reload} />
+                  <Composer job={job} email={session.user.email} won={afterOpportunity && job.stage !== 'lost'} onCreate={goCreate} onSaved={refreshHome} />
+                  <Timeline jobId={id} items={timeline.items} failed={timeline.failed} />
+                  <details id="job-details" className="v2-panel v2-details">
+                    <summary>Job details and milestones</summary>
+                    <div className="overview-split">
+                      <ProjectInfoCard job={job} onSave={saveJob} onNavigate={goDest} />
+                      <ProjectMilestonesCard job={job} jobId={id} onNavigate={goDest} />
+                    </div>
+                  </details>
+                </>
+              )}
+            </>
+          )}
+        {isMobile && !v2 && (
           <>
             <button type="button" className="job-sections-bar" aria-haspopup="dialog" onClick={() => setSectionsOpen(true)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -742,7 +824,7 @@ export default function JobDetailPage() {
           </div>
         )}
 
-        {tab === 'Overview' && section === 'summary' && (
+        {!v2 && tab === 'Overview' && section === 'summary' && (
           <>
             <div className="overview-split">
               <ProjectInfoCard job={job} onSave={saveJob} onNavigate={goDest} />
@@ -811,7 +893,7 @@ export default function JobDetailPage() {
         )}
 
         {/* ------------------- STAGE OVERVIEW PAGES -------------------------- */}
-        {['Sell', 'Plan', 'Build', 'Closeout'].includes(tab) && section === 'overview' && (
+        {!v2 && ['Sell', 'Plan', 'Build', 'Closeout'].includes(tab) && section === 'overview' && (
           <JobStageOverview
             stage={tab}
             job={job}
@@ -1009,6 +1091,14 @@ export default function JobDetailPage() {
         {tab === 'Messages' && section === 'email' && (
           <EmailThreadCard jobId={id} job={job} />
         )}
+          </div>
+            {home && (
+              <aside className="v2-job-context">
+                <JobContext job={job} opens={timeline.counts.opens} approved={!!row?.facts.approved} inviting={inviting} onInvite={inviteWithCheck}
+                  onClient={() => goDest('customer')} onPortal={() => goDest('portal')} />
+              </aside>
+            )}
+        </div>
       </div>
     </AppShell>
   );

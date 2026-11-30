@@ -1,4 +1,5 @@
 import './globals.css';
+import './v2.css';
 import { SettingsProvider } from '../lib/useSettings';
 import { ThemeProvider } from '../lib/useTheme';
 import { StaffAuthProvider } from '../lib/staffAuthContext';

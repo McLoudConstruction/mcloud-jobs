@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
+import NewJobFlow from '../../../components/v2/NewJobFlow';
+import { useLayout } from '../../../lib/useLayout';
 import { formatPhone, nextProjectNumber, COMMERCIAL_JOB_TYPES } from '../../../lib/constants';
 import { peekNextProjectNumber } from '../../../lib/assignProjectNumber';
 
@@ -472,6 +474,8 @@ function NewOpportunityPageInner() {
 }
 
 export default function NewOpportunityPage() {
+  const { on } = useLayout();
+  if (on) return <NewJobFlow />;
   return (
     <Suspense fallback={null}>
       <NewOpportunityPageInner />

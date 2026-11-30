@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { COMPLIANCE_DOC_TYPES, ENFORCEMENT_MODES } from '../lib/compliance';
 import { WAIVER_ENFORCEMENT_MODES } from '../lib/lienWaivers';
 import { askConfirm } from '../lib/dialogs';
+import { layoutChanged } from '../lib/useLayout';
 
 // Settings for the newer workflow features (compliance vault, lien waivers,
 // reviews, warranty). Kept out of the main Settings form on purpose: each
@@ -386,6 +387,27 @@ function ContractMinimumSettings() {
   );
 }
 
+const LAYOUT_FIELDS = ['feature_new_layout'];
+
+function NewLayoutSettings() {
+  const s = useSection(LAYOUT_FIELDS);
+  const v = s.values || {};
+  // The menu changes as soon as the setting is saved.
+  useEffect(() => { if (s.flash) layoutChanged(); }, [s.flash]);
+  return (
+    <SectionShell
+      title="New layout"
+      intro="New menu, a Today page, the new Jobs list and job page, three step New Job and the phone walkthrough. Turning it on changes it for all staff. Anyone can switch back for themselves from the menu under their initials, and the old screens stay."
+      section={s}
+    >
+      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, cursor: 'pointer' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={!!v.feature_new_layout} onChange={e => s.set('feature_new_layout', e.target.checked)} />
+        Use the new layout
+      </label>
+    </SectionShell>
+  );
+}
+
 const BUILDER_FIELDS = ['feature_estimate_builder'];
 
 function EstimateBuilderSettings() {
@@ -442,6 +464,7 @@ function JobHoldSettings() {
 export default function FeatureSettingsPanels() {
   return (
     <>
+      <NewLayoutSettings />
       <EstimateBuilderSettings />
       <SendingSettings />
       <JobHoldSettings />

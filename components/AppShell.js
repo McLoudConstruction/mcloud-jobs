@@ -12,8 +12,11 @@ import { canAccessPath, ROLE_LABELS } from '../lib/permissions';
 import { initialsFor, displayNameFor } from '../lib/userDisplay';
 import { startPhotoQueueWatchers } from '../lib/jobPhotos';
 import ScrollFadeRow from './ScrollFadeRow';
+import { notify } from '../lib/dialogs';
 import BottomSheet from './BottomSheet';
 import JobJumpSearch from './JobJumpSearch';
+import ShellV2 from './v2/ShellV2';
+import { useLayout } from '../lib/useLayout';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
@@ -131,8 +134,9 @@ function isMoreSheetActive(pathname) {
 
 // `sidebar` (optional, desktop only) replaces the area's own page list in the
 // left sidebar. The job page uses it to show its stage and section tree.
-export default function AppShell({ children, sidebar }) {
+function ClassicShell({ children, sidebar }) {
   const { theme, setTheme } = useTheme();
+  const layout = useLayout();
   const { settings } = useSettings();
   const pathname = usePathname();
   const router = useRouter();
@@ -331,6 +335,12 @@ export default function AppShell({ children, sidebar }) {
                     {theme === 'dark' ? <MoonIcon className="shell-account-icon" /> : <SunIcon className="shell-account-icon" />}
                     {theme === 'dark' ? 'Dark mode' : 'Light mode'}
                   </button>
+                  {layout.available && (
+                    <button type="button" role="menuitem" className="shell-account-item" onClick={() => layout.save({ new_layout: true }).catch(err => notify(err.message))}>
+                      <DashboardIcon className="shell-account-icon" />
+                      Try the new layout
+                    </button>
+                  )}
                   {canOpenSettings && (
                     <Link href="/settings" role="menuitem" className="shell-account-item" onClick={() => setAccountOpen(false)}>
                       <SettingsIcon className="shell-account-icon" />
@@ -411,6 +421,12 @@ export default function AppShell({ children, sidebar }) {
             {theme === 'dark' ? <MoonIcon className="more-sheet-icon" /> : <SunIcon className="more-sheet-icon" />}
             {theme === 'dark' ? 'Dark mode' : 'Light mode'}
           </button>
+          {layout.available && (
+            <button type="button" className="more-sheet-link" onClick={() => { setMoreOpen(false); layout.save({ new_layout: true }).catch(err => notify(err.message)); }}>
+              <DashboardIcon className="more-sheet-icon" />
+              Try the new layout
+            </button>
+          )}
           <button type="button" className="more-sheet-link" onClick={handleSignOut}>
             <SignOutIcon className="more-sheet-icon" />
             Sign out
@@ -430,4 +446,10 @@ export default function AppShell({ children, sidebar }) {
       </div>
     </div>
   );
+}
+
+// The new layout when this person has it on, otherwise the one above.
+export default function AppShell(props) {
+  const { on } = useLayout();
+  return on ? <ShellV2 {...props} /> : <ClassicShell {...props} />;
 }
