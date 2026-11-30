@@ -1,7 +1,7 @@
 'use client';
 import LossReasonPicker from '../../../components/LossReasonPicker';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
@@ -54,6 +54,7 @@ import { hasClientContract } from '../../../lib/outsideContract';
 import { buildRows } from '../../../lib/jobBoard';
 import { stageLabel, displayStage } from '../../../lib/redesign/stages';
 import ScheduleCard from '../../../components/ScheduleCard';
+import WalkthroughBooker from '../../../components/WalkthroughBooker';
 import NewEventModal from '../../../components/NewEventModal';
 import ScheduleDelayCard from '../../../components/ScheduleDelayCard';
 import ScheduleRiskBadge from '../../../components/ScheduleRiskBadge';
@@ -252,6 +253,7 @@ export default function JobDetailPage() {
   // Which destination should open with its "new" form already showing
   // (set by Quick actions or a ?new=1 link; cleared by any other navigation).
   const [autoOpen, setAutoOpen] = useState(null);
+  const ownQueries = useRef(new Set()); // addresses this page wrote itself
 
   // Central place to change tabs so section always lands somewhere valid:
   // explicit section if given, else that tab's first section, else none.
@@ -306,12 +308,15 @@ export default function JobDetailPage() {
     params.delete('new');
     if (sectionKey) params.set('section', sectionKey); else params.delete('section');
     if (view) params.set('view', view); else params.delete('view');
-    router.replace(`${window.location.pathname}?${params.toString()}`, { scroll: false });
+    const next = params.toString();
+    if (next === window.location.search.slice(1)) return;
+    ownQueries.current.add(next);
+    router.replace(`${window.location.pathname}?${next}`, { scroll: false });
   }
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
+  // Goes where the address says.
+  function openFromUrl(query) {
+    const params = new URLSearchParams(query);
     // normalizeJobLink forgives case and retired section names, so old
     // bookmarks (?tab=schedule, section=proposals) land somewhere real
     // instead of being silently ignored.
@@ -327,7 +332,23 @@ export default function JobDetailPage() {
         if (name) setAutoOpen(name);
       }
     }
-  }, [goToTab]);
+  }
+
+  useEffect(() => { openFromUrl(window.location.search); }, [goToTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A link to another part of this same job (a Next up button, for one) only
+  // changes the address, so follow it here. Changes this page made are skipped.
+  const query = useSearchParams().toString();
+  const seenQuery = useRef(query);
+  useEffect(() => {
+    if (seenQuery.current === query) return;
+    seenQuery.current = query;
+    if (ownQueries.current.delete(query)) return;
+    ownQueries.current.clear();
+    openFromUrl(query);
+    window.scrollTo(0, 0);
+    document.querySelector('.v2-content, .shell-content')?.scrollTo(0, 0);
+  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the job has loaded: land on the right spot for its stage (unless
   // the URL asked for somewhere specific), and settle old "billing" links
@@ -1085,6 +1106,7 @@ export default function JobDetailPage() {
         {/* ----------------------- AVAILABLE AT EVERY STAGE ----------------- */}
         {tab === 'Schedule' && (
           <>
+            {v2 && <WalkthroughBooker job={job} userId={session?.user?.id} onChanged={refreshHome} />}
             <ScheduleCard job={job} jobId={id} onAddVisit={() => setScheduleItemOpen(true)} />
             <ScheduleRiskBadge jobId={id} />
             <ScheduleDelayCard jobId={id} job={job} />

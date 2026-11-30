@@ -145,7 +145,7 @@ button.lt-token{ font: 600 19px 'MC Mono', monospace; background: none; border: 
 /* ---------- Job page ---------- */
 .lt-crumb{ font: 500 12.5px 'MC Mono', monospace; color: var(--ink-soft); }
 .lt-crumb a{ text-decoration: underline; text-underline-offset: 3px; }
-.lt-status{ display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 20px 0 0; }
+.lt-status{ display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 20px 0 28px; }
 .lt-status li{ font-size: 12px; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lt-status li::before{ content: ''; display: block; height: 4px; border-radius: 4px; background: var(--line); margin-bottom: 8px; }
 .lt-status li.done{ color: var(--ink); } .lt-status li.done::before{ background: var(--tan); }
