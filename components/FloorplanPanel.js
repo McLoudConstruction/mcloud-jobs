@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { appHref } from '../lib/links';
+import { askConfirm } from '../lib/dialogs';
 
 // Floorplan sketch + takeoff for ONE job. The drawing tool lives in
 // /public/floorplan/tool.html and talks to this component by postMessage
@@ -79,7 +80,7 @@ export default function FloorplanPanel({ jobId, embedded = false, extraActions =
     const tk = latest.current?.takeoff;
     if (!tk) { setStatus('Nothing to send yet — change the plan first.'); return; }
     const lines = tk.lines.filter(l => l.orderQty > 0);
-    if (!window.confirm(`Send ${lines.length} takeoff lines to this job's estimate? Lines previously sent from the floorplan will be replaced (anything else on the estimate is untouched).`)) return;
+    if (!(await askConfirm(`Send ${lines.length} takeoff lines to this job's estimate? Lines previously sent from the floorplan will be replaced (anything else on the estimate is untouched).`))) return;
     setBusy(true);
     try {
       await save();

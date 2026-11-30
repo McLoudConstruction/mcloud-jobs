@@ -9,6 +9,7 @@ import { phaseBackground, tradesForPhase } from '../lib/tradeColors';
 import { defaultWorkLocationForPhase } from '../lib/tradeWeather';
 import { SERVICES_OFFERED, SCHEDULE_PHASE_TYPES, PROJECT_COORDINATION_TYPE } from '../lib/constants';
 import { authedFetch } from '../lib/aiFetch';
+import { askConfirm } from '../lib/dialogs';
 
 const WORK_LOCATION_OPTIONS = [
   { value: 'indoor', label: 'Indoor' },
@@ -492,7 +493,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit }) {
   }
 
   async function removeAllPhases() {
-    if (!confirm('Remove the entire schedule? This can\'t be undone.')) return;
+    if (!(await askConfirm('Remove the entire schedule? This can\'t be undone.'))) return;
     await supabase.from('job_phases').delete().eq('job_id', jobId);
     await supabase.from('jobs').update({ schedule_stale_at: null }).eq('id', jobId);
     // The realtime subscription should pick this up on its own, but

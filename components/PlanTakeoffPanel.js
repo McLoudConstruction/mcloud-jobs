@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { aiFetch } from '../lib/aiFetch';
 import { jobHref } from '../lib/links';
 import { flagScheduleStale } from '../lib/scheduleStale';
+import { askConfirm } from '../lib/dialogs';
 
 // Upload Plans: intake questions, upload, free page triage, then AI analysis one
 // chunk at a time. Everything is saved as it goes, so a run can be stopped,
@@ -178,7 +179,7 @@ export default function PlanTakeoffPanel({ jobId, onBack, onDone }) {
   }
 
   async function deleteRunItems(run) {
-    if (!window.confirm('Delete the quantities this run added to the trade breakdown? Scope sentences it wrote stay in place so you can edit them. Anything you added by hand is untouched.')) return;
+    if (!(await askConfirm('Delete the quantities this run added to the trade breakdown? Scope sentences it wrote stay in place so you can edit them. Anything you added by hand is untouched.'))) return;
     const { error: e } = await supabase.from('job_scope_actions').delete().eq('plan_takeoff_id', run.id);
     if (e) { setError('Could not delete the items: ' + e.message); return; }
     await supabase.from('job_plan_takeoffs').update({ items_added: 0, items_flagged: 0 }).eq('id', run.id);
@@ -187,7 +188,7 @@ export default function PlanTakeoffPanel({ jobId, onBack, onDone }) {
   }
 
   async function discardRun(run) {
-    if (!window.confirm('Discard this plan run and delete its uploaded PDFs?')) return;
+    if (!(await askConfirm('Discard this plan run and delete its uploaded PDFs?'))) return;
     const paths = [...(run.files || []).map(f => f.path), ...(run.chunks || []).map(c => c.path)].filter(Boolean);
     if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
     const { error: e } = await supabase.from('job_plan_takeoffs').delete().eq('id', run.id);

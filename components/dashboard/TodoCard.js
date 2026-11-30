@@ -137,7 +137,7 @@ export default function TodoCard() {
         </div>
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
           {mailTo && (
-            <SendEmailButton to={mailTo} name={item.contact.name || ''} property={item.property_name || ''} />
+            <SendEmailButton to={mailTo} name={item.contact.name || ''} firstName={item.contact.first_name || ''} property={item.property_name || ''} />
           )}
           {canPush && !done && (
             <button type="button" className="btn btn-sm" disabled={busyId === item.id} title="Move to tomorrow" onClick={() => run(item.id, () => moveTodo(item.id, addDaysKey(1)))}>Tomorrow</button>

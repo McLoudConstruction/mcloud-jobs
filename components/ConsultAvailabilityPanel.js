@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { DEFAULT_TZ, slotLabel } from '../lib/consultSlots';
+import { askConfirm } from '../lib/dialogs';
 
 // Settings > Consultations (owner only).
 //
@@ -181,7 +182,7 @@ export default function ConsultAvailabilityPanel() {
   }
 
   async function cancelBooking(b) {
-    if (!window.confirm('Cancel this consultation? The time opens up again. Let the customer know yourself.')) return;
+    if (!(await askConfirm('Cancel this consultation? The time opens up again. Let the customer know yourself.'))) return;
     const { error: cancelError } = await supabase.from('consult_bookings').update({ status: 'canceled' }).eq('id', b.id);
     if (cancelError) { setError(cancelError.message); return; }
     if (b.opportunity_id) {

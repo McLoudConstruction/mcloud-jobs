@@ -12,6 +12,7 @@ import DestinationPicker from './DestinationPicker';
 import PolishTextButton from './PolishTextButton';
 import PopupModal from './PopupModal';
 import { uploadPunchPhotoFile } from '../lib/punchPhotos';
+import { askConfirm, notify } from '../lib/dialogs';
 
 const PUNCH_CATEGORY = 'Punch List';
 const newPunchRow = () => ({ id: crypto.randomUUID(), title: '', location: '', files: [] });
@@ -433,7 +434,7 @@ export default function InternalUpdatesPanel({ jobId, session, autoOpen }) {
   // storage-then-row order removeDraftPhoto and the Photos tab's delete
   // button already use, so nothing gets orphaned in Storage.
   async function deleteUpdate(u) {
-    if (!confirm('Delete this internal update? This cannot be undone.')) return;
+    if (!(await askConfirm('Delete this internal update? This cannot be undone.'))) return;
     setDeletingId(u.id);
     try {
       const photos = syncedPhotosByUpdate[u.id] || [];
@@ -447,7 +448,7 @@ export default function InternalUpdatesPanel({ jobId, session, autoOpen }) {
       if (editingId === u.id) setEditingId(null);
       await loadUpdates();
     } catch (err) {
-      alert(`Failed to delete update: ${err.message || err}`);
+      notify(`Failed to delete update: ${err.message || err}`);
     } finally {
       setDeletingId(null);
     }

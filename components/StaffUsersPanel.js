@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { ROLES, ROLE_LABELS } from '../lib/permissions';
 import { botLoginFor, isBotLogin } from '../lib/botLogin';
+import { askConfirm } from '../lib/dialogs';
 
 const STATUS_LABELS = { active: 'Active', invited: 'Invite sent', disabled: 'Disabled' };
 
@@ -72,7 +73,7 @@ export default function StaffUsersPanel({ session }) {
         result = await callApi('/api/staff/invite', body);
       } catch (err) {
         if (!err.needsConfirm) throw err;
-        if (!confirm(`${err.message}\n\nAdd it as staff?`)) return;
+        if (!(await askConfirm(`${err.message}\n\nAdd it as staff?`))) return;
         result = await callApi('/api/staff/invite', { ...body, confirmExisting: true });
       }
       if (result.warning) setError(result.warning);
@@ -103,7 +104,7 @@ export default function StaffUsersPanel({ session }) {
   async function handleToggleStatus(member) {
     if (member.status === 'invited') return;
     const action = member.status === 'disabled' ? 'enable' : 'disable';
-    if (action === 'disable' && !confirm(`Disable ${member.full_name}'s access? They won't be able to sign in.`)) return;
+    if (action === 'disable' && !(await askConfirm(`Disable ${member.full_name}'s access? They won't be able to sign in.`))) return;
     setError('');
     try {
       await callApi('/api/staff/update', { targetUserId: member.id, action });

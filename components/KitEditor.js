@@ -6,6 +6,7 @@ import PaymentTermsEditor from './PaymentTermsEditor';
 import { withLineIds, linesForSave } from '../lib/scopeItems';
 import { normalizeTerms } from '../lib/paymentTerms';
 import { CHANGE_TYPES } from '../lib/changeTypes';
+import { askConfirm } from '../lib/dialogs';
 
 // Lines inside a kit have no permanent id: applying the kit makes new ones.
 const forEditor = items => withLineIds(items);
@@ -135,7 +136,7 @@ export default function KitEditor({ kit, rows, onChanged, onError }) {
       <div className="section-actions" style={{ marginTop: 14 }}>
         <button type="button" className="btn btn-sm btn-primary" onClick={saveKit}>Save kit</button>
         <button type="button" className="btn btn-sm" onClick={() => run(supabase.from('assembly_templates').update({ active: !kit.active }).eq('id', kit.id))}>{kit.active ? 'Switch off' : 'Switch on'}</button>
-        <button type="button" className="btn btn-sm btn-danger" onClick={() => { if (window.confirm(`Delete the kit "${kit.label}"?`)) run(supabase.from('assembly_templates').delete().eq('id', kit.id)); }}>Delete kit</button>
+        <button type="button" className="btn btn-sm btn-danger" onClick={async () => { if ((await askConfirm(`Delete the kit "${kit.label}"?`))) run(supabase.from('assembly_templates').delete().eq('id', kit.id)); }}>Delete kit</button>
         {saved && <span className="saved-flash">Saved.</span>}
       </div>
     </div>

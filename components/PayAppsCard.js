@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { toCents, fromCents, fmtCents, allocateCents } from '../lib/payAppMath';
 import { isChangeOrderAccepted } from '../lib/jobFinancials';
 import { useSettings } from '../lib/useSettings';
+import { askConfirm } from '../lib/dialogs';
 
 const STATUS = {
   draft: { label: 'Draft', color: '#6b6350', bg: '#efece2' },
@@ -112,8 +113,8 @@ export default function PayAppsCard({ jobId, job, changeOrders = [] }) {
     await load();
   }
 
-  const removeLine = l => {
-    if (!confirm('Delete this Schedule of Values line?')) return;
+  const removeLine = async l => {
+    if (!(await askConfirm('Delete this Schedule of Values line?'))) return;
     run(async () => {
       const { error: err } = await supabase.from('pay_app_sov_lines').delete().eq('id', l.id);
       if (err) throw err;

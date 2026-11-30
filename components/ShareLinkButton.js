@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabaseClient';
+import { askConfirm, askText } from '../lib/dialogs';
+import { greetName } from '../lib/names';
 
 // Staff-only "get a link to send" button. Creates (or reuses)
 // a no-login share link for one proposal or one photo folder, then shows a
@@ -13,7 +15,7 @@ import { supabase } from '../lib/supabaseClient';
 //
 // Props: kind ('proposal' | 'photo_folder'), jobId, proposalId?, folder?,
 // customerName?, projectAddress?, label?, className?
-export default function ShareLinkButton({ kind, jobId, proposalId, folder, customerName, projectAddress, label, className = 'btn btn-sm' }) {
+export default function ShareLinkButton({ kind, jobId, proposalId, folder, customerName, clientFirstName, projectAddress, label, className = 'btn btn-sm' }) {
   const [isStaff, setIsStaff] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,13 +61,13 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
   }
 
   async function turnOff() {
-    if (!confirm('Turn this link off? Anyone who has it will no longer be able to open it.')) return;
+    if (!(await askConfirm('Turn this link off? Anyone who has it will no longer be able to open it.'))) return;
     setBusy(true); setError('');
     try { await call({ revoke: true }); setLink(null); setOpen(false); } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
 
-  const firstName = (customerName || '').trim().split(/\s+/)[0];
-  const greeting = firstName ? `Hi ${firstName}, ` : '';
+  const who = greetName(clientFirstName, customerName, '');
+  const greeting = who ? `Hi ${who}, ` : '';
   const message = kind === 'proposal'
     ? `${greeting}here's your estimate from McLoud Construction:`
     : `${greeting}here are the latest photos${folder ? ` (${folder})` : ''}${projectAddress ? ` from your project at ${projectAddress}` : ''}:`;
@@ -79,7 +81,7 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
       await navigator.clipboard.writeText(`${message} ${link.url}`);
       setCopied(true);
     } catch {
-      window.prompt('Copy this link:', link.url);
+      (await askText('Copy this link:', link.url));
     }
   }
   const agent = typeof navigator !== 'undefined' ? navigator.userAgent : '';

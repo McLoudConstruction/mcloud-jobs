@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useSettings } from '../lib/useSettings';
 import { effectiveTerms, toMilestones } from '../lib/paymentTerms';
 import { estimateSummary, initialSelection } from '../lib/estimateModel';
+import { askConfirm } from '../lib/dialogs';
 
 export default function PriceCard({ job, jobId, onSave }) {
   const { settings } = useSettings();
@@ -20,7 +21,7 @@ export default function PriceCard({ job, jobId, onSave }) {
   // Dollar amounts when the total is known, percentages while the customer
   // still has Choices or Options to pick.
   async function fillFromTerms() {
-    if (milestones.length && !window.confirm('Replace the milestones below with the ones from the payment terms?')) return;
+    if (milestones.length && !(await askConfirm('Replace the milestones below with the ones from the payment terms?'))) return;
     setFilling(true);
     const [{ data: choices }, { data: groups }] = await Promise.all([
       supabase.from('estimate_scope_options').select('*').eq('job_id', jobId),

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { jobsOfContact, searchJobs, setJobContact, jobKindLabel, MIGRATION_HINT } from '../lib/jobContact';
 import { STAGE_LABELS, formattedProjectNumber } from '../lib/constants';
+import { askConfirm } from '../lib/dialogs';
 
 // Jobs linked to one person, on the Overview tab of the Person popup (migration 173).
 //
@@ -60,7 +61,7 @@ export default function ContactJobsCard({ contactId, onChanged }) {
   }
 
   async function remove(job) {
-    if (!confirm(`Unlink ${formattedProjectNumber(job)} from this person? The job is not changed.`)) return;
+    if (!(await askConfirm(`Unlink ${formattedProjectNumber(job)} from this person? The job is not changed.`))) return;
     setBusy(true); setError('');
     const res = await setJobContact(job.id, null);
     setBusy(false);

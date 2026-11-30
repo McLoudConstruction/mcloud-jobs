@@ -8,6 +8,7 @@ import WorkOrderPhotosPanel from './WorkOrderPhotosPanel';
 import { COMPLIANCE_OVERALL, complianceGapText } from '../lib/compliance';
 import { fmtMoney } from '../lib/format';
 import { authedFetch } from '../lib/aiFetch';
+import { askConfirm, askText } from '../lib/dialogs';
 
 function formatAction(a) {
   const qty = a.quantity ?? 1;
@@ -56,15 +57,15 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
 
   // Returns { ok, override }. 'warn' asks for a confirmation; 'block' asks for
   // a reason that's recorded on the work order and sent to the office.
-  function complianceGate(wo, actionLabel) {
+  async function complianceGate(wo, actionLabel) {
     const row = compliance[wo.company_id];
     if (!row || row.overall !== 'noncompliant' || enforcement === 'off') return { ok: true, override: {} };
     const name = wo.companies?.company_name || row.company_name || 'This subcontractor';
     const gaps = complianceGapText(row.summary) || 'documents outstanding';
     if (enforcement === 'warn') {
-      return { ok: confirm(`${name} isn't fully compliant: ${gaps}.\n\n${actionLabel} anyway?`), override: {} };
+      return { ok: (await askConfirm(`${name} isn't fully compliant: ${gaps}.\n\n${actionLabel} anyway?`)), override: {} };
     }
-    const reason = window.prompt(`${name} isn't compliant (${gaps}).\n\nCompliance enforcement is set to Block. To ${actionLabel.toLowerCase()} anyway, enter a reason — it's recorded on the work order and sent to the office. Cancel to stop.`);
+    const reason = (await askText(`${name} isn't compliant (${gaps}).\n\nCompliance enforcement is set to Block. To ${actionLabel.toLowerCase()} anyway, enter a reason — it's recorded on the work order and sent to the office. Cancel to stop.`));
     if (!reason || !reason.trim()) return { ok: false, override: {} };
     return { ok: true, override: { compliance_override_reason: reason.trim(), compliance_override_at: new Date().toISOString() } };
   }
@@ -88,9 +89,9 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
     const name = wo.companies?.company_name || 'This subcontractor';
     const why = hasOpen ? 'has a lien waiver that is still outstanding' : 'has no signed lien waiver on file';
     if (mode === 'warn') {
-      return { ok: confirm(`${name} ${why}.\n\nMark this work order paid anyway?`), override: {} };
+      return { ok: (await askConfirm(`${name} ${why}.\n\nMark this work order paid anyway?`)), override: {} };
     }
-    const reason = window.prompt(`${name} ${why}.\n\nLien waiver enforcement is set to Block. To mark paid anyway, enter a reason — it's recorded and sent to the office. Cancel to stop.`);
+    const reason = (await askText(`${name} ${why}.\n\nLien waiver enforcement is set to Block. To mark paid anyway, enter a reason — it's recorded and sent to the office. Cancel to stop.`));
     if (!reason || !reason.trim()) return { ok: false, override: {} };
     return { ok: true, override: { waiver_override_reason: reason.trim(), waiver_override_at: new Date().toISOString() } };
   }
@@ -162,8 +163,8 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
   }
 
   async function issueWorkOrder(wo) {
-    if (!confirm('Issue this work order? This will log it as a committed cost on the job, and email the subcontractor.')) return;
-    const gate = complianceGate(wo, 'Issue this work order');
+    if (!(await askConfirm('Issue this work order? This will log it as a committed cost on the job, and email the subcontractor.'))) return;
+    const gate = await complianceGate(wo, 'Issue this work order');
     if (!gate.ok) return;
     const { error: woError } = await supabase.from('work_orders').update({ status: 'issued', issued_at: new Date().toISOString(), ...gate.override }).eq('id', wo.id);
     if (woError) { setSaveError(woError.message); return; }
@@ -221,7 +222,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
   }
 
   async function markPaid(wo) {
-    const gate = complianceGate(wo, 'Mark this work order paid');
+    const gate = await complianceGate(wo, 'Mark this work order paid');
     if (!gate.ok) return;
     const wGate = await waiverGate(wo);
     if (!wGate.ok) return;
@@ -237,7 +238,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
   }
 
   async function deleteWorkOrder(wo) {
-    if (!confirm('Delete this work order? This also removes its linked job cost entry, if any.')) return;
+    if (!(await askConfirm('Delete this work order? This also removes its linked job cost entry, if any.'))) return;
     const { error: costError } = await supabase.from('job_costs').delete().eq('work_order_id', wo.id);
     if (costError) { setSaveError(costError.message); return; }
     const { error: woError } = await supabase.from('work_orders').delete().eq('id', wo.id);

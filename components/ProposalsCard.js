@@ -6,6 +6,7 @@ import PopupModal from './PopupModal';
 import ScopeLines from './ScopeLines';
 import { withLineIds, linesForSave } from '../lib/scopeItems';
 import { STANDARD_ASSUMPTIONS_RESIDENTIAL, STANDARD_ASSUMPTIONS_COMMERCIAL } from '../lib/constants';
+import { askConfirm, askText, notify } from '../lib/dialogs';
 
 function standardTermsFor(type) {
   return (type === 'commercial' ? STANDARD_ASSUMPTIONS_COMMERCIAL : STANDARD_ASSUMPTIONS_RESIDENTIAL)
@@ -42,7 +43,7 @@ export default function ProposalsCard({ job, jobId, onSave }) {
   useEffect(() => { load(); }, [load]);
 
   async function createProposal(seedFrom) {
-    const name = window.prompt('Name this proposal (e.g. "Full remodel"):', seedFrom ? `${seedFrom.name} (Copy)` : `Proposal ${proposals.length + 1}`);
+    const name = (await askText('Name this proposal (e.g. "Full remodel"):', seedFrom ? `${seedFrom.name} (Copy)` : `Proposal ${proposals.length + 1}`));
     if (!name || !name.trim()) return;
     const { data, error } = await supabase.from('proposals').insert({
       job_id: jobId,
@@ -51,7 +52,7 @@ export default function ProposalsCard({ job, jobId, onSave }) {
       additional_terms: seedFrom ? seedFrom.additional_terms : standardTermsFor(job.project_type),
       contract_price: seedFrom ? seedFrom.contract_price : null,
     }).select().single();
-    if (error) { alert('Failed to create proposal: ' + error.message); return; }
+    if (error) { notify('Failed to create proposal: ' + error.message); return; }
     setProposals(prev => [...prev, data]);
     setEditing(data);
   }
@@ -69,10 +70,10 @@ export default function ProposalsCard({ job, jobId, onSave }) {
   }
 
   async function deleteProposal(p) {
-    if (!window.confirm(`Delete "${p.name}"? This can't be undone.`)) return;
+    if (!(await askConfirm(`Delete "${p.name}"? This can't be undone.`))) return;
     setBusyId(p.id);
     const { error } = await supabase.from('proposals').delete().eq('id', p.id);
-    if (error) { alert('Failed to delete: ' + error.message); setBusyId(null); return; }
+    if (error) { notify('Failed to delete: ' + error.message); setBusyId(null); return; }
     if (job.selected_proposal_id === p.id) await onSave({ selected_proposal_id: null });
     setBusyId(null);
     load();
@@ -82,15 +83,15 @@ export default function ProposalsCard({ job, jobId, onSave }) {
     const url = `${window.location.origin}/jobs/${jobId}/proposal/${p.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      alert('Link copied: ' + url);
+      notify('Link copied: ' + url);
     } catch {
-      window.prompt('Copy this link:', url);
+      (await askText('Copy this link:', url));
     }
   }
 
   async function saveEdit(patch) {
     const { data, error } = await supabase.from('proposals').update(patch).eq('id', editing.id).select().single();
-    if (error) { alert('Failed to save: ' + error.message); return; }
+    if (error) { notify('Failed to save: ' + error.message); return; }
     setProposals(prev => prev.map(p => p.id === data.id ? data : p));
     // Keep the job in sync automatically if this is the Selected proposal,
     // so editing it after selecting doesn't leave the two out of step.

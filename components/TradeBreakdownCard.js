@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { SERVICES_OFFERED } from '../lib/constants';
 import { flagScheduleStale } from '../lib/scheduleStale';
+import { askConfirm } from '../lib/dialogs';
 
 const EMPTY_ROW = { description: '', trade: SERVICES_OFFERED[0], unit_label: '', quantity: 1, area: '' };
 
@@ -94,7 +95,7 @@ export default function TradeBreakdownCard({ jobId, groupId, title, readOnly, li
   }
 
   async function remove(id) {
-    if (!confirm('Remove this action?')) return;
+    if (!(await askConfirm('Remove this action?'))) return;
     const { error } = await supabase.from(table).delete().eq('id', id);
     if (error) { setError(error.message); return; }
     await load();

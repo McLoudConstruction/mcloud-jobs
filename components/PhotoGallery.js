@@ -15,6 +15,7 @@ import DestinationPicker, { FolderSheet } from './DestinationPicker';
 import {
   CheckIcon, ChevronLeftIcon, DownloadIcon, EditIcon, FolderIcon, ShareIcon, TrashIcon, CameraIcon, MoreIcon,
 } from './photoIcons';
+import { askConfirm, askText, notify } from '../lib/dialogs';
 
 const PAGE = 60;
 
@@ -349,7 +350,7 @@ export default function PhotoGallery({ jobId, updateId, title, allowUpload = tru
     setMenuOpen(false);
     const list = selectedPhotos;
     if (!list.length) return;
-    if (!confirm(`Delete ${list.length} ${list.length === 1 ? 'photo' : 'photos'} from this job? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Delete ${list.length} ${list.length === 1 ? 'photo' : 'photos'} from this job? This cannot be undone.`))) return;
     setBusy('Deleting');
     const ids = list.map(p => p.id);
     // Rows first: if this fails nothing is lost, and a failed storage
@@ -450,14 +451,14 @@ export default function PhotoGallery({ jobId, updateId, title, allowUpload = tru
       await loadPhotos();
       nextMarkup();
     } catch (err) {
-      alert('Failed to save markup: ' + (err.message || err));
+      notify('Failed to save markup: ' + (err.message || err));
     }
   }
 
   // ── Folder management ───────────────────────────────────────────────────
   async function renameFolder() {
     const old = filterFolder;
-    const next = cleanFolderName(window.prompt('Rename folder', old) || '');
+    const next = cleanFolderName((await askText('Rename folder', old)) || '');
     if (!next || next === old) return;
     const { error } = await supabase.rpc('rename_job_photo_folder', { job_id_in: jobId, old_name: old, new_name: next });
     if (error) { flash(`Rename failed: ${error.message}`, 8000); return; }
@@ -467,7 +468,7 @@ export default function PhotoGallery({ jobId, updateId, title, allowUpload = tru
     loadFolders();
   }
   async function deleteFolder() {
-    if (!confirm(`Delete the empty folder "${filterFolder}"?`)) return;
+    if (!(await askConfirm(`Delete the empty folder "${filterFolder}"?`))) return;
     const { error } = await supabase.rpc('delete_empty_job_photo_folder', { job_id_in: jobId, name_in: filterFolder });
     if (error) { flash(`Could not delete the folder: ${error.message}`, 8000); return; }
     destination.reset();

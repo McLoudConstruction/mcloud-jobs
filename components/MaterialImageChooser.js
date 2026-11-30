@@ -2,6 +2,7 @@
 import { useState, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { authedFetch } from '../lib/aiFetch';
+import { notify } from '../lib/dialogs';
 
 // Opened from a material row in EstimateTab. onSelected receives
 // { image_url, image_storage_path, image_source } — the caller persists
@@ -53,7 +54,7 @@ export default function MaterialImageChooser({ jobId, itemId, onSelected, onClos
       if (uploadErr) throw new Error(uploadErr.message);
       onSelected({ image_url: null, image_storage_path: path, image_source: 'upload' });
     } catch (err) {
-      alert('Upload failed: ' + err.message);
+      notify('Upload failed: ' + err.message);
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';

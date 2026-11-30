@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import StaffAvatar from './StaffAvatar';
+import { askConfirm } from '../lib/dialogs';
 
 const OUTPUT = 600; // square pixels saved
 const VIEW = 260; // square pixels shown while cropping
@@ -99,7 +100,7 @@ export default function StaffPhotoEditor({ userId, name, email, onSaved }) {
   }
 
   async function removePhoto() {
-    if (!window.confirm('Remove your photo? Your initials will show instead.')) return;
+    if (!(await askConfirm('Remove your photo? Your initials will show instead.'))) return;
     setBusy(true); setError('');
     try {
       await saveProfile(null, savedBio);

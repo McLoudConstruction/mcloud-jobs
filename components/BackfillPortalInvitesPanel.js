@@ -1,6 +1,7 @@
 'use client';
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { askConfirm } from '../lib/dialogs';
 
 // Lets staff review, job by job, who hasn't activated a portal account yet
 // and choose exactly who to invite — never an all-or-nothing blast.
@@ -78,7 +79,7 @@ export default function BackfillPortalInvitesPanel() {
   async function sendSelected() {
     const toSend = (summary?.candidates || []).filter(c => selected.has(c.email));
     if (toSend.length === 0) return;
-    if (!confirm(`Send an activation invite to ${toSend.length} selected customer${toSend.length === 1 ? '' : 's'}?`)) return;
+    if (!(await askConfirm(`Send an activation invite to ${toSend.length} selected customer${toSend.length === 1 ? '' : 's'}?`))) return;
 
     setSendingBatch(true);
     const { data: { session } } = await supabase.auth.getSession();

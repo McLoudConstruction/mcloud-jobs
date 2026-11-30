@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { compressImage } from '../lib/imageCompress';
 import { aiFetch } from '../lib/aiFetch';
 import PhotoGallery from './PhotoGallery';
+import { askConfirm } from '../lib/dialogs';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -161,7 +162,7 @@ export default function UpdatesCard({ jobId, updates, onChanged, session, autoOp
       const { draft, photosUsed } = await aiFetch('/api/ai/draft-update', { jobId, notes: aiNotes, photoIds: selectedExisting.map(p => p.id) });
       const fields = ['work_completed', 'upcoming_work', 'issues_notes', 'next_steps'];
       const hasText = fields.some(f => (form[f] || '').trim());
-      if (hasText && !window.confirm('Replace what is already written in these fields with the AI draft?')) { setAiBusy(false); return; }
+      if (hasText && !(await askConfirm('Replace what is already written in these fields with the AI draft?'))) { setAiBusy(false); return; }
       setForm(prev => ({ ...prev, ...Object.fromEntries(fields.filter(f => draft[f]).map(f => [f, draft[f]])) }));
       setAiMsg(`Drafted${photosUsed ? ` from your notes and ${photosUsed} photo${photosUsed === 1 ? '' : 's'}` : ' from your notes'} — read it over and edit before you post.`);
     } catch (err) {
@@ -265,7 +266,7 @@ export default function UpdatesCard({ jobId, updates, onChanged, session, autoOp
   }
 
   async function removeUpdate(updateId) {
-    if (!confirm('Delete this update entry?')) return;
+    if (!(await askConfirm('Delete this update entry?'))) return;
     const { error } = await supabase.from('job_updates').delete().eq('id', updateId);
     if (error) { setError(error.message); return; }
     await onChanged?.();

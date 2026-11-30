@@ -39,6 +39,7 @@ const NAV_ITEMS = [
       { href: '/material-selections', label: 'Material Selections' },
       { href: '/reviews', label: 'Reviews' },
       { href: '/estimating/assemblies', label: 'Assemblies' },
+      { href: '/estimating/price-book', label: 'Price Book' },
       { href: '/floorplan', label: 'Sketch' },
     ],
   },

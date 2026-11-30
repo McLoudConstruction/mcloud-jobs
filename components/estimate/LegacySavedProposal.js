@@ -13,6 +13,7 @@ import { generatePdfBase64, downloadPdf } from '../../lib/generatePdf';
 import { projectNumber } from '../../lib/constants';
 import ProposalDocument from '../../components/ProposalDocument';
 import { jobHref } from '../../lib/links';
+import { notify } from '../../lib/dialogs';
 
 // Same document as /jobs/[id]/proposal, but for one specific saved
 // proposal instead of whichever one is currently Selected on the job —
@@ -70,7 +71,7 @@ export default function LegacySavedProposal() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -96,7 +97,7 @@ export default function LegacySavedProposal() {
           {isAdmin && (
             <button className="btn btn-sm" onClick={() => setModalOpen(true)}>{justSent ? '✓ Sent' : 'Send to Customer'}</button>
           )}
-          <ShareLinkButton kind="proposal" jobId={id} proposalId={proposal.id} customerName={job.customer_contact || job.customer_name} />
+          <ShareLinkButton kind="proposal" jobId={id} proposalId={proposal.id} customerName={job.customer_contact || job.customer_name} clientFirstName={job.client_first_name} />
         </div>
       </div>
 
@@ -131,7 +132,7 @@ export default function LegacySavedProposal() {
           setJustSent(true);
           // Follow up reminders key off the job, so mark it sent as well.
           await supabase.from('jobs').update({ proposal_sent_at: sentAt }).eq('id', id);
-          if (error) alert("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
+          if (error) notify("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
         }}
       />
     </div>

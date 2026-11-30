@@ -2,9 +2,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStaffAuth } from '../lib/staffAuthContext';
 import {
-  PROVIDERS, listComposeTemplates, fillTemplate, firstNameOf, openCompose,
+  PROVIDERS, listComposeTemplates, fillTemplate, openCompose,
   getSavedProvider, saveProvider, LONG_DRAFT_WARNING_LENGTH,
 } from '../lib/composeTemplates';
+import { greetName } from '../lib/names';
 
 // "Email" button with a template picker. Choosing a template opens a new
 // message in the person's own email provider with the recipient, subject and
@@ -24,7 +25,7 @@ const ITEM_STYLE = {
   background: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--panel-line)',
 };
 
-export default function SendEmailButton({ to, name = '', company = '', property = '', label = 'Email', small = true }) {
+export default function SendEmailButton({ to, name = '', firstName = '', company = '', property = '', label = 'Email', small = true }) {
   const { fullName } = useStaffAuth() || {};
   const [open, setOpen] = useState(false);
   const [templates, setTemplates] = useState(null);
@@ -74,7 +75,7 @@ export default function SendEmailButton({ to, name = '', company = '', property 
   if (!address) return null;
 
   const vars = {
-    first_name: firstNameOf(name),
+    first_name: greetName(firstName, name, ''),
     full_name: (name || '').trim(),
     company: (company || '').trim(),
     property: (property || '').trim(),

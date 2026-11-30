@@ -5,6 +5,7 @@ import { RECEIPT_CATEGORIES, JOB_COST_CATEGORIES, JOB_COST_CATEGORY_LABELS } fro
 import { compressImage } from '../lib/imageCompress';
 import { fmtMoney } from '../lib/format';
 import { authedFetch } from '../lib/aiFetch';
+import { askConfirm, notify } from '../lib/dialogs';
 
 const EMPTY_RECEIPT_FORM = { vendor_name: '', amount: '', receipt_date: new Date().toISOString().slice(0, 10), category: 'materials', payment_status: 'paid', notes: '' };
 const EMPTY_MANUAL_FORM = { category: 'materials', description: '', amount: '', cost_date: new Date().toISOString().slice(0, 10), status: 'actual' };
@@ -105,7 +106,7 @@ export default function ReceiptsCard({ jobId, autoOpen }) {
         setScanning(false);
       }
     } catch (err) {
-      alert('Upload failed: ' + err.message);
+      notify('Upload failed: ' + err.message);
     } finally {
       setUploading(false);
     }
@@ -186,7 +187,7 @@ export default function ReceiptsCard({ jobId, autoOpen }) {
   }
 
   async function deleteReceipt(receipt) {
-    if (!confirm('Delete this receipt? This also removes its linked job cost entry.')) return;
+    if (!(await askConfirm('Delete this receipt? This also removes its linked job cost entry.'))) return;
     if (receipt.storage_path) await supabase.storage.from('receipts').remove([receipt.storage_path]);
     await supabase.from('job_costs').delete().eq('receipt_id', receipt.id);
     const { error } = await supabase.from('receipts').delete().eq('id', receipt.id);
@@ -198,7 +199,7 @@ export default function ReceiptsCard({ jobId, autoOpen }) {
   }
 
   async function deleteManualCost(id) {
-    if (!confirm('Delete this cost entry?')) return;
+    if (!(await askConfirm('Delete this cost entry?'))) return;
     await supabase.from('job_costs').delete().eq('id', id);
     await loadAll();
   }
@@ -217,7 +218,7 @@ export default function ReceiptsCard({ jobId, autoOpen }) {
       if (updateError) throw updateError;
       await loadAll();
     } catch (err) {
-      alert('Failed to replace photo: ' + err.message);
+      notify('Failed to replace photo: ' + err.message);
     } finally {
       setReplacingId(null);
       e.target.value = '';

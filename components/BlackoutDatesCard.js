@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { applyBlackoutToSchedule } from '../lib/blackoutShift';
 import { fmtPunchDate } from '../lib/punch';
+import { askConfirm, askText } from '../lib/dialogs';
 
 const STATUS = {
   auto_applied: { label: 'Schedule moved automatically — review', color: '#a17c3f', bg: '#f7efdc' },
@@ -40,7 +41,7 @@ export default function BlackoutDatesCard({ jobId }) {
   }, [jobId, load]);
 
   async function approve(r) {
-    if (!window.confirm(`Move the schedule around ${fmtPunchDate(r.start_date)}${r.end_date !== r.start_date ? ' – ' + fmtPunchDate(r.end_date) : ''}? This shifts any phases that fall in that window.`)) return;
+    if (!(await askConfirm(`Move the schedule around ${fmtPunchDate(r.start_date)}${r.end_date !== r.start_date ? ' – ' + fmtPunchDate(r.end_date) : ''}? This shifts any phases that fall in that window.`))) return;
     setBusyId(r.id); setError(''); setMessage('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -56,7 +57,7 @@ export default function BlackoutDatesCard({ jobId }) {
   }
 
   async function decline(r) {
-    const reason = window.prompt('Why can\'t this be accommodated? The customer will see this note.');
+    const reason = (await askText('Why can\'t this be accommodated? The customer will see this note.'));
     if (!reason || !reason.trim()) return;
     setBusyId(r.id); setError(''); setMessage('');
     const { data: { session } } = await supabase.auth.getSession();

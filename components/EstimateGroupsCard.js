@@ -7,6 +7,7 @@ import ScopeBuilder from './ScopeBuilder';
 import { linesForSave } from '../lib/scopeItems';
 import { GENERAL_CONDITIONS_LABEL } from '../lib/estimateModel';
 import TradeBreakdownCard from './TradeBreakdownCard';
+import { askConfirm, askText } from '../lib/dialogs';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return '—';
@@ -59,7 +60,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
 
   async function addGroup() {
     if (isLocked) return;
-    const label = window.prompt('Name this Option (e.g. "Hall bathroom"):');
+    const label = (await askText('Name this Option (e.g. "Hall bathroom"):'));
     if (!label || !label.trim()) return;
     setBusy(true);
     setError('');
@@ -105,7 +106,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
   }
 
   async function deleteGroup(g) {
-    if (!window.confirm(`Delete "${g.label}"?`)) return;
+    if (!(await askConfirm(`Delete "${g.label}"?`))) return;
     setBusy(true);
     setError('');
     const { error: deleteError } = await supabase.from('estimate_groups').delete().eq('id', g.id);
@@ -129,7 +130,7 @@ const EstimateGroupsCard = forwardRef(function EstimateGroupsCard({ job, jobId }
   }
 
   async function unlock() {
-    if (!window.confirm('Unlock this estimate? The scope and price revert to what they were before the customer submitted, and the customer can pick again.')) return;
+    if (!(await askConfirm('Unlock this estimate? The scope and price revert to what they were before the customer submitted, and the customer can pick again.'))) return;
     setBusy(true);
     setError('');
     // Take out the alternate work that submit copied into the job (work

@@ -10,6 +10,7 @@ import EstimateGroupsCard from './EstimateGroupsCard';
 import { flagScheduleStale } from '../lib/scheduleStale';
 import ScopeLines from './ScopeLines';
 import { withLineIds, linesForSave, appendLines } from '../lib/scopeItems';
+import { askConfirm, askText, notify } from '../lib/dialogs';
 
 // The Scope card. Everything that adds to the estimate's scope lives in its
 // header, top right:
@@ -37,13 +38,13 @@ export default function ScopeCard({ job, jobId, onSave }) {
 
   async function saveTradeActions(tradeActions) {
     const { error } = await supabase.from('job_scope_actions').insert(tradeActions.map(a => ({ ...a, job_id: jobId })));
-    if (error) { alert('Failed to save the generated trade actions: ' + error.message); return; }
+    if (error) { notify('Failed to save the generated trade actions: ' + error.message); return; }
     await flagScheduleStale(jobId);
   }
 
   async function backToSingle() {
     if (isLocked) return;
-    if (!window.confirm('Go back to a single scope? Your Choices stay saved but the customer will no longer see them. The single scope becomes the estimate again.')) return;
+    if (!(await askConfirm('Go back to a single scope? Your Choices stay saved but the customer will no longer see them. The single scope becomes the estimate again.'))) return;
     await onSave({ estimate_mode: 'single' });
   }
 
@@ -52,7 +53,7 @@ export default function ScopeCard({ job, jobId, onSave }) {
 
     // Already using Choices: just add another one.
     if (mode === 'multi') {
-      const label = window.prompt('Name this Choice (e.g. "Choice C: Partial replacement"):');
+      const label = (await askText('Name this Choice (e.g. "Choice C: Partial replacement"):'));
       if (!label || !label.trim()) return;
       await optionsRef.current?.addOption(label.trim());
       return;
@@ -60,7 +61,7 @@ export default function ScopeCard({ job, jobId, onSave }) {
 
     // First Choice. The current scope becomes Choice A (unless Choices from an
     // earlier switch are still saved), then the new one is added.
-    const label = window.prompt('Name the new Choice (e.g. "Choice B: Full replacement").\n\nYour current scope becomes "Choice A" so the customer can pick between the two.');
+    const label = (await askText('Name the new Choice (e.g. "Choice B: Full replacement").\n\nYour current scope becomes "Choice A" so the customer can pick between the two.'));
     if (!label || !label.trim()) return;
     setBusy(true);
     try {
@@ -83,7 +84,7 @@ export default function ScopeCard({ job, jobId, onSave }) {
       if (insertError) throw insertError;
       await onSave({ estimate_mode: 'multi' });
     } catch (err) {
-      alert('Could not add the Choice: ' + err.message);
+      notify('Could not add the Choice: ' + err.message);
     } finally {
       setBusy(false);
     }

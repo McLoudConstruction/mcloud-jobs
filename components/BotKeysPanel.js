@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { askConfirm } from '../lib/dialogs';
 
 // Settings > Bots (owner only). Create, list and revoke the keys that outside
 // bots use to reach the sales side of the platform, and see what they did.
@@ -106,7 +107,7 @@ export default function BotKeysPanel() {
   }
 
   async function handleRevoke(k) {
-    if (!confirm(`Revoke "${k.name}"? That bot stops working immediately. This cannot be undone, but you can make a new key.`)) return;
+    if (!(await askConfirm(`Revoke "${k.name}"? That bot stops working immediately. This cannot be undone, but you can make a new key.`))) return;
     setError('');
     const { error: revokeError } = await supabase.rpc('bot_key_revoke', { p_id: k.id });
     if (revokeError) { setError(revokeError.message); return; }

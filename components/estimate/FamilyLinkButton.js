@@ -3,6 +3,7 @@
 // pick, approve, sign or pay.
 import { useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import { askConfirm } from '../../lib/dialogs';
 
 export default function FamilyLinkButton({ jobId, proposalId }) {
   const [open, setOpen] = useState(false);
@@ -47,7 +48,7 @@ export default function FamilyLinkButton({ jobId, proposalId }) {
               <input className="cx-input" readOnly value={link.url} aria-label="Family link" onFocus={e => e.target.select()} />
               <div className="cx-row">
                 <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={share}>Send link</button>
-                <button type="button" className="cx-btn cx-btn-small" disabled={busy} onClick={() => { if (window.confirm('Turn this link off? Anyone who has it will lose access.')) run({ revoke: true }, () => { setLink(null); setOpen(false); }); }}>Turn off</button>
+                <button type="button" className="cx-btn cx-btn-small" disabled={busy} onClick={async () => { if ((await askConfirm('Turn this link off? Anyone who has it will lose access.'))) run({ revoke: true }, () => { setLink(null); setOpen(false); }); }}>Turn off</button>
               </div>
             </>
           )}

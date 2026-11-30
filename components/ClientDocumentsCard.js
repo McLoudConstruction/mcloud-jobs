@@ -7,6 +7,7 @@ import { useSettings } from '../lib/useSettings';
 import PaymentTermsEditor from './PaymentTermsEditor';
 import { normalizeTerms, FALLBACK_TERMS, DEFAULT_VALID_DAYS } from '../lib/paymentTerms';
 import { warrantyText, COMPANY_DEFAULTS } from '../lib/companyProfile';
+import { askConfirm } from '../lib/dialogs';
 
 const FIELDS = ['company_phone', 'company_email', 'company_address', 'company_website', 'welcome_video_url', 'estimate_warranty_text'];
 
@@ -131,7 +132,7 @@ function SnippetsCard() {
         <div key={r.id} className="list-row" style={{ flexWrap: 'wrap' }}>
           <input defaultValue={r.title} aria-label="Name" style={{ width: 180, flex: 'none' }} onBlur={e => { if (e.target.value.trim() && e.target.value !== r.title) run(supabase.from('estimate_snippets').update({ title: e.target.value.trim(), updated_at: new Date().toISOString() }).eq('id', r.id)); }} />
           <textarea defaultValue={r.body} aria-label="Sentence" onBlur={e => { if (e.target.value.trim() && e.target.value !== r.body) run(supabase.from('estimate_snippets').update({ body: e.target.value.trim(), updated_at: new Date().toISOString() }).eq('id', r.id)); }} />
-          <button type="button" className="row-remove" aria-label="Delete sentence" onClick={() => { if (window.confirm(`Delete "${r.title}"?`)) run(supabase.from('estimate_snippets').delete().eq('id', r.id)); }}>×</button>
+          <button type="button" className="row-remove" aria-label="Delete sentence" onClick={async () => { if ((await askConfirm(`Delete "${r.title}"?`))) run(supabase.from('estimate_snippets').delete().eq('id', r.id)); }}>×</button>
         </div>
       ))}
       {error && <div className="error-text">{error}</div>}

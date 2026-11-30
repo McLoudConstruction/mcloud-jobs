@@ -6,6 +6,7 @@ import {
   docTypeLabel, fmtComplianceDate, fmtDaysLeft, safeFileName, openStorageDoc,
   COMPLIANCE_FILE_ACCEPT, checkComplianceFile,
 } from '../lib/compliance';
+import { askText } from '../lib/dialogs';
 
 const BUCKET = 'subcontractor-docs';
 const EMPTY_UPLOAD = { doc_type: 'coi_gl', file: null, expires_at: '', carrier: '', policy_number: '', coverage_amount: '' };
@@ -126,7 +127,7 @@ export default function ComplianceVaultPanel({ companyId, onChanged, onViewDoc }
     setError('');
     let reason = null;
     if (!approve) {
-      reason = window.prompt('Why is this being rejected? The subcontractor will see this.');
+      reason = (await askText('Why is this being rejected? The subcontractor will see this.'));
       if (!reason || !reason.trim()) return;
     }
     const ed = editFor(doc);

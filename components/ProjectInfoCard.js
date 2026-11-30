@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { phaseForStage, COMMERCIAL_JOB_TYPES } from '../lib/constants';
 import { aiFetch } from '../lib/aiFetch';
+import { askConfirm } from '../lib/dialogs';
 
 export default function ProjectInfoCard({ job, onSave, onNavigate }) {
   const [form, setForm] = useState({
@@ -21,7 +22,7 @@ export default function ProjectInfoCard({ job, onSave, onNavigate }) {
 
   // Fills the description from the saved scope of work. Draft only — edit, then save.
   async function draftDescription() {
-    if (form.description.trim() && !window.confirm('Replace the current description with an AI draft?')) return;
+    if (form.description.trim() && !(await askConfirm('Replace the current description with an AI draft?'))) return;
     setAiBusy(true);
     setAiError('');
     try {

@@ -1,6 +1,7 @@
 'use client';
 // PDF makers are loaded only when asked for.
 import { saveBytes } from '../estimate/pdfActions';
+import { notify } from '../../lib/dialogs';
 
 const KINDS = { invoice: ['renderInvoicePdf', 'invoicePdfName'], receipt: ['renderReceiptPdf', 'receiptPdfName'], changeOrder: ['renderChangeOrderPdf', 'changeOrderPdfName'] };
 
@@ -15,7 +16,7 @@ export async function downloadBillingPdf(kind, data) {
     const { bytes, name } = await make(kind, data);
     saveBytes(bytes, name);
   } catch (err) {
-    alert(`The PDF could not be made: ${err.message}`);
+    notify(`The PDF could not be made: ${err.message}`);
   }
 }
 

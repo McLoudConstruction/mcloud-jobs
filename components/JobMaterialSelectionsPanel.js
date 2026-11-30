@@ -6,6 +6,8 @@ import MaterialOptionCard from './MaterialOptionCard';
 import MaterialSelectionWizard from './MaterialSelectionWizard';
 import PopupModal from './PopupModal';
 import { authedFetch } from '../lib/aiFetch';
+import { askConfirm, notify } from '../lib/dialogs';
+import { jobGreeting } from '../lib/names';
 
 const STATUS_LABELS = { draft: 'Draft', sent: 'Awaiting Customer', approved: 'Approved' };
 
@@ -83,7 +85,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
 
     const { error } = await supabase.from('material_selections').update({ status: 'sent', sent_at: new Date().toISOString() }).in('id', ids);
     if (error) {
-      alert('Failed to issue the selected sheets: ' + error.message);
+      notify('Failed to issue the selected sheets: ' + error.message);
       setIssuing(false);
       return;
     }
@@ -108,7 +110,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accessToken: session?.access_token, email: recipient, customerName: job?.customer_name, jobId }),
       }).catch(() => {});
-      const { subject, html, text } = buildDocEmail({ customerName: job?.customer_name, docType: 'material selection' });
+      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job), docType: 'material selection' });
       await authedFetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -126,7 +128,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
   async function deleteSelected() {
     const ids = Array.from(checkedIds);
     if (ids.length === 0) return;
-    if (!confirm(`Delete ${ids.length} selection sheet${ids.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Delete ${ids.length} selection sheet${ids.length === 1 ? '' : 's'}? This cannot be undone.`))) return;
     setDeleting(true);
 
     // Remove any uploaded option photos from storage before deleting the
@@ -139,7 +141,7 @@ export default function JobMaterialSelectionsPanel({ jobId, job, section }) {
     const { error } = await supabase.from('material_selections').delete().in('id', ids);
     setDeleting(false);
     if (error) {
-      alert('Failed to delete: ' + error.message);
+      notify('Failed to delete: ' + error.message);
       return;
     }
     setCheckedIds(new Set());

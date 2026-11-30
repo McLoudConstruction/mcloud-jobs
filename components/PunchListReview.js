@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import PunchPhotos from './PunchPhotos';
 import { PUNCH_STATUS, fmtPunchDate } from '../lib/punch';
+import { askConfirm } from '../lib/dialogs';
 
 const CUSTOMER_STATUS_LABEL = {
   open: 'Scheduled to be fixed', in_progress: 'Being worked on', resolved: 'Marked complete — please confirm', verified: 'Confirmed complete', declined: 'Not added',
@@ -113,7 +114,7 @@ export default function PunchListReview({ job }) {
             <PunchPhotos item={i} canAdd={canEdit} />
             {canEdit && (
               <div style={{ marginTop: 6 }}>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => window.confirm('Remove this item?') && rpc('customer_remove_punch_item', { target_item_id: i.id })}>Remove</button>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={async () => (await askConfirm('Remove this item?')) && rpc('customer_remove_punch_item', { target_item_id: i.id })}>Remove</button>
               </div>
             )}
             {list.status === 'final' && i.status === 'resolved' && (

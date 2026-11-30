@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { aiFetch } from '../lib/aiFetch';
+import { askConfirm } from '../lib/dialogs';
 
 function fmtMsgDate(v) {
   if (!v) return '';
@@ -31,7 +32,7 @@ export default function JobMessagesCard({ jobId, job }) {
   }, [jobId, load]);
 
   async function draftReply() {
-    if (reply.trim() && !window.confirm('Replace what you have typed with an AI draft?')) return;
+    if (reply.trim() && !(await askConfirm('Replace what you have typed with an AI draft?'))) return;
     setDrafting(true);
     setSendError('');
     try {

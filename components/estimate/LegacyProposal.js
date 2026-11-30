@@ -18,6 +18,7 @@ import EstimateGroupsPicker from '../../components/EstimateGroupsPicker';
 import EstimateAlternatesList from '../../components/EstimateAlternatesList';
 import useEstimateGroupsPicker from '../../lib/useEstimateGroupsPicker';
 import { jobHref } from '../../lib/links';
+import { notify } from '../../lib/dialogs';
 
 const STANDARD_EXCLUSIONS = [
   'A deposit of 50% of the total project investment is due up front before work begins, with the remaining balance due per the agreed payment schedule.',
@@ -75,7 +76,7 @@ export default function LegacyProposal() {
       const base64 = await generatePdfBase64('doc-preview', filename);
       downloadPdf(base64, filename);
     } catch (err) {
-      alert('Failed to generate PDF: ' + err.message);
+      notify('Failed to generate PDF: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -145,7 +146,7 @@ export default function LegacyProposal() {
           {session?.user?.app_metadata?.role === 'admin' && (
             <button className="btn btn-sm" onClick={() => setModalOpen(true)}>{justSent ? '✓ Sent' : 'Send to Customer'}</button>
           )}
-          <ShareLinkButton kind="proposal" jobId={id} customerName={job.customer_contact || job.customer_name} />
+          <ShareLinkButton kind="proposal" jobId={id} customerName={job.customer_contact || job.customer_name} clientFirstName={job.client_first_name} />
           {!job.contract_finalized_at && (
             <Link href={contractPathFor(job)} className="btn btn-primary btn-sm">Sign the Contract →</Link>
           )}
@@ -199,7 +200,7 @@ export default function LegacyProposal() {
           const { error } = await supabase.from('jobs').update({ proposal_sent_at: sentAt }).eq('id', id);
           setJob(prev => prev ? { ...prev, proposal_sent_at: sentAt } : prev);
           setJustSent(true);
-          if (error) alert("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
+          if (error) notify("The email sent, but recording it as sent didn't save: " + error.message + ". If you reload this page, it may look unsent — that's just this tracking flag, not the email itself.");
         }}
       />
     </div>

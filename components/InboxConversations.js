@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { authedFetch } from '../lib/aiFetch';
+import { askConfirm } from '../lib/dialogs';
 
 // The Inbox: one flat list of conversations, styled like Apple's Messages.
 // Every communication the platform sends on a job files here —
@@ -266,7 +267,7 @@ export default function InboxConversations({ session, jobId = null, job: scopedJ
     const ids = selected.msgs.map(m => m.id);
     const count = ids.length;
     const shared = selected.channel === 'portal' ? ' The customer will no longer see them in their portal.' : selected.channel === 'sub' ? ' The subcontractor will no longer see them in their portal.' : '';
-    if (!confirm(`Delete this conversation? ${count === 1 ? 'The 1 message in it' : `All ${count} messages in it`} will be permanently deleted.${shared} This cannot be undone.`)) return;
+    if (!(await askConfirm(`Delete this conversation? ${count === 1 ? 'The 1 message in it' : `All ${count} messages in it`} will be permanently deleted.${shared} This cannot be undone.`))) return;
     setDeleting(true);
     setError('');
     // select('id') returns the rows actually removed, so a delete that RLS

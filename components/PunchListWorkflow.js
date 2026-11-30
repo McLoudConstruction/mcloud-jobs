@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { fmtPunchDate } from '../lib/punch';
+import { askConfirm } from '../lib/dialogs';
 
 const STEPS = [
   { key: 'draft', label: 'Draft' },
@@ -94,7 +95,7 @@ export default function PunchListWorkflow({ jobId }) {
           <div style={{ marginBottom: 8 }}>Build the list below (photos help), then publish it so the customer can review it and add anything we missed.</div>
           <div className="section-actions">
             <button type="button" className="btn btn-primary btn-sm" disabled={busy || total === 0} onClick={() => run('punch_list_publish_to_customer', args, 'Published — the customer has been notified to review it.')}>Publish for customer review</button>
-            <button type="button" className="btn btn-sm" disabled={busy || total === 0} onClick={() => window.confirm('Skip the customer\'s review and publish the final list now?') && run('punch_list_publish_final', args, 'Final list published to the customer and subcontractors.')}>Skip review — publish final</button>
+            <button type="button" className="btn btn-sm" disabled={busy || total === 0} onClick={async () => (await askConfirm('Skip the customer\'s review and publish the final list now?')) && run('punch_list_publish_final', args, 'Final list published to the customer and subcontractors.')}>Skip review — publish final</button>
           </div>
         </div>
       )}
@@ -104,7 +105,7 @@ export default function PunchListWorkflow({ jobId }) {
           <div style={{ marginBottom: 8 }}>Waiting on the customer — published {fmtPunchDate(list.published_to_customer_at)}. Anything they add appears below marked <b>needs review</b>. Once they submit, it comes back to you.</div>
           <div className="section-actions">
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run('punch_list_reopen', args, 'Pulled back to draft.')}>Pull back to draft</button>
-            <button type="button" className="btn btn-sm" disabled={busy || pending > 0} onClick={() => window.confirm('Publish the final list without waiting for the customer to submit?') && run('punch_list_publish_final', args, 'Final list published to the customer and subcontractors.')}>Publish final anyway</button>
+            <button type="button" className="btn btn-sm" disabled={busy || pending > 0} onClick={async () => (await askConfirm('Publish the final list without waiting for the customer to submit?')) && run('punch_list_publish_final', args, 'Final list published to the customer and subcontractors.')}>Publish final anyway</button>
           </div>
         </div>
       )}
@@ -136,7 +137,7 @@ export default function PunchListWorkflow({ jobId }) {
           <div className="section-actions">
             {!list.sent_to_subs_at && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => run('punch_list_send_to_subs', args, d => `Sent to the subs — they should schedule by ${fmtPunchDate(d)}.`)}>Send to subs for scheduling</button>}
             {list.sent_to_subs_at && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run('punch_list_send_to_subs', args, d => `Reminder sent — schedule by ${fmtPunchDate(d)}.`)}>Send again</button>}
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => window.confirm('Pull the list back to draft? The customer and subs will be able to see it change.') && run('punch_list_reopen', args, 'Pulled back to draft.')}>Reopen list</button>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={async () => (await askConfirm('Pull the list back to draft? The customer and subs will be able to see it change.')) && run('punch_list_reopen', args, 'Pulled back to draft.')}>Reopen list</button>
           </div>
         </div>
       )}

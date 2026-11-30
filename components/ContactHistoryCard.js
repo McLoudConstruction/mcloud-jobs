@@ -4,6 +4,7 @@ import {
   MIGRATION_HINT, loadContactHistory, saveHistoryEntry, deleteHistoryEntry,
   dateToMonth, formatRange, jobTitle,
 } from '../lib/contactHistory';
+import { askConfirm } from '../lib/dialogs';
 
 // Where this person has worked before, newest first, on the Overview tab of the Person popup.
 //
@@ -86,7 +87,7 @@ export default function ContactHistoryCard({ contactId, canEdit, current, reload
   }
 
   async function remove(entry) {
-    if (!confirm(`Remove ${jobTitle(entry)} from this person's history?`)) return;
+    if (!(await askConfirm(`Remove ${jobTitle(entry)} from this person's history?`))) return;
     setBusy(true); setError('');
     const res = await deleteHistoryEntry(entry.id);
     setBusy(false);

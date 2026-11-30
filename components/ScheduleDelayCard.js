@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { delayAnchor, followerCandidates, applyCascade } from '../lib/scheduleCascade';
+import { askConfirm } from '../lib/dialogs';
 
 const CATEGORIES = [
   { key: 'weather', label: 'Weather' },
@@ -84,7 +85,7 @@ export default function ScheduleDelayCard({ jobId, job }) {
     const publishedAffected = preview.filter(p => p.status !== 'draft').length;
     const msg = `Delay ${delayed.label} by ${workdays} working day${workdays === 1 ? '' : 's'}${preview.length > 1 ? ` and move ${preview.length - 1} following phase${preview.length === 2 ? '' : 's'}` : ' (nothing after it moves)'}?` +
       `${form.notify_customer ? '\n• The customer will be notified.' : ''}${form.notify_subs ? '\n• Subs with an issued/accepted work order will be notified.' : ''}`;
-    if (!window.confirm(msg)) return;
+    if (!(await askConfirm(msg))) return;
     setBusy(true);
     try {
       const results = await Promise.all(preview.map(p => supabase.from('job_phases').update({

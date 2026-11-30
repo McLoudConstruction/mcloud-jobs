@@ -7,6 +7,8 @@ import { reviewUrl, holdLabel, REVIEW_STATUS, starText, CATEGORY_LABELS } from '
 import { appHref } from '../lib/links';
 import { fmtDateShort as fmt } from '../lib/format';
 import { authedFetch } from '../lib/aiFetch';
+import { askText } from '../lib/dialogs';
+import { jobGreeting } from '../lib/names';
 
 // Per-job view of the private review request (migration 138): what state it's
 // in, why it's waiting, the customer's answer once it arrives, and the manual
@@ -33,7 +35,7 @@ export default function ReviewRequestCard({ job, onSave }) {
   async function sendEmail(token, remind = false) {
     const to = job.billing_email || job.customer_email || '';
     if (!to) throw new Error('Add a contact email on the Customer tab before sending.');
-    const { subject, html, text } = buildReviewInviteEmail({ customerName: job.customer_name, reviewUrl: reviewUrl(token), projectLabel: job.job_type, reminder: remind });
+    const { subject, html, text } = buildReviewInviteEmail({ customerName: jobGreeting(job), reviewUrl: reviewUrl(token), projectLabel: job.job_type, reminder: remind });
     const { data: { session } } = await supabase.auth.getSession();
     const res = await authedFetch('/api/send-email', {
       method: 'POST',
@@ -73,7 +75,7 @@ export default function ReviewRequestCard({ job, onSave }) {
   }
 
   async function skip() {
-    const why = window.prompt('Why skip the review request for this project? (saved with the project)', '');
+    const why = (await askText('Why skip the review request for this project? (saved with the project)', ''));
     if (why === null) return;
     setBusy(true); setResult('');
     try {

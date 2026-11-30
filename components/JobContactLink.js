@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { personOfJob, setJobContact, MIGRATION_HINT } from '../lib/jobContact';
 import { searchPeople } from '../lib/contactProperties';
+import { askConfirm } from '../lib/dialogs';
 
 // "Linked contact" on a job's Customer card (migration 173): the person in People this job belongs to.
 //
@@ -53,7 +54,7 @@ export default function JobContactLink({ jobId }) {
   }
 
   async function unlink() {
-    if (!confirm('Unlink this contact from the job? The job and the contact are not changed.')) return;
+    if (!(await askConfirm('Unlink this contact from the job? The job and the contact are not changed.'))) return;
     setBusy(true); setError('');
     const res = await setJobContact(jobId, null);
     setBusy(false);

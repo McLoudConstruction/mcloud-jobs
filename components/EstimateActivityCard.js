@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { summarizeEngagement, secondsLabel, VIEWER_LABELS } from '../lib/engagement';
 import { formatMoney } from '../lib/paymentTerms';
+import { askText } from '../lib/dialogs';
 
 const when = v => (v ? new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -31,7 +32,7 @@ export default function EstimateActivityCard({ job, jobId, onChanged }) {
   if (!approvals.length && !events.length && !waiting) return null;
 
   async function voidApproval() {
-    const reason = window.prompt('Why is this approval being voided? This is kept on record, and unpaid invoices it created are removed.');
+    const reason = (await askText('Why is this approval being voided? This is kept on record, and unpaid invoices it created are removed.'));
     if (!reason || !reason.trim()) return;
     setBusy(true);
     setError('');

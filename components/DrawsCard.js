@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { fmtMoney } from '../lib/format';
+import { askConfirm } from '../lib/dialogs';
 
 const STATUS_LABELS = { not_sent: 'Not Sent', sent: 'Sent', paid: 'Paid' };
 const EMPTY_FORM = { description: '', amount: '' };
@@ -57,7 +58,7 @@ export default function DrawsCard({ jobId, autoOpen }) {
   }
 
   async function deleteDraw(d) {
-    if (!confirm('Delete this invoice? This cannot be undone.')) return;
+    if (!(await askConfirm('Delete this invoice? This cannot be undone.'))) return;
     const { error: deleteError } = await supabase.from('invoices').delete().eq('id', d.id);
     if (deleteError) { setError(deleteError.message); return; }
     await loadDraws();

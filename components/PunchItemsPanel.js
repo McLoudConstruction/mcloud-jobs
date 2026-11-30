@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import PunchPhotos from './PunchPhotos';
 import { uploadPunchPhotoFile } from '../lib/punchPhotos';
 import { PUNCH_STATUS, PUNCH_STATUS_ORDER, PUNCH_OPEN_STATUSES, fmtPunchDate } from '../lib/punch';
+import { askConfirm, askText } from '../lib/dialogs';
 
 const EMPTY = { title: '', description: '', location: '', assigned_company_id: '', due_date: '', priority: 'normal', customer_visible: false };
 
@@ -78,7 +79,7 @@ export default function PunchItemsPanel({ jobId, kind, onChanged, autoOpen }) {
 
   async function setStatus(item, status) {
     if (status === 'declined') {
-      const reason = window.prompt('Why is this claim not covered? The customer will see this.');
+      const reason = (await askText('Why is this claim not covered? The customer will see this.'));
       if (!reason || !reason.trim()) return;
       await patch(item, { status, declined_reason: reason.trim() });
       return;
@@ -91,13 +92,13 @@ export default function PunchItemsPanel({ jobId, kind, onChanged, autoOpen }) {
   }
 
   async function declineAddition(item) {
-    const reason = window.prompt('Why isn\'t this being added to the list? The customer will see this.');
+    const reason = (await askText('Why isn\'t this being added to the list? The customer will see this.'));
     if (!reason || !reason.trim()) return;
     await patch(item, { status: 'declined', declined_reason: reason.trim(), review_state: 'approved' });
   }
 
   async function remove(item) {
-    if (!window.confirm('Delete this item and its photos?')) return;
+    if (!(await askConfirm('Delete this item and its photos?'))) return;
     const { error: err } = await supabase.from('punch_items').delete().eq('id', item.id);
     if (err) setError(err.message); else load();
   }

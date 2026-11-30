@@ -5,6 +5,7 @@ import { RFP_STATUS_LABELS } from '../lib/constants';
 import { buildRfpEmail } from '../lib/emailTemplates';
 import PopupModal from './PopupModal';
 import { authedFetch } from '../lib/aiFetch';
+import { askConfirm, notify } from '../lib/dialogs';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -48,12 +49,12 @@ export default function JobRfpsPanel({ open, onClose, jobId, session, projectAdd
   async function handleRemove(e, rfpId) {
     e.preventDefault();
     e.stopPropagation();
-    if (!confirm('Remove this RFP? Subs who were sent it will lose access, and this cannot be undone.')) return;
+    if (!(await askConfirm('Remove this RFP? Subs who were sent it will lose access, and this cannot be undone.'))) return;
     setRemovingId(rfpId);
     const { error } = await supabase.from('rfps').delete().eq('id', rfpId);
     setRemovingId(null);
     if (error) {
-      alert(`Failed to remove RFP: ${error.message}`);
+      notify(`Failed to remove RFP: ${error.message}`);
       return;
     }
     load();

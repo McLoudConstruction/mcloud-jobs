@@ -25,6 +25,7 @@ import useEngagement from './useEngagement';
 import BookCall from './BookCall';
 import { SITE_URL } from '../../lib/brand/email';
 import { useSignedInComments } from './useComments';
+import { notify } from '../../lib/dialogs';
 
 export default function EstimatePage({ jobId, proposalId = null }) {
   const { session, loading: authLoading } = useDocumentAuth();
@@ -71,7 +72,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
 
   async function download() {
     setDownloading(true);
-    try { tracking.onDownload(); await downloadEstimatePdf(doc); } catch (err) { alert(`The PDF could not be made: ${err.message}`); } finally { setDownloading(false); }
+    try { tracking.onDownload(); await downloadEstimatePdf(doc); } catch (err) { notify(`The PDF could not be made: ${err.message}`); } finally { setDownloading(false); }
   }
 
   async function recordSent() {
@@ -81,7 +82,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
     // Follow up reminders key off the job, so it is marked sent as well.
     const { error } = await supabase.from('jobs').update({ proposal_sent_at: sentAt }).eq('id', jobId);
     setJustSent(true);
-    if (failed || error) alert(`The email sent, but recording it as sent did not save: ${(failed || error).message}`);
+    if (failed || error) notify(`The email sent, but recording it as sent did not save: ${(failed || error).message}`);
     estimate.reload();
   }
 
@@ -94,7 +95,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
         <>
           <button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>
           {isAdmin && <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>}
-          <ShareLinkButton kind="proposal" jobId={jobId} proposalId={proposalId || undefined} customerName={job.customer_contact || job.customer_name} className="cx-btn cx-btn-small" />
+          <ShareLinkButton kind="proposal" jobId={jobId} proposalId={proposalId || undefined} customerName={job.customer_contact || job.customer_name} clientFirstName={job.client_first_name} className="cx-btn cx-btn-small" />
         </>
       )}
     >

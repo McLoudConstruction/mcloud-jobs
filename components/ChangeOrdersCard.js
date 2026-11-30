@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import Link from 'next/link';
 import { CHANGE_ORDER_REASON_CATEGORIES } from '../lib/constants';
 import { aiFetch } from '../lib/aiFetch';
+import { askConfirm } from '../lib/dialogs';
 
 const REASON_CATEGORY_KEYS = Object.keys(CHANGE_ORDER_REASON_CATEGORIES);
 const EMPTY_FORM = { description: '', amount: '', co_date: new Date().toISOString().slice(0, 10), reason_category: '', reason: '' };
@@ -103,7 +104,7 @@ export default function ChangeOrdersCard({ jobId, changeOrders, onChanged, autoO
   }
 
   async function removeCo(coId) {
-    if (!confirm('Delete this change order?')) return;
+    if (!(await askConfirm('Delete this change order?'))) return;
     const { error: deleteError } = await supabase.from('change_orders').delete().eq('id', coId);
     if (deleteError) {
       setError(deleteError.message);

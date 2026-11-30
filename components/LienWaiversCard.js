@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { WAIVER_TYPES, WAIVER_TYPE_LABELS, WAIVER_STATUS } from '../lib/lienWaivers';
 import { fmtMoney } from '../lib/format';
+import { askConfirm, askText, notify } from '../lib/dialogs';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -107,14 +108,14 @@ export default function LienWaiversCard({ jobId, job, onChanged, autoOpen }) {
   }
 
   async function voidWaiver(w) {
-    if (!confirm('Void this waiver? A signed waiver that is voided no longer counts as being on file. Its wording cannot be edited — request a new one if the terms were wrong.')) return;
+    if (!(await askConfirm('Void this waiver? A signed waiver that is voided no longer counts as being on file. Its wording cannot be edited — request a new one if the terms were wrong.'))) return;
     const { error: err } = await supabase.from('lien_waivers').update({ status: 'void' }).eq('id', w.id);
     if (err) { setError(err.message); return; }
     load();
   }
 
   async function markReceivedOnPaper(w) {
-    const note = prompt('Note where the paper waiver is filed (e.g. "scanned into Documents"):');
+    const note = (await askText('Note where the paper waiver is filed (e.g. "scanned into Documents"):'));
     if (note === null) return;
     const { error: err } = await supabase.from('lien_waivers').update({ status: 'waived', notes: note.trim() || 'Received on paper' }).eq('id', w.id);
     if (err) { setError(err.message); return; }
@@ -128,7 +129,7 @@ export default function LienWaiversCard({ jobId, job, onChanged, autoOpen }) {
       link_path: '/sub-portal/waivers', source_id: w.id,
     });
     if (err) { setError(err.message); return; }
-    alert('Reminder sent.');
+    notify('Reminder sent.');
   }
 
   const subWaivers = waivers.filter(w => w.direction === 'from_sub');

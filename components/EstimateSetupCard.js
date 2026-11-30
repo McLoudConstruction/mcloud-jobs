@@ -17,6 +17,7 @@ import { KIT_CATEGORIES, categoryLabel, suggestCategory } from '../lib/kits';
 import { templateName } from '../lib/assemblies';
 import { applyKit, duplicateEstimate, saveAsKit, migrationHint } from '../lib/estimateActions';
 import { appHref } from '../lib/links';
+import { askConfirm } from '../lib/dialogs';
 
 export default function EstimateSetupCard({ job, jobId, onSave, onApplied }) {
   const { settings } = useSettings();
@@ -317,7 +318,7 @@ function CopyDialog({ job, jobId, onClose, onDone }) {
   }, [term, jobId, job.project_type]);
 
   async function copy(source) {
-    if (!window.confirm(`Copy the estimate from ${source.customer_name || 'that job'}? Their name, address, photos and signatures are not copied. Check every price before sending.`)) return;
+    if (!(await askConfirm(`Copy the estimate from ${source.customer_name || 'that job'}? Their name, address, photos and signatures are not copied. Check every price before sending.`))) return;
     setBusy(true); setError('');
     try {
       await duplicateEstimate(source.id, jobId);

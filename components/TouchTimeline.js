@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import LogTouchButton from './LogTouchButton';
 import { useStaffAuth } from '../lib/staffAuthContext';
+import { askConfirm } from '../lib/dialogs';
 
 // Every time a Person, Property or Company was contacted, newest first.
 //
@@ -131,7 +132,7 @@ function Row({ item, kind, recordId, isOwner, onChanged }) {
   }
 
   async function remove() {
-    if (!confirm('Delete this touch? It comes off the history. The stage and next step on the record are not changed. A copy is kept in the audit log.')) return;
+    if (!(await askConfirm('Delete this touch? It comes off the history. The stage and next step on the record are not changed. A copy is kept in the audit log.'))) return;
     setBusy(true);
     const { data, error: rpcError } = await supabase.rpc('crm_delete_touch', { p_touch_id: item.id });
     setBusy(false);

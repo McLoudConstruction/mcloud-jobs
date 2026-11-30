@@ -5,6 +5,7 @@ import {
   MERGE_FIELDS, PROVIDERS, listComposeTemplates, fillTemplate, buildComposeUrl,
   getSavedProvider, saveProvider,
 } from '../lib/composeTemplates';
+import { askConfirm } from '../lib/dialogs';
 
 // Settings editor for the saved email templates behind the Email button.
 // Add, edit, reorder and delete templates. Use merge fields like
@@ -93,7 +94,7 @@ export default function EmailTemplatesCard() {
   }
 
   async function remove(t) {
-    if (!window.confirm(`Delete the template "${t.name}"?`)) return;
+    if (!(await askConfirm(`Delete the template "${t.name}"?`))) return;
     setBusy(true); setError(''); setMsg('');
     const { error: err } = await supabase.from('email_compose_templates').delete().eq('id', t.id);
     setBusy(false);

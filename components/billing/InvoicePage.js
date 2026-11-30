@@ -13,6 +13,7 @@ import DocBackLink from '../DocBackLink';
 import SendDocModal from '../SendDocModal';
 import PaymentFlow from '../PaymentFlow';
 import { downloadBillingPdf, billingPdfBase64 } from './pdfActions';
+import { notify } from '../../lib/dialogs';
 
 export default function InvoicePage({ jobId, invoiceId = null }) {
   const { session, loading } = useDocumentAuth();
@@ -66,7 +67,7 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
       ({ error: failed } = await supabase.from('job_financials').update({ invoice_status: 'sent' }).eq('job_id', jobId));
       if (!failed && !job.invoiced_at) ({ error: failed } = await supabase.from('jobs').update({ invoiced_at: new Date().toISOString() }).eq('id', jobId));
     }
-    if (failed) alert(`The email sent, but recording it as sent did not save: ${failed.message}`);
+    if (failed) notify(`The email sent, but recording it as sent did not save: ${failed.message}`);
     load();
   }
 
@@ -82,7 +83,7 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
       if (!res.ok) throw new Error(body.error || 'Sync failed.');
       load();
     } catch (err) {
-      alert(`QuickBooks sync failed: ${err.message}`);
+      notify(`QuickBooks sync failed: ${err.message}`);
     } finally {
       setSyncing(false);
     }

@@ -5,6 +5,7 @@ import { generatePdfBase64 } from '../lib/generatePdf';
 import { buildDocEmail } from '../lib/emailTemplates';
 import { supabase } from '../lib/supabaseClient';
 import { authedFetch } from '../lib/aiFetch';
+import { jobGreeting } from '../lib/names';
 
 export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl }) {
   const [email, setEmail] = useState(defaultEmail || '');
@@ -95,7 +96,8 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
       }
 
       setResult({ ok: true, message: 'Sending…' });
-      const { subject, html, text } = buildDocEmail({ customerName, docType, url: documentUrl });
+      const { data: job } = jobId ? await supabase.from('jobs').select('*').eq('id', jobId).maybeSingle() : { data: null };
+      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url: documentUrl });
       const recipients = [email, ...notifyList].filter(Boolean).join(', ');
 
       const res = await authedFetch('/api/send-email', {

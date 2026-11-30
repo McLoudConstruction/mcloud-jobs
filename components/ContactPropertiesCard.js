@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   propertiesOfContact, searchProperties, linkContactToProperty, unlinkContactFromProperty,
 } from '../lib/contactProperties';
+import { askConfirm } from '../lib/dialogs';
 
 // Every property one person is linked to. Shown on the Person popup.
 //
@@ -64,7 +65,7 @@ export default function ContactPropertiesCard({ contactId, canEdit, onChanged })
     const note = link.isMain && extra
       ? ' Their next property becomes the main one.'
       : '';
-    if (!confirm(`Remove this person from ${link.name}? They stay in People and keep their other properties.${note}`)) return;
+    if (!(await askConfirm(`Remove this person from ${link.name}? They stay in People and keep their other properties.${note}`))) return;
     setBusy(true); setError('');
     const res = await unlinkContactFromProperty(contactId, link.id);
     setBusy(false);

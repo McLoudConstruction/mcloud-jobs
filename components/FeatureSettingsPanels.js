@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { COMPLIANCE_DOC_TYPES, ENFORCEMENT_MODES } from '../lib/compliance';
 import { WAIVER_ENFORCEMENT_MODES } from '../lib/lienWaivers';
+import { askConfirm } from '../lib/dialogs';
 
 // Settings for the newer workflow features (compliance vault, lien waivers,
 // reviews, warranty). Kept out of the main Settings form on purpose: each
@@ -276,7 +277,7 @@ function AiSandboxSettings() {
   }
 
   async function clearKey(kind) {
-    if (!window.confirm('Remove this key? AI features using it will fall back to the environment variable, if one is set.')) return;
+    if (!(await askConfirm('Remove this key? AI features using it will fall back to the environment variable, if one is set.'))) return;
     setBusy(true); setError('');
     const { error: err } = await supabase.rpc('clear_ai_api_key', { p_kind: kind });
     setBusy(false);

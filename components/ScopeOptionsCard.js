@@ -6,6 +6,7 @@ import { jobHref } from '../lib/links';
 import ScopeLines from './ScopeLines';
 import { withLineIds, linesForSave } from '../lib/scopeItems';
 import { choiceTitle } from '../lib/estimateModel';
+import { askConfirm, askText } from '../lib/dialogs';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return 'Not priced yet';
@@ -45,7 +46,7 @@ const ScopeOptionsCard = forwardRef(function ScopeOptionsCard({ job, jobId }, re
   // does); otherwise this asks.
   async function addOption(name) {
     if (isLocked) return;
-    const label = name || window.prompt('Name this Choice (e.g. "Choice A: Patch repair"):');
+    const label = name || (await askText('Name this Choice (e.g. "Choice A: Patch repair"):'));
     if (!label || !label.trim()) return;
     setBusy(true);
     setError('');
@@ -71,7 +72,7 @@ const ScopeOptionsCard = forwardRef(function ScopeOptionsCard({ job, jobId }, re
   }
 
   async function deleteOption(o) {
-    if (!window.confirm(`Delete "${o.label}"? This can't be undone.`)) return;
+    if (!(await askConfirm(`Delete "${o.label}"? This can't be undone.`))) return;
     setBusy(true);
     setError('');
     const { error: deleteError } = await supabase.from('estimate_scope_options').delete().eq('id', o.id);
