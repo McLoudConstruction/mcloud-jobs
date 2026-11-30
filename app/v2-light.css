@@ -145,11 +145,11 @@ button.lt-token{ font: 600 19px 'MC Mono', monospace; background: none; border: 
 /* ---------- Job page ---------- */
 .lt-crumb{ font: 500 12.5px 'MC Mono', monospace; color: var(--ink-soft); }
 .lt-crumb a{ text-decoration: underline; text-underline-offset: 3px; }
-.lt-status{ display: flex; flex-wrap: wrap; list-style: none; padding: 0; margin: 16px 0 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-.lt-status li{ display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-right: 1px solid var(--rule); font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
-.lt-status li:first-child{ padding-left: 0; } .lt-status li:last-child{ border-right: 0; }
-.lt-status li.done{ color: var(--ink); } .lt-status li.done::before{ content: '\2713'; color: var(--lt-green); font-weight: 700; }
-.lt-status li.now{ color: var(--ink); font-weight: 600; } .lt-status li.now::before{ content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--tan); }
+.lt-status{ display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 20px 0 0; }
+.lt-status li{ font-size: 12px; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-status li::before{ content: ''; display: block; height: 4px; border-radius: 4px; background: var(--line); margin-bottom: 8px; }
+.lt-status li.done{ color: var(--ink); } .lt-status li.done::before{ background: var(--tan); }
+.lt-status li.now{ color: var(--ink); font-weight: 700; } .lt-status li.now::before{ background: linear-gradient(90deg, var(--tan) 50%, var(--line) 50%); }
 .lt-nextup{ display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; box-shadow: inset 3px 0 0 var(--tan); padding: 16px 0 16px 22px; margin: 22px 0 0; }
 .lt-nextup p{ margin: 6px 0 0; font-size: 20px; line-height: 28px; font-weight: 600; max-width: 640px; }
 .lt-dl{ margin: 0; }
@@ -183,9 +183,11 @@ button.lt-token{ font: 600 19px 'MC Mono', monospace; background: none; border: 
   .lt-big{ font-size: 56px; line-height: 62px; }
   .lt-month span{ font-size: 9.5px; }
   .lt-sentence{ font-size: 17px; line-height: 28px; }
-  .lt-status li{ display: none; padding: 10px 12px 10px 0; }
-  .lt-status li.now{ display: flex; border: 0; }
-  .lt-status::after{ content: attr(data-step); align-self: center; margin-left: auto; font: 500 11.5px 'MC Mono', monospace; color: var(--ink-soft); }
+  .lt-status{ gap: 3px; position: relative; padding-bottom: 20px; }
+  .lt-status li{ font-size: 0; overflow: visible; }
+  .lt-status li.now{ font-size: 0; }
+  .lt-status li.now span{ position: absolute; left: 0; bottom: 0; font-size: 12px; }
+  .lt-status::after{ content: attr(data-step); position: absolute; right: 0; bottom: 1px; font: 500 11.5px 'MC Mono', monospace; color: var(--ink-soft); }
   .lt-nextup p{ font-size: 18px; line-height: 26px; }
 
   /* Ledgers become stacked rows. */

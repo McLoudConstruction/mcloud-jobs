@@ -93,6 +93,10 @@ export default function OutsideTracking({ job, onChanged }) {
     });
   }
 
+  const unsendContract = async () => {
+    if (await askConfirm('Remove the record that the contract was sent? The client portal will stop showing it.')) run(() => update({ contract_sent_at: null }));
+  };
+
   const useTheirs = async () => {
     if (!(await askConfirm('Make this job use the client\'s contract? Our contract will be hidden and cannot be signed.'))) return;
     run(() => update({ contract_source: 'client' }));
@@ -120,14 +124,15 @@ export default function OutsideTracking({ job, onChanged }) {
         </div>
       </div>
 
-      {canBeClient && (
+      {(canBeClient || (job.contract_sent_at && !signed)) && (
         <div className="oc-row">
           <div className="oc-label">Contract</div>
           <div className="oc-body">
             {!client && (
               <>
-                <p>Using our contract.</p>
-                <button type="button" className="btn btn-sm" onClick={useTheirs} disabled={busy}>The client is providing their contract</button>
+                <p>Using our contract.{job.contract_sent_at && !signed ? ` Sent ${nice(job.contract_sent_at)}.` : ''}</p>
+                {job.contract_sent_at && !signed && <button type="button" className="btn btn-sm" onClick={unsendContract} disabled={busy}>Mark as not sent</button>}
+                {canBeClient && <button type="button" className="btn btn-sm" onClick={useTheirs} disabled={busy}>The client is providing their contract</button>}
               </>
             )}
             {client && (

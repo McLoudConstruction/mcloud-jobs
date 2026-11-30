@@ -21,11 +21,10 @@ import { useLayout } from '../lib/useLayout';
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
   {
-    href: '/sales',
-    label: 'Sales',
+    href: '/customers',
+    label: 'Contacts',
     icon: SalesIcon,
     children: [
-      { href: '/customers', label: 'People' },
       { href: '/properties', label: 'Properties' },
       { href: '/companies', label: 'Companies' },
       { href: '/sales/routes', label: 'Route Builder' },
@@ -37,13 +36,10 @@ const NAV_ITEMS = [
     label: 'Projects',
     icon: JobDashboardIcon,
     children: [
-      { href: '/estimating', label: 'Estimating' },
       { href: '/invoices', label: 'Invoicing' },
-      { href: '/material-selections', label: 'Material Selections' },
       { href: '/reviews', label: 'Reviews' },
       { href: '/estimating/assemblies', label: 'Assemblies' },
       { href: '/estimating/price-book', label: 'Price Book' },
-      { href: '/floorplan', label: 'Sketch' },
     ],
   },
   { href: '/jobs/calendar', label: 'Schedule', icon: ScheduleIcon },
@@ -81,7 +77,7 @@ const NAV_ITEMS = [
 // Financials, Settings, plus Theme/Sign out, which otherwise have no home
 // at all on mobile since the sidebar that carries them is hidden below
 // 900px — moves into the "More" sheet.
-const MOBILE_PRIMARY_HREFS = ['/dashboard', '/sales', '/jobs/calendar', '/jobs'];
+const MOBILE_PRIMARY_HREFS = ['/dashboard', '/customers', '/jobs/calendar', '/jobs'];
 const MORE_SHEET_ITEMS = [
   { href: '/messages', label: 'Inbox', icon: MessagesIcon, showUnreadDot: true },
   { href: '/subcontractors', label: 'Subcontractors', icon: SubcontractorsIcon },

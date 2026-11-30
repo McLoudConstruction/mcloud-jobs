@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { PROSPECT_STAGE_LABELS } from '../lib/constants';
 import LogTouchButton from './LogTouchButton';
 
-// Prospect follow up for the Sales page (migration 164).
+// Prospect follow up on the Leads view (migration 164).
 //
 // Four short lists that say who needs attention today, plus a small scorecard.
 // The database builds all of it in one call (crm_follow_up), so this screen
@@ -125,7 +125,7 @@ export default function FollowUpPanel() {
     <div>
       <h3 style={{ fontSize: 12.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-soft)', margin: '0 0 4px', fontWeight: 700 }}>Prospect follow up</h3>
       <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 10 }}>
-        Who needs a call or an email today. These are the organizations in Properties, not the leads below.
+        Who needs a call or an email today. These are the organizations in Properties, not the leads above.
       </div>
 
       {error && <div className="error-text" style={{ marginBottom: 8 }}>{error}</div>}

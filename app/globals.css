@@ -2934,3 +2934,31 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .oc-warn .oc-label { border-left: 3px solid #9b773d; padding-left: 8px; }
 .eb-side .oc-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 @media (max-width: 640px) { .oc-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+/* Leads on Projects. */
+.ld { margin: 4px 0 8px; }
+.ld-filters { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 4px 0 14px; border-bottom: 1px solid var(--ink); }
+.shell .ld .ld-filter { display: flex; flex-direction: column; align-items: flex-start; width: auto; min-height: 44px; margin: 0; padding: 0 0 4px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--ink-soft); font-family: inherit; cursor: pointer; }
+.ld-filter b { font-size: 22px; line-height: 26px; color: var(--ink); }
+.ld-filter span { font-size: 12.5px; }
+.shell .ld .ld-filter.active { border-bottom-color: var(--ink); color: var(--ink); }
+.ld-filter.active span { font-weight: 700; }
+.ld-empty { padding: 22px 0; color: var(--ink-soft); font-size: 14px; }
+.ld-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr) 320px; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.shell .ld .ld-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: auto; margin: 0; padding: 0; background: none; border: 0; text-align: left; font-family: inherit; color: var(--ink); cursor: pointer; min-width: 0; }
+.ld-who b { font-size: 14.5px; }
+.ld-who small { font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.ld-contact, .ld-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; color: var(--ink-soft); }
+.ld-contact a { color: var(--ink); text-decoration: none; }
+.ld-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.shell .ld select.ld-stage { width: auto; min-height: 36px; margin: 0; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
+.shell .ld-link { margin: 0; background: none; border: 0; padding: 0; text-align: left; font-family: inherit; color: inherit; cursor: pointer; }
+.shell .v2-card.ld-link { padding: 12px; width: 100%; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--card-bg); }
+.shell .v2-content .ld-sub { margin: 26px 0 8px; }
+.ld-follow { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--ink); max-width: 720px; }
+@media (max-width: 1099px) {
+  .ld-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ld-actions { justify-content: flex-start; }
+  .ld-contact a { min-height: 28px; }
+}
+@media (max-width: 640px) { .ld-filters { display: grid; grid-template-columns: repeat(3, 1fr); } }

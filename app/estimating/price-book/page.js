@@ -3,14 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
-import Breadcrumb from '../../../components/Breadcrumb';
 import PriceBookImport from '../../../components/PriceBookImport';
 import PriceBookRow from '../../../components/PriceBookRow';
 import PriceBookLight from '../../../components/v2/PriceBookLight';
 import { useLayout } from '../../../lib/useLayout';
 import { askConfirm } from '../../../lib/dialogs';
 import { COST_TYPES, SERVICES_OFFERED } from '../../../lib/constants';
-import { appHref } from '../../../lib/links';
 import { nameKey, parseAmount } from '../../../lib/priceBook';
 
 const TYPES = [{ value: 'material', label: 'Material' }, ...COST_TYPES];
@@ -144,7 +142,6 @@ export default function PriceBookPage() {
   return (
     <AppShell>
       <div className="container container-wide">
-        <Breadcrumb href={appHref('estimating')} label="Estimating" />
         <h2 style={{ margin: '0 0 4px', color: 'var(--heading)' }}>Price book</h2>
         <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 14, maxWidth: 640 }}>
           Your costs, in one place. Changes save when you leave a field. Estimates already written are not repriced.

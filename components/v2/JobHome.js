@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import { queueInternalUpdate, flushQueue } from '../../lib/syncQueue';
 import { buildTimeline, filterTimeline, TIMELINE_FILTERS } from '../../lib/jobTimeline';
-import { ActionLink, NotNow } from './NextAction';
+import { ActionLink, NotNow, MarkSent } from './NextAction';
 import { jobHref } from '../../lib/links';
 import { fmtMoney } from '../../lib/format';
 import SectionHead from './SectionHead';
@@ -60,6 +60,7 @@ export function NextUpCard({ job, step, builder, today, email, onChanged, ready 
       {step && (
         <div className="lt-actions">
           <ActionLink job={job} step={step} builder={builder} primary={step.needsYou} />
+          <MarkSent job={job} step={step} today={today} onDone={onChanged} />
           {step.needsYou && <NotNow job={job} step={step} today={today} email={email} onDone={onChanged} />}
         </div>
       )}

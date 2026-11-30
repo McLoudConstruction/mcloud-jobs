@@ -3,7 +3,13 @@
 // and the next step on each row.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useStaffAuth } from '../../lib/staffAuthContext';
+import { canAccessPath } from '../../lib/permissions';
+import { useLeadDesk } from '../leads/useLeadDesk';
+import LeadsSection, { LeadFollowUps } from '../leads/LeadsSection';
+import ManualRouteBuilderModal from '../ManualRouteBuilderModal';
+import { leadName } from '../../lib/leads';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../AppShell';
 import { ActionLink } from './NextAction';
@@ -31,9 +37,29 @@ export default function JobsBoard() {
   const [layout, setLayout] = useState('list');
   const [search, setSearch] = useState('');
 
+  const params = useSearchParams();
+  const wantedView = params.get('view');
+  const wantedLead = params.get('lead');
+  const wantsNew = params.get('new') === '1';
+  const { role } = useStaffAuth() || {};
+  const canManage = canAccessPath(role, '/sales');
+  const [routeOpen, setRouteOpen] = useState(false);
+  const desk = useLeadDesk(data?.opportunities || [], reload);
+
+  useEffect(() => { if (VIEWS.some(v => v.key === wantedView)) setView(wantedView); }, [wantedView]);
+  // A link to one lead, or to a new one, is used once and then cleared so the
+  // same link works again.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('view');
-    if (VIEWS.some(v => v.key === wanted)) setView(wanted);
+    if (!wantedLead && !wantsNew) return;
+    if (wantedLead) desk.open(wantedLead); else desk.create();
+    window.history.replaceState(null, '', wantedView ? `?view=${wantedView}` : window.location.pathname);
+  }, [wantedLead, wantsNew]); // eslint-disable-line react-hooks/exhaustive-deps
+  function pickView(next) {
+    setView(next);
+    window.history.replaceState(null, '', next === 'all' ? window.location.pathname : `?view=${next}`);
+  }
+
+  useEffect(() => {
     try {
       const kept = window.localStorage.getItem('mc-jobs-layout');
       if (kept === 'board' || kept === 'map') setLayout(kept);
@@ -78,7 +104,9 @@ export default function JobsBoard() {
             <button type="button" className={`v2-chip ${layout === 'list' ? 'active' : ''}`} aria-pressed={layout === 'list'} onClick={() => pick('list')}>List</button>
             <button type="button" className={`v2-chip ${layout === 'board' ? 'active' : ''}`} aria-pressed={layout === 'board'} onClick={() => pick('board')}>Board</button>
             <button type="button" className={`v2-chip ${layout === 'map' ? 'active' : ''}`} aria-pressed={layout === 'map'} onClick={() => pick('map')}>Map</button>
-            <button type="button" className="v2-btn v2-primary" onClick={() => router.push(appHref('newJob'))}>New job</button>
+            {view === 'leads' && canManage && <button type="button" className="v2-btn" onClick={() => setRouteOpen(true)}>Sales route</button>}
+            {['all', 'leads'].includes(view) && canManage && <button type="button" className={`v2-btn ${view === 'leads' ? 'v2-primary' : ''}`} onClick={desk.create}>New lead</button>}
+            <button type="button" className={`v2-btn ${view === 'leads' ? '' : 'v2-primary'}`} onClick={() => router.push(appHref('newJob'))}>New job</button>
           </div>
         </div>
 
@@ -86,12 +114,12 @@ export default function JobsBoard() {
         {layout !== 'board' && (
           <div className="v2-views" role="group" aria-label="Views">
             {inRow.map(v => (
-              <button key={v.key} type="button" className={`v2-view ${view === v.key ? 'active' : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
+              <button key={v.key} type="button" className={`v2-view ${view === v.key ? 'active' : ''}`} aria-pressed={view === v.key} onClick={() => pickView(v.key)}>
                 {v.label} {rows && <small>{counts[v.key]}</small>}
               </button>
             ))}
             {inMore.length > 0 && (
-              <select className="v2-view v2-view-more" aria-label="More stages" value="" onChange={e => setView(e.target.value)}>
+              <select className="v2-view v2-view-more" aria-label="More stages" value="" onChange={e => pickView(e.target.value)}>
                 <option value="" disabled>More</option>
                 {inMore.map(v => <option key={v.key} value={v.key}>{v.label} ({counts[v.key] || 0})</option>)}
               </select>
@@ -103,18 +131,25 @@ export default function JobsBoard() {
         {data?.missing?.length > 0 && <div className="v2-note">Some details are not available yet ({data.missing.map(m => m.name.replace(/_/g, ' ')).join(', ')}). A database update may still need to be run.</div>}
         {!rows && !error && [0, 1, 2, 3].map(i => <div key={i} className="v2-skeleton" />)}
 
-        {rows && layout === 'list' && (
+        {view === 'leads' && layout !== 'board' && (
           <>
-            {shownLeads.length > 0 && (
+            <LeadsSection leads={data?.opportunities || []} search={search} desk={desk} canManage={canManage} loaded={!!rows} />
+            {shown.length > 0 && <h2 className="v2-kicker ld-sub">Jobs still at the lead stage</h2>}
+          </>
+        )}
+
+        {rows && (layout === 'list' || (view === 'leads' && layout === 'map')) && (
+          <>
+            {view !== 'leads' && shownLeads.length > 0 && (
               <div className="v2-table v2-leads">
                 {shownLeads.map(l => (
                   <div key={l.id} className="v2-row">
-                    <Link href="/sales" className="v2-row-who"><b>{l.contact_name || l.company || 'Unnamed lead'}</b><small>{l.address || l.site_address || l.contact_email || ''}</small></Link>
+                    <button type="button" className="v2-row-who ld-link" onClick={() => desk.open(l.id)}><b>{leadName(l)}</b><small>{l.address || l.site_address || l.contact_email || ''}</small></button>
                     <span className="v2-row-type">{l.project || ''}</span>
                     <span><span className="v2-pill green">Lead</span></span>
                     <span className="v2-row-money" />
                     <span className="v2-row-what">{l.source ? `From ${l.source}` : 'Not a job yet'}</span>
-                    <span><Link className="v2-btn" href="/sales">Open lead</Link></span>
+                    <span><button type="button" className="v2-btn" onClick={() => desk.open(l.id)}>Open lead</button></span>
                     <span className="v2-row-when">{ago(l.created_at, today)}</span>
                   </div>
                 ))}
@@ -141,7 +176,7 @@ export default function JobsBoard() {
                 ))}
               </div>
             )}
-            {!shown.length && !shownLeads.length && <div className="v2-panel v2-empty">{search ? 'No job matches that search.' : 'No jobs in this view.'}</div>}
+            {view !== 'leads' && !shown.length && !shownLeads.length && <div className="v2-panel v2-empty">{search ? 'No job matches that search.' : 'No jobs in this view.'}</div>}
             {shown.length > 0 && (
               <div className="v2-foot">
                 <span>{shown.length} {shown.length === 1 ? 'job' : 'jobs'}{total ? ` · ${fmtMoney(total)}` : ''}. Needs action first.</span>
@@ -151,9 +186,10 @@ export default function JobsBoard() {
           </>
         )}
 
-        {rows && layout === 'map' && (
-          view === 'leads' ? <div className="v2-panel v2-empty">Leads are not on the map yet. Pick another view.</div>
-            : <JobsMap rows={view === 'all' ? shown.filter(r => !['lost', 'completed'].includes(r.view)) : shown} label={label} />
+        {view === 'leads' && layout !== 'board' && canManage && <LeadFollowUps />}
+
+        {rows && layout === 'map' && view !== 'leads' && (
+          <JobsMap rows={view === 'all' ? shown.filter(r => !['lost', 'completed'].includes(r.view)) : shown} label={label} />
         )}
 
         {rows && layout === 'board' && (
@@ -164,7 +200,7 @@ export default function JobsBoard() {
               return (
                 <section key={key} className="v2-column" aria-label={VIEWS.find(v => v.key === key).label}>
                   <h2 className="v2-kicker">{VIEWS.find(v => v.key === key).label} {list.length + extra.length}</h2>
-                  {extra.map(l => <Link key={l.id} href="/sales" className="v2-card"><b>{l.contact_name || l.company || 'Unnamed lead'}</b><small>{l.project || 'New lead'}</small></Link>)}
+                  {extra.map(l => <button key={l.id} type="button" className="v2-card ld-link" onClick={() => desk.open(l.id)}><b>{leadName(l)}</b><small>{l.project || 'New lead'}</small></button>)}
                   {list.map(row => (
                     <Link key={row.id} href={jobHref(row.id)} className="v2-card">
                       <b>{row.job.customer_name || 'Unnamed customer'}</b>
@@ -180,6 +216,8 @@ export default function JobsBoard() {
           </div>
         )}
       </div>
+      {desk.popups}
+      <ManualRouteBuilderModal open={routeOpen} onClose={() => setRouteOpen(false)} />
     </AppShell>
   );
 }

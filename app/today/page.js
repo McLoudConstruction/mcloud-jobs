@@ -8,7 +8,7 @@ import { useRequireAuth } from '../../lib/useAuth';
 import { canAccessPath } from '../../lib/permissions';
 import AppShell from '../../components/AppShell';
 import { useCompanyForecast } from '../../components/dashboard/WeatherWidgets';
-import { ActionLink, NotNow } from '../../components/v2/NextAction';
+import { ActionLink, NotNow, MarkSent } from '../../components/v2/NextAction';
 import Lede from '../../components/v2/Lede';
 import SectionHead from '../../components/v2/SectionHead';
 import { useBoard } from '../../lib/useBoard';
@@ -111,7 +111,7 @@ export default function TodayPage() {
             <p>{lead.contact_name || lead.company || 'Someone'} asked about {lead.project || 'a project'}.</p>
             <small>{[lead.source && `From ${lead.source}`, lead.created_at && new Date(lead.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</small>
           </div>
-          <div className="lt-actions"><Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href="/sales">Open lead</Link></div>
+          <div className="lt-actions"><Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href={appHref('jobs', { view: 'leads', lead: lead.id })}>Open lead</Link></div>
         </li>
       );
     }
@@ -129,6 +129,7 @@ export default function TodayPage() {
         </div>
         <div className="lt-actions">
           <ActionLink job={row.job} step={row.step} builder={builder} primary={index === 0} />
+          <MarkSent job={row.job} step={row.step} today={today} onDone={reload} />
           <NotNow job={row.job} step={row.step} today={today} email={session.user.email} onDone={reload} />
         </div>
       </li>

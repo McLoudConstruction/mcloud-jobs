@@ -11,6 +11,12 @@ const nextConfig = {
 nextConfig.redirects = async () => [
   { source: '/portal', destination: '/customerportal', permanent: true },
   { source: '/portal/:path*', destination: '/customerportal', permanent: true },
+  // Pages removed in favour of Projects. Exact paths only: the price book, job
+  // kits, sales routes and the sketch tool under these addresses stay.
+  { source: '/sales', destination: '/jobs?view=leads', permanent: false },
+  { source: '/estimating', destination: '/jobs?view=estimating', permanent: false },
+  { source: '/material-selections', destination: '/jobs', permanent: false },
+  { source: '/floorplan', destination: '/jobs', permanent: false },
 ];
 
 module.exports = nextConfig;

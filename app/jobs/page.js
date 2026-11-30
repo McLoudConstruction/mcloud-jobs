@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
@@ -11,6 +11,7 @@ import { STAGE_ORDER, STAGE_LABELS, formattedProjectNumber } from '../../lib/con
 // Work is finished once a job reaches Completed — through invoicing and
 // payment it stays on the Completed tab rather than crowding Active.
 import JobsBoard from '../../components/v2/JobsBoard';
+import ClassicLeads from '../../components/leads/ClassicLeads';
 import { useLayout } from '../../lib/useLayout';
 import { useJobHoldOn } from '../../lib/useJobHold';
 import { appHref } from '../../lib/links';
@@ -99,7 +100,10 @@ function ClassicJobTracker() {
       <div className="container">
         <div className="top-actions">
           <h2 style={{ margin: 0, color: 'var(--heading)' }}>Projects</h2>
-          {!isMobile && <Link href="/jobs/new" className="btn btn-primary">+ New Opportunity</Link>}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link href="/jobs?view=leads" className="btn">Leads</Link>
+            {!isMobile && <Link href="/jobs/new" className="btn btn-primary">+ New Opportunity</Link>}
+          </div>
         </div>
 
         {isMobile && (
@@ -214,7 +218,13 @@ function ClassicJobTracker() {
 }
 
 
-export default function JobTrackerPage() {
+function Tracker() {
   const { on } = useLayout();
-  return on ? <JobsBoard /> : <ClassicJobTracker />;
+  const view = useSearchParams().get('view');
+  if (on) return <JobsBoard />;
+  return view === 'leads' ? <ClassicLeads /> : <ClassicJobTracker />;
+}
+
+export default function JobTrackerPage() {
+  return <Suspense fallback={null}><Tracker /></Suspense>;
 }

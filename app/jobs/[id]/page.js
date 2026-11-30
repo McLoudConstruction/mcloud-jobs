@@ -670,7 +670,7 @@ export default function JobDetailPage() {
             <JobRail job={job} tab={tab} section={section} facts={row?.facts} extra={timeline.counts} onSelect={goToTab} />
             <JobHeader job={job} row={row} menu={statusMenu} onMessage={() => goDest('messages')} onPhoto={() => goDest('photos')} />
             {flash && <div className="lt-note" role="status">{flash}</div>}
-            {home && <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={board.reload} />}
+            {home && <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={refreshHome} />}
           </>
         )}
         <JobHoldCard jobId={id} session={session} />

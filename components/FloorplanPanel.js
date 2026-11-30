@@ -1,8 +1,6 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
-import { appHref } from '../lib/links';
 import { askConfirm } from '../lib/dialogs';
 
 // Floorplan sketch + takeoff for ONE job. The drawing tool lives in
@@ -11,8 +9,6 @@ import { askConfirm } from '../lib/dialogs';
 //
 // Used in two places:
 //   - the job page, the Sketch tab  (embedded: no title, no "Change job")
-//   - the standalone /floorplan?job=<id> page
-// Both pass a jobId; the job picker for /floorplan with no job stays on the page.
 export default function FloorplanPanel({ jobId, embedded = false, extraActions = null }) {
   const [job, setJob] = useState(null);
   const [status, setStatus] = useState('');
@@ -140,7 +136,6 @@ export default function FloorplanPanel({ jobId, embedded = false, extraActions =
         <button className="btn btn-sm" disabled={busy} onClick={save}>Save</button>
         <button className="btn btn-sm" disabled={busy} onClick={addScope}>Add scope to job</button>
         <button className="btn btn-sm btn-primary" disabled={busy} onClick={sendToEstimate}>Send to estimate</button>
-        {!embedded && <Link href={appHref('floorplan')} className="btn btn-sm">Change job</Link>}
       </div>
       <iframe
         ref={frameRef}

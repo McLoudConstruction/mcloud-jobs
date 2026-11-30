@@ -3,11 +3,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
-import Breadcrumb from '../../../components/Breadcrumb';
 import KitEditor from '../../../components/KitEditor';
 import { ASSEMBLY_TIERS, allCategories, templateName } from '../../../lib/assemblies';
 import { categoryLabel } from '../../../lib/kits';
-import { appHref } from '../../../lib/links';
 import { askText } from '../../../lib/dialogs';
 
 // Job type kits. A kit can prefill an estimate's scope, terms, timeline,
@@ -57,7 +55,6 @@ export default function AssemblyTemplatesPage() {
   return (
     <AppShell>
       <div className="container container-wide">
-        <Breadcrumb href={appHref('estimating')} label="Estimating" />
         <div className="top-actions">
           <h2 style={{ margin: 0, color: 'var(--heading)' }}>Assemblies and job type kits</h2>
         </div>

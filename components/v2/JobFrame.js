@@ -58,7 +58,7 @@ export function JobHeader({ job, row, menu, onMessage, onPhoto }) {
       {job.stage !== 'lost' && at >= 0 && (
         <ol className="lt-status" aria-label={`Stage: ${stageLabel(stage)}`} data-step={`Step ${at + 1} of ${STAGES.length}`}>
           {STAGES.map((s, i) => (
-            <li key={s.key} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>{s.label}</li>
+            <li key={s.key} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}><span>{s.label}</span></li>
           ))}
         </ol>
       )}

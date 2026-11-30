@@ -25,7 +25,7 @@ function Row({ label, children }) {
   );
 }
 
-// Popup for one lead on the Sales page: details, map, and every action.
+// Popup for one lead: details, map, and every action.
 export default function LeadPopup({
   lead, stageLabels, badgeClass, onClose, onStageChange,
   onConvert, onScheduleWalk, onEdit, onDelete,
@@ -63,8 +63,8 @@ export default function LeadPopup({
               o.job_id && <Link href={`/jobs/${o.job_id}`} className="btn btn-primary btn-sm">View Job →</Link>
             ) : (
               <>
-                {active && <button className="btn btn-primary btn-sm" onClick={() => onConvert(o.id)}>Convert to Opportunity</button>}
-                {active && !o.bid_walk_scheduled_at && <button className="btn btn-sm" onClick={() => onScheduleWalk(o.id)}>Schedule Bid Walk</button>}
+                {active && <button className="btn btn-primary btn-sm" onClick={() => onConvert(o.id)}>Make job</button>}
+                {active && !o.bid_walk_scheduled_at && <button className="btn btn-sm" onClick={() => onScheduleWalk(o.id)}>Book walk</button>}
               </>
             )}
             <button className="btn btn-sm" onClick={() => onEdit(o)}>Edit</button>
