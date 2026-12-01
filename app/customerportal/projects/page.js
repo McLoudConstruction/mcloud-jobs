@@ -58,7 +58,18 @@ export default function CustomerHomePage() {
   useEffect(() => {
     if (!session) return;
     const next = takeReturnPath();
-    if (next) router.replace(next);
+    if (next) { router.replace(next); return; }
+    // Portal v3, when switched on, replaces this page with the new Now page.
+    if (new URLSearchParams(window.location.search).get('legacy') === '1') return;
+    (async () => {
+      const { data: on, error } = await supabase.rpc('portal_v3_enabled');
+      if (error || !on) return;
+      const { data: list } = await supabase.rpc('customer_portal_jobs');
+      if (!list?.length) return;
+      const wanted = new URLSearchParams(window.location.search).get('job') || window.localStorage.getItem('mcloud-portal-selected-job');
+      const pick = list.find(j => j.job_id === wanted) || list[0];
+      router.replace(`/customerportal/${pick.slug}`);
+    })();
   }, [session, router]);
 
   useEffect(() => {
