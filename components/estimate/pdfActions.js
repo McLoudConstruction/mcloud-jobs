@@ -27,3 +27,17 @@ export async function estimatePdfBase64(doc) {
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
 }
+
+// A PDF as a File, for the phone's share sheet.
+export async function estimatePdfFile(doc) {
+  const { bytes, name } = await make(doc);
+  return new File([bytes], name, { type: 'application/pdf' });
+}
+
+// Whether this browser can hand a PDF file to its share sheet.
+export function canSharePdf() {
+  try {
+    return typeof navigator !== 'undefined' && typeof navigator.canShare === 'function'
+      && navigator.canShare({ files: [new File([''], 'estimate.pdf', { type: 'application/pdf' })] });
+  } catch { return false; }
+}

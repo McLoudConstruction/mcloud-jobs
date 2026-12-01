@@ -14,7 +14,7 @@ import { canSignOnce, signQuery } from '../../lib/signOnce';
 import Link from 'next/link';
 import DocBackLink from '../DocBackLink';
 import SendDocModal from '../SendDocModal';
-import ShareLinkButton from '../ShareLinkButton';
+import ShareMenu from './ShareMenu';
 import LegacyProposal from './LegacyProposal';
 import LegacySavedProposal from './LegacySavedProposal';
 import { downloadEstimatePdf, estimatePdfBase64 } from './pdfActions';
@@ -115,12 +115,16 @@ export default function EstimatePage({ jobId, proposalId = null }) {
       letter
       company={doc.company}
       back={<DocBackLink fallbackHref={isAdmin ? jobHref(jobId, 'proposals') : '/customerportal/projects'} className="cx-btn cx-btn-small" />}
-      actions={(
+      actions={isAdmin ? (
         <>
-          {isAdmin && <span className="cx-hint">Staff preview. Nothing here is saved.</span>}
+          <span className="cx-hint">Staff preview. Nothing here is saved.</span>
+          <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>
+          <ShareMenu doc={doc} job={job} jobId={jobId} proposalId={proposalId} onDownload={tracking.onDownload} />
+        </>
+      ) : (
+        <>
           <button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>
-          {isAdmin && <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>}
-          <ShareLinkButton kind="proposal" jobId={jobId} proposalId={proposalId || undefined} customerName={job.customer_contact || job.customer_name} clientFirstName={job.client_first_name} className="cx-btn cx-btn-small" />
+          <button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button>
         </>
       )}
     >

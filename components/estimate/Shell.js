@@ -10,8 +10,9 @@ export default function Shell({ company = COMPANY_DEFAULTS, actions, back, child
   return (
     <div className={letter ? 'cx cx-letter' : 'cx'}>
       <header className="cx-top">
+        {letter && back && <div className="cx-back">{back}</div>}
         <div className="cx-wrap cx-top-row">
-          {back}
+          {!letter && back}
           <img className="cx-wordmark" src={WORDMARK.src} width={WORDMARK.width} height={WORDMARK.height} alt={WORDMARK.alt} />
           <div className="cx-actions">{actions}</div>
         </div>

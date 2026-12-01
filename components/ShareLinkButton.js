@@ -15,9 +15,13 @@ import { greetName } from '../lib/names';
 //
 // Props: kind ('proposal' | 'photo_folder'), jobId, proposalId?, folder?,
 // customerName?, projectAddress?, label?, className?
-export default function ShareLinkButton({ kind, jobId, proposalId, folder, customerName, clientFirstName, projectAddress, label, className = 'btn btn-sm' }) {
+export default function ShareLinkButton({ kind, jobId, proposalId, folder, customerName, clientFirstName, projectAddress, label, className = 'btn btn-sm', open: controlledOpen, onClose }) {
   const [isStaff, setIsStaff] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  // Controlled use: a parent menu opens the sheet and no button is drawn.
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? !!controlledOpen : openState;
+  const setOpen = value => { if (controlled) { if (!value) onClose?.(); } else setOpenState(value); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [link, setLink] = useState(null); // { url, expiresAt }
@@ -48,12 +52,19 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
 
   async function openSheet() {
     setOpen(true);
+    await loadLink();
+  }
+
+  async function loadLink() {
     setError('');
     setCopied(false);
     if (link) return;
     setBusy(true);
     try { setLink(await call()); } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
+
+  // When a parent opens the sheet, fetch the link.
+  useEffect(() => { if (controlled && controlledOpen && isStaff) loadLink(); }, [controlled, controlledOpen, isStaff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function renew() {
     setBusy(true); setError(''); setCopied(false);
@@ -140,7 +151,7 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
 
   return (
     <>
-      <button className={className} type="button" onClick={openSheet}>{label || 'Share Link'}</button>
+      {!controlled && <button className={className} type="button" onClick={openSheet}>{label || 'Share Link'}</button>}
       {sheet}
     </>
   );

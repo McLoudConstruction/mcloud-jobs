@@ -50,7 +50,7 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
   const signHref = `/p/${token}/sign${signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds })}`;
   const cta = family || expired ? null : signOnce ? { mode: 'continue', href: signHref } : { mode: 'signin', href: signInHref(`/jobs/${doc.jobId}/proposal${doc.proposalId ? `/${doc.proposalId}` : ''}`) };
   return (
-    <Shell letter company={doc.company} actions={<button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>}>
+    <Shell letter company={doc.company} actions={<><button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button><button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button></>}>
       <EstimateView
         doc={doc}
         picks={{ ...picks, save: false }}
