@@ -78,7 +78,7 @@ export default function CustomerDocumentsPage() {
               <div className="dash-section">
                 <h3>Change Orders</h3>
                 {changeOrders.map(co => {
-                  const signed = !!(co.co_signatures || {}).owner;
+                  const signed = !!(co.co_signatures || {}).owner || !!co.approved_at;
                   const declined = !!co.declined_at;
                   return (
                     <div className="update-entry" key={co.id}>

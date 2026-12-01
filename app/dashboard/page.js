@@ -152,7 +152,7 @@ export default function DashboardPage() {
     let mounted = true;
     const load = () => Promise.all([
       supabase.from('job_costs').select('job_id, amount, status').in('status', ['committed', 'actual']),
-      supabase.from('change_orders').select('job_id, amount, co_signatures'),
+      supabase.from('change_orders').select('job_id, amount, co_signatures, approved_at'),
     ]).then(([{ data: costs }, { data: cos }]) => {
       if (!mounted) return;
       const costMap = {};

@@ -35,7 +35,7 @@ export function useTimeline(job, tick) {
       read('job_photos', 'created_at'),
       read('invoices', 'amount, sent_at, paid_at, created_at'),
       read('receipts', 'vendor_name, amount, created_at'),
-      read('change_orders', 'amount, sent_at, co_signatures, created_at'),
+      read('change_orders', 'amount, sent_at, co_signatures, approved_at, created_at'),
       read('punch_items', 'kind, title, created_at'),
     ]).then(([questions, emails, opens, approvals, updates, photos, invoices, receipts, changeOrders, punch]) => {
       if (!live) return;

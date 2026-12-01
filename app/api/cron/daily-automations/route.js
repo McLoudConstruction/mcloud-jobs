@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { buildFollowupEmail, buildScheduleReminderEmail, buildProposalFollowupEmail, buildReviewInviteEmail, buildEstimateExpiringEmail } from '../../../../lib/emailTemplates';
+import { buildFollowupEmail, buildScheduleReminderEmail, buildProposalFollowupEmail, buildReviewInviteEmail, buildEstimateExpiringEmail, buildMandatoryChangeOrderEmail } from '../../../../lib/emailTemplates';
 import { validUntil, daysLeft, longDate, isSigned } from '../../../../lib/estimateModel';
 import { SITE_URL } from '../../../../lib/brand/email';
 import { sendMail as dispatchMail } from '../../../../lib/sendMail';
@@ -16,6 +16,8 @@ import { usesSchedule, planFollowup } from '../../../../lib/followupRun';
 import { respondedJobs } from '../../../../lib/followupResponses';
 import { flagExpiredEstimates } from '../../../../lib/expiredEstimates';
 import { isSentOutside } from '../../../../lib/outsideContract';
+import { isReminderDue, shouldAlertStaff } from '../../../../lib/changeOrderReminders';
+import { signedMoney } from '../../../../lib/billing';
 
 export const maxDuration = 60;
 
@@ -70,7 +72,7 @@ export async function GET(request) {
 
   const supabase = getAdminClient();
   const today = new Date();
-  const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, expiring_reminders_sent: 0, skipped_opted_out: 0, errors: [] };
+  const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, expiring_reminders_sent: 0, change_order_reminders_sent: 0, skipped_opted_out: 0, errors: [] };
 
   async function isOptedOut(email) {
     if (!email) return false;
@@ -452,6 +454,41 @@ export async function GET(request) {
     }
   } catch (err) {
     results.errors.push(`Email sync query failed: ${err.message}`);
+  }
+
+  // Required change orders still waiting on approval: remind the customer
+  // (faster when work is stopped) and alert staff as it drags on.
+  try {
+    const { data: pendingCos, error: coError } = await supabase.from('change_orders').select('*').eq('is_mandatory', true).not('sent_at', 'is', null).is('declined_at', null).is('approved_at', null);
+    if (coError) throw coError;
+    for (const co of pendingCos || []) {
+      if (!isReminderDue(co)) continue;
+      const { data: job } = await supabase.from('jobs').select('*').eq('id', co.job_id).maybeSingle();
+      if (!job) continue;
+      const recipient = job.billing_email || job.customer_email;
+      if (!recipient) continue;
+      if (await isOptedOut(recipient)) { results.skipped_opted_out++; continue; }
+      try {
+        const nextCount = (co.approval_reminders_sent || 0) + 1;
+        const { subject, html, text } = buildMandatoryChangeOrderEmail({
+          customerName: jobGreeting(job), amountLabel: signedMoney(Number(co.amount) || 0), description: co.description,
+          workStopped: co.work_stopped, reminderNumber: nextCount, url: `${SITE_URL}/jobs/${co.job_id}/change-orders/${co.id}`,
+        });
+        await sendMail({ to: recipient, subject, html, text, category: 'change_order_reminder', jobId: job.id, jobNumber: job.project_number });
+        await supabase.from('change_orders').update({ approval_reminders_sent: nextCount, approval_last_reminder_at: new Date().toISOString() }).eq('id', co.id);
+        results.change_order_reminders_sent++;
+        if (shouldAlertStaff(nextCount)) {
+          await supabase.from('notifications').insert({
+            message: `A required change order on Job #${job.project_number || ''} is still not approved after ${nextCount} reminders${co.work_stopped ? '. Work is stopped' : ''}. Consider calling the customer.`,
+            job_id: job.id, owner_notify: true,
+          });
+        }
+      } catch (err) {
+        results.errors.push(`Change order ${co.id}: ${err.message}`);
+      }
+    }
+  } catch (err) {
+    results.errors.push(`Change order reminders failed: ${err.message}`);
   }
 
   return Response.json(results);

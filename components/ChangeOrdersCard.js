@@ -7,7 +7,7 @@ import { aiFetch } from '../lib/aiFetch';
 import { askConfirm } from '../lib/dialogs';
 
 const REASON_CATEGORY_KEYS = Object.keys(CHANGE_ORDER_REASON_CATEGORIES);
-const EMPTY_FORM = { description: '', amount: '', co_date: new Date().toISOString().slice(0, 10), reason_category: '', reason: '' };
+const EMPTY_FORM = { description: '', amount: '', co_date: new Date().toISOString().slice(0, 10), reason_category: '', reason: '', is_mandatory: false, work_stopped: false };
 
 export default function ChangeOrdersCard({ jobId, changeOrders, onChanged, autoOpen }) {
   const [showForm, setShowForm] = useState(false);
@@ -66,6 +66,8 @@ export default function ChangeOrdersCard({ jobId, changeOrders, onChanged, autoO
       co_date: form.co_date,
       reason_category: form.reason_category || null,
       reason: form.reason || null,
+      is_mandatory: !!form.is_mandatory,
+      work_stopped: !!form.is_mandatory && !!form.work_stopped,
     });
     if (insertError) {
       setSaving(false);
@@ -135,6 +137,19 @@ export default function ChangeOrdersCard({ jobId, changeOrders, onChanged, autoO
               </select>
             </div>
           </div>
+          <div style={{ border: '1px solid var(--line)', borderRadius: 6, padding: 10, marginTop: 10 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: 0, fontWeight: 600 }}>
+              <input type="checkbox" checked={form.is_mandatory} onChange={e => update('is_mandatory', e.target.checked)} style={{ width: 'auto', marginTop: 3 }} />
+              <span>Required change (customer cannot decline)</span>
+            </label>
+            <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', margin: '4px 0 0 24px' }}>For changes the job cannot continue without, like a code or safety requirement. The customer can approve or ask a question. We send reminders until it is approved.</div>
+            {form.is_mandatory && (
+              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '8px 0 0 24px', fontWeight: 400 }}>
+                <input type="checkbox" checked={form.work_stopped} onChange={e => update('work_stopped', e.target.checked)} style={{ width: 'auto', marginTop: 3 }} />
+                <span>Work is stopped until this is approved (reminders go out faster)</span>
+              </label>
+            )}
+          </div>
           <div style={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 6, padding: 10, marginTop: 10 }}>
             <label style={{ marginTop: 0 }}>Rough field notes (optional)</label>
             <textarea value={draftNotes} onChange={e => setDraftNotes(e.target.value)} placeholder="e.g. found rotted subfloor under the old tile, had to replace 40 sq ft before we could continue" rows={2} />
@@ -185,7 +200,10 @@ export default function ChangeOrdersCard({ jobId, changeOrders, onChanged, autoO
       {error && <div style={{ fontSize: 12, color: '#a13f3f', margin: '10px 0' }}>{error}</div>}
       {changeOrders.map(co => (
         <div className="update-entry" key={co.id}>
-          <div className="update-date">{co.co_date} — {co.amount ? '$' + Number(co.amount).toLocaleString('en-US') : '—'}</div>
+          <div className="update-date">{co.co_date} — {co.amount ? '$' + Number(co.amount).toLocaleString('en-US') : '—'}
+            {co.is_mandatory && <span style={{ color: 'var(--rust)', fontWeight: 600 }}> · Required{co.work_stopped ? ', work stopped' : ''}</span>}
+            {(co.approved_at || co.co_signatures?.owner) && <span style={{ color: 'var(--money)', fontWeight: 600 }}> · Approved</span>}
+          </div>
           {co.reason && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{co.reason_category ? `${co.reason_category} · ` : ''}{co.reason}</div>}
           {co.description && <p>{co.description}</p>}
           <div className="section-actions">

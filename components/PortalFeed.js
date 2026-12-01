@@ -90,7 +90,7 @@ export default function PortalFeed({ job }) {
     });
   }
   changeOrders.forEach(co => {
-    const signed = !!(co.co_signatures && co.co_signatures.owner);
+    const signed = !!(co.co_signatures && co.co_signatures.owner) || !!co.approved_at;
     const declined = !!co.declined_at;
     const statusSuffix = signed ? ' (signed)' : declined ? ' (declined)' : '';
     entries.push({
