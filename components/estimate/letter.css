@@ -27,22 +27,24 @@
 .cp section { scroll-margin-top: 70px; }
 
 /* Intro: kicker, title, one muted line, then the letter. */
-.cp-intro { padding: 36px 0 4px; }
-.cp-kicker { font: 600 12px/1.4 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .14em; color: var(--tan-dark); margin: 0 0 8px; }
-.cx .cp-intro h1 { font-size: clamp(38px, 8vw, 60px); margin: 0 0 10px; }
-.cp-prepared { color: var(--muted); font-size: 15px; margin: 0 0 26px; }
-.cp-letter { max-width: 640px; }
-.cp-letter p { font-size: 18px; line-height: 1.65; margin: 0 0 14px; }
-.cp-sign { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
-.cp-sign p { margin: 0; display: flex; flex-direction: column; font-size: 16px; line-height: 1.4; }
+.cp-intro { padding: 20px 0 0; }
+.cp-kicker { font: 600 11px/1.4 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .14em; color: var(--tan-dark); margin: 0 0 4px; }
+.cx .cp-intro h1 { font-size: clamp(30px, 5.5vw, 42px); line-height: 1.02; margin: 0 0 6px; }
+.cp-prepared { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+.cp-letter { max-width: 680px; }
+.cp-letter p { font-size: 16px; line-height: 1.55; margin: 0 0 8px; }
+.cp-sign { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.cx .cp-letter .cp-sign p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 15px; line-height: 1.4; }
+.cp-sign strong + span::before { content: '\00b7\00a0'; }
 .cp-sign span { color: var(--muted); font-size: 14px; }
+.cp-intro .cx-face { width: 40px; height: 40px; }
 
 .cp-status { margin: 18px 0 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--tan); }
 .cp-status.is-expired { border-left-color: #9b3b32; }
 .cp-status p { margin: 0 0 6px; }
 
 /* Section head: a title, a quiet hint, a 2px ink rule. */
-.cp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin: 48px 0 0; }
+.cp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin: 36px 0 0; }
 .cx .cp-head h2 { font: 600 17px/1.3 'McL Body', system-ui, sans-serif; text-transform: none; letter-spacing: 0; margin: 0; }
 .cp-hint { font-size: 14px; color: var(--muted); }
 .cp-quiet { background: none; border: 0; padding: 0 0 0 2px; min-height: 44px; margin: -12px 0; color: var(--ink); font: 600 14px 'McL Body', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
@@ -119,7 +121,8 @@
 .cp-fine-text { color: var(--muted); font-size: 15px; margin: 0; }
 
 /* The dock: a full-bleed ink band pinned to the bottom. */
-.cp-end { height: 104px; }
+/* The dock is fixed, so the footer (which comes after the letter) clears it. */
+.cx-letter:has(.cp-dock) .cx-foot { padding-bottom: 112px; }
 .cp-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--ink); color: #fff; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
 .cp-dock-row { display: flex; align-items: center; gap: 22px; }
 .cp-dock-total { display: flex; flex-direction: column; line-height: 1.2; }
@@ -140,7 +143,7 @@
   .cp-dock-long { display: none; }
   .cp-dock-short { display: inline; }
   .cp-dock { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
-  .cp-end { height: 120px; }
+  .cx-letter:has(.cp-dock) .cx-foot { padding-bottom: 128px; }
   .cp-go, .cx a.cp-go { padding: 0 16px; font-size: 15px; }
   .cp-work-media { margin-left: 0; }
   .cp-weeks li { grid-template-columns: 64px 1fr; }
@@ -149,7 +152,7 @@
 @media print {
   .cx-letter { background: #fff; }
   .cx-letter .cx-top { position: static; border-bottom: 1px solid var(--line); }
-  .cx-letter .cx-top .cx-btn, .cx-letter .cx-top .cx-hint, .cp-dock, .cp-end, .cp-ask-wrap, .cp-quiet { display: none !important; }
+  .cx-letter .cx-top .cx-btn, .cx-letter .cx-top .cx-hint, .cp-dock, .cp-ask-wrap, .cp-quiet { display: none !important; }
   .cp-choice, .cp-keep, .cp-led, .cp-weeks li { break-inside: avoid; }
   .cp-choice.is-on { background: none; box-shadow: none; border-left: 3px solid var(--tan); }
   .cp-head { break-after: avoid; }

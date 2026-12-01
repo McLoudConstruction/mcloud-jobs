@@ -310,7 +310,7 @@ export default function EstimateView({ doc, picks, readOnly = false, nextSteps, 
       </section>
       <FinePrint doc={doc} />
       {picks.error && <div className="cp-status is-expired" role="alert"><p>{picks.error}</p></div>}
-      {dock && <><div className="cp-end cx-noprint" aria-hidden="true" /><Dock doc={doc} totals={totals} cta={cta} /></>}
+      {dock && <Dock doc={doc} totals={totals} cta={cta} />}
     </div>
   );
 }
