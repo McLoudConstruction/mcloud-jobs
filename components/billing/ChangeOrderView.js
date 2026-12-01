@@ -7,6 +7,7 @@ import { readAppSettings } from '../../lib/appSettings';
 import { buildChangeOrder, formatMoney, signedMoney, CHANGE_ORDER_TERMS } from '../../lib/billing';
 import Shell from '../estimate/Shell';
 import DocBackLink from '../DocBackLink';
+import SignaturePad from '../SignaturePad';
 import { downloadBillingPdf } from './pdfActions';
 
 export function useChangeOrderData({ job, changeOrder, enabled }) {
@@ -31,25 +32,31 @@ export default function ChangeOrderView({ job, changeOrder, onChanged }) {
   const [error, setError] = useState('');
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
-  const [name, setName] = useState(job?.customer_contact || job?.customer_name || '');
   const [agreed, setAgreed] = useState(false);
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState('');
   const [asked, setAsked] = useState(false);
+  const [emailed, setEmailed] = useState(false);
 
   if (!data) return <Shell><p className="cx-center" role="status">Opening your change order…</p></Shell>;
 
   const amountText = signedMoney(data.amount);
-  const canConfirm = agreed && name.trim().length >= 2 && !saving;
 
-  async function approve() {
-    if (!canConfirm) return;
+  async function approve(payload) {
+    if (!payload || !agreed) return;
+    if (String(payload.name || '').trim().length < 2) { setError('Please type your full name above the signature.'); return; }
     setSaving(true); setError('');
     const { error: failed } = await supabase.rpc('approve_change_order', {
-      target_co_id: changeOrder.id, typed_name_in: name.trim(), checkbox_accepted_in: true, amount_seen_in: data.amount,
+      target_co_id: changeOrder.id, signature_payload: { ...payload, document_version: 2 }, checkbox_accepted_in: true, amount_seen_in: data.amount,
     });
+    if (failed) { setSaving(false); setError(failed.message); return; }
+    // The emailed copy is best effort: the approval itself is already saved.
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/change-orders/approval-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ changeOrderId: changeOrder.id }) });
+      if (res.ok) setEmailed(true);
+    } catch { /* shown on the confirmation as "not sent" */ }
     setSaving(false);
-    if (failed) { setError(failed.message); return; }
     onChanged();
   }
 
@@ -116,7 +123,7 @@ export default function ChangeOrderView({ job, changeOrder, onChanged }) {
         {data.approved && (
           <div className="cx-notice cx-notice-ok" role="status">
             Approved{data.approval?.name || data.approvedByName ? ` by ${data.approval?.name || data.approvedByName}` : ''} on {data.approval?.atLabel || data.approvedLabel || 'the date shown on your signature'}.
-            {data.workStopped ? ' Work can resume.' : ''} Thank you.
+            {data.workStopped ? ' Work can resume.' : ''} Thank you.{emailed && <><br />A copy of the approved change order is on its way to your email.</>}
             {data.approval && <><br /><span className="cx-muted">Approved amount: {signedMoney(data.approval.amount)}</span></>}
           </div>
         )}
@@ -129,14 +136,16 @@ export default function ChangeOrderView({ job, changeOrder, onChanged }) {
 
         {open && !declining && (
           <div className="cx-card">
-            <label htmlFor="co-name">Type your full name</label>
-            <input id="co-name" className="cx-input" value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
             <label className="cx-check" htmlFor="co-agree">
               <input id="co-agree" type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
               <span>I approve this change order for {amountText} and the new project total of {formatMoney(data.after)}.</span>
             </label>
+            {agreed ? (
+              <div style={{ marginTop: 14 }}>
+                <SignaturePad label="Type your full name and sign" defaultName={job.customer_contact || job.customer_name || ''} onSave={approve} saving={saving} saveLabel={`Confirm approval ${amountText}`} />
+              </div>
+            ) : <p className="cx-muted" style={{ marginTop: 10 }}>Check the box above to sign.</p>}
             <div className="cx-row" style={{ marginTop: 14 }}>
-              <button type="button" className="cx-btn cx-btn-primary" onClick={approve} disabled={!canConfirm}>{saving ? 'Saving…' : `Confirm approval ${amountText}`}</button>
               <button type="button" className="cx-btn" onClick={() => setAsking(a => !a)}>I have a question</button>
             </div>
           </div>

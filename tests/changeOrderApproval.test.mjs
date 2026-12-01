@@ -84,3 +84,43 @@ test('approval record shows in the change order data and the PDF has no signatur
   const pdf = await renderChangeOrderPdf(data);
   assert.ok(pdf.length > 1000);
 });
+
+const sql202 = readFileSync(new URL('../supabase-migration-202-change-order-signature-approval.sql', import.meta.url), 'utf8');
+
+test('migration 202: approval needs a drawn signature, the box, a name and the amount', () => {
+  assert.match(sql202, /drop function if exists approve_change_order\(uuid, text, boolean, numeric\)/);
+  assert.match(sql202, /Please draw your signature to approve/);
+  assert.match(sql202, /checkbox_accepted_in, false\) is not true then raise exception/);
+  assert.match(sql202, /char_length\(v_name\) < 2/);
+  assert.match(sql202, /amount_seen_in is distinct from co\.amount/);
+  assert.match(sql202, /'already', true/);
+});
+
+test('migration 202: the signature is saved through co_signatures so the audit trigger logs it', () => {
+  assert.match(sql202, /co_signatures = coalesce\(co_signatures.*'owner'/s);
+  assert.match(sql202, /approval_email_sent_at/);
+});
+
+test('the approval PDF prints the customer signature and the approval record', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const job = { customer_name: 'Pat Smith', project_number: 'MC26003' };
+  const co = { id: 'c1', amount: 900, co_date: '2026-11-01', description: 'Add blocking', sent_at: sent, approved_at: '2026-11-02T15:00:00Z', approved_by_name: 'Pat Smith', co_signatures: { owner: { name: 'Pat Smith', signature: png, date: '2026-11-02' } } };
+  const data = buildChangeOrder({ job, changeOrder: co, contractPrice: 5000, settings: {}, approval: { typed_name: 'Pat Smith', amount_approved: 900, approved_at: co.approved_at } });
+  assert.equal(data.signatures.length, 1);
+  assert.ok((await renderChangeOrderPdf(data)).length > 1000);
+});
+
+test('the approval email has the amount and says a PDF is attached', async () => {
+  const { buildChangeOrderApprovedEmail } = await import('../lib/emailTemplates.js');
+  const mail = buildChangeOrderApprovedEmail({ customerName: 'Pat', amountLabel: '+$900.00', totalLabel: '$5,900.00', description: 'Add blocking', approvedLabel: 'November 2, 2026' });
+  assert.match(mail.text, /\+\$900\.00/);
+  assert.match(mail.text, /attached/);
+  assert.doesNotMatch(mail.text, /[–—]/);
+});
+
+test('ShareLinkButton keeps every hook above its early return (staff only crash)', () => {
+  const src = readFileSync(new URL('../components/ShareLinkButton.js', import.meta.url), 'utf8');
+  const early = src.indexOf('if (!isStaff) return null;');
+  assert.ok(early > 0);
+  assert.doesNotMatch(src.slice(early), /\buse(State|Effect|Ref|Memo|Callback)\(/);
+});

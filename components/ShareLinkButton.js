@@ -36,6 +36,10 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
   // A different folder/proposal is a different link.
   useEffect(() => { setLink(null); setError(''); }, [kind, jobId, proposalId, folder]);
 
+  // When a parent opens the sheet, fetch the link. Hooks stay above the early
+  // return below so staff and non-staff render the same number of hooks.
+  useEffect(() => { if (controlled && controlledOpen && isStaff) loadLink(); }, [controlled, controlledOpen, isStaff]); // eslint-disable-line react-hooks/exhaustive-deps, no-use-before-define
+
   if (!isStaff) return null;
 
   async function call(extra = {}) {
@@ -62,9 +66,6 @@ export default function ShareLinkButton({ kind, jobId, proposalId, folder, custo
     setBusy(true);
     try { setLink(await call()); } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
-
-  // When a parent opens the sheet, fetch the link.
-  useEffect(() => { if (controlled && controlledOpen && isStaff) loadLink(); }, [controlled, controlledOpen, isStaff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function renew() {
     setBusy(true); setError(''); setCopied(false);
