@@ -1,12 +1,14 @@
 'use client';
 // The frame every customer facing page shares: brand header, actions, footer.
 import './estimate.css';
+import './letter.css';
 import { WORDMARK, BLOCK_M_PATH, BLOCK_M_BOX } from '../../lib/brand/tokens';
 import { COMPANY_DEFAULTS, legalLine } from '../../lib/companyProfile';
 
-export default function Shell({ company = COMPANY_DEFAULTS, actions, back, children, bottom }) {
+// letter: the card-light proposal look (letter.css). Other pages leave it off.
+export default function Shell({ company = COMPANY_DEFAULTS, actions, back, children, bottom, letter = false }) {
   return (
-    <div className="cx">
+    <div className={letter ? 'cx cx-letter' : 'cx'}>
       <header className="cx-top">
         <div className="cx-wrap cx-top-row">
           {back}

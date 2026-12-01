@@ -36,26 +36,28 @@ function SubmitSelections({ doc, picks }) {
 }
 
 // One signature: on to the contract.
-function SignStep({ doc, job, picks }) {
+function SignStep({ doc, job, picks, dock }) {
   const named = (job.signer_email || '').trim();
   const waiting = doc.choices.length > 0 && !picks.savedChoiceId;
   const query = signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds });
   const proposal = doc.proposalId ? `${query ? '&' : '?'}proposal=${doc.proposalId}` : '';
   return (
     <>
-      <p>When you are ready, review the contract and sign it once. That approves the estimate and reserves your project.</p>
+      <p>When you are ready, review the contract and sign it once. That approves the estimate and reserves your project. We confirm your start date after that.</p>
       {named && <p className="cx-muted">{job.signer_name || named} is the signer for this project. Others can read the estimate and ask questions.</p>}
       {waiting && <p className="cx-muted">Choose one of the Choices first.</p>}
-      <SignerOnly email={named}>
-        {waiting || picks.busy ? <button type="button" className="cx-btn cx-btn-primary" disabled>Continue to contract</button>
-          : <Link href={`/jobs/${job.id}/sign${query}${proposal}`} className="cx-btn cx-btn-primary">Continue to contract</Link>}
-      </SignerOnly>
+      {!dock && (
+        <SignerOnly email={named}>
+          {waiting || picks.busy ? <button type="button" className="cx-btn cx-btn-primary" disabled>Continue to contract</button>
+            : <Link href={`/jobs/${job.id}/sign${query}${proposal}`} className="cx-btn cx-btn-primary">Continue to contract</Link>}
+        </SignerOnly>
+      )}
     </>
   );
 }
 
 // Shows the button only to the named signer, when there is one.
-function SignerOnly({ email, children }) {
+export function SignerOnly({ email, children }) {
   const [mine, setMine] = useState(!email);
   useEffect(() => {
     if (!email) { setMine(true); return; }
@@ -65,19 +67,22 @@ function SignerOnly({ email, children }) {
 }
 
 // What the signed in customer does after reading the estimate.
-export default function NextSteps({ doc, job, approval, picks, isAdmin, onApproved, bookingSlot }) {
+// dock: the sticky bar carries the one primary button for the one signature step.
+export default function NextSteps({ doc, job, approval, picks, isAdmin, onApproved, bookingSlot, dock = false }) {
   const stage = approvalStage({ doc, job, approval });
   const once = useSignOnce();
   if (stage === 'approved') return <Approved job={job} approval={approval} isAdmin={isAdmin} />;
+  // Staff read the same words the customer does. The "staff preview" hint sits in the header.
   if (isAdmin) {
-    const next = doc.clientContract ? 'approves the estimate here, and the work is signed on their own contract.' : once ? 'reviews the contract from here and signs it once.'
-      : job.estimate_approval_required || !job.proposal_sent_at ? 'approves the estimate here, pays any deposit, then signs the contract.' : 'continues to the contract from here.';
-    return <p className="cx-muted">Staff preview. The customer {next} Anything you tap on this screen is not saved.</p>;
+    if (doc.clientContract) return <p>Approve this estimate to lock in your selections. We will work from your contract after that, then confirm your start date.</p>;
+    return once
+      ? <p>When you are ready, review the contract and sign it once. That approves the estimate and reserves your project. We confirm your start date after that.</p>
+      : <p>Approve this estimate to lock in your selections. We will send the contract to sign after that, then confirm your start date.</p>;
   }
   // One signature in place of approving and then signing.
   if (once === null) return null;
   if (once && stage !== 'expired' && canSignOnce({ enabled: true, doc })) {
-    return <><SignStep doc={doc} job={job} picks={picks} />{bookingSlot}</>;
+    return <><SignStep doc={doc} job={job} picks={picks} dock={dock} />{bookingSlot}</>;
   }
   const body = {
     unpriced: <p>We will let you know as soon as your price is ready.</p>,

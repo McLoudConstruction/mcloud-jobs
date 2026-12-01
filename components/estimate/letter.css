@@ -1,0 +1,157 @@
+/* The customer proposal letter (card-light). Applies only inside .cx-letter,
+   so invoices, change orders and the other customer pages keep their look.
+   Tokens: canvas #F6F2EA, ink #1C1B19, tan #9B773D (large and decorative),
+   tan-ui #866634 (small text and buttons), muted #6B6556, legal #736E62. */
+
+.cx-letter { --paper: #f6f2ea; --tan-dark: #866634; --muted: #6b6556; --line: #d9d3c5; --tan-50: #f8f3ea; --legal: #736e62; background: var(--paper); }
+.cx-letter .cx-wrap { max-width: 840px; padding: 0 20px; }
+.cx-letter .cx-muted { color: var(--muted); }
+
+/* Header: wordmark and quiet actions on a hairline, no fill. */
+.cx-letter .cx-top { background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 8; }
+.cx-letter .cx-top-row { padding-top: 6px; padding-bottom: 6px; flex-wrap: nowrap; }
+.cx-letter .cx-top .cx-btn { border: 0; background: none; color: var(--ink); min-height: 44px; padding: 0 8px; border-radius: 0; font-size: 14px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+.cx-letter .cx-top .cx-btn.cx-btn-primary, .cx-letter .cx a.cx-btn.cx-btn-primary { background: var(--ink); color: #fff; padding: 0 14px; border-radius: 6px; text-decoration: none; }
+.cx-letter .cx-top .cx-hint { font: 500 12px/1.3 'McL Mono', monospace; color: var(--muted); align-self: center; }
+
+/* Footer: a 2px ink rule, no fill. */
+.cx-letter .cx-foot { background: transparent; border-top: 2px solid var(--ink); margin-top: 48px; }
+.cx-letter .cx-foot a { color: var(--ink); }
+
+/* Notices become a sentence with a tan mark, not a box. */
+.cx-letter .cx-notice { background: none; border: 0; border-left: 3px solid var(--tan); border-radius: 0; padding: 4px 0 4px 14px; margin: 18px 0; }
+.cx-letter .cx-notice-warn { border-left-color: #9b3b32; }
+.cx-letter .cx-notice-ok { border-left-color: #2f6b43; }
+
+.cp { padding-bottom: 8px; }
+.cp section { scroll-margin-top: 70px; }
+
+/* Intro: kicker, title, one muted line, then the letter. */
+.cp-intro { padding: 36px 0 4px; }
+.cp-kicker { font: 600 12px/1.4 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .14em; color: var(--tan-dark); margin: 0 0 8px; }
+.cx .cp-intro h1 { font-size: clamp(38px, 8vw, 60px); margin: 0 0 10px; }
+.cp-prepared { color: var(--muted); font-size: 15px; margin: 0 0 26px; }
+.cp-letter { max-width: 640px; }
+.cp-letter p { font-size: 18px; line-height: 1.65; margin: 0 0 14px; }
+.cp-sign { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
+.cp-sign p { margin: 0; display: flex; flex-direction: column; font-size: 16px; line-height: 1.4; }
+.cp-sign span { color: var(--muted); font-size: 14px; }
+
+.cp-status { margin: 18px 0 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--tan); }
+.cp-status.is-expired { border-left-color: #9b3b32; }
+.cp-status p { margin: 0 0 6px; }
+
+/* Section head: a title, a quiet hint, a 2px ink rule. */
+.cp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin: 48px 0 0; }
+.cx .cp-head h2 { font: 600 17px/1.3 'McL Body', system-ui, sans-serif; text-transform: none; letter-spacing: 0; margin: 0; }
+.cp-hint { font-size: 14px; color: var(--muted); }
+.cp-quiet { background: none; border: 0; padding: 0 0 0 2px; min-height: 44px; margin: -12px 0; color: var(--ink); font: 600 14px 'McL Body', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.cp-sub { color: var(--muted); margin: 12px 0 4px; font-size: 16px; }
+
+/* Choice and Option rows: the whole row is the control. */
+.cp-choice { margin: 0 -12px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.cp-choice.is-on { background: var(--tan-50); box-shadow: inset 3px 0 0 var(--tan); }
+.cp-pick { display: grid; grid-template-columns: 24px 1fr; gap: 16px; padding: 18px 0 16px; cursor: pointer; position: relative; min-height: 56px; }
+.cp-input { position: absolute; left: -4px; top: 14px; width: 44px; height: 44px; margin: 0; opacity: 0; cursor: pointer; }
+.cp-input:disabled { cursor: default; }
+.cp-mark { width: 24px; height: 24px; border: 2px solid var(--ink); background: transparent; margin-top: 2px; position: relative; flex: none; }
+.cp-mark-radio { border-radius: 50%; }
+.cp-mark-checkbox { border-radius: 5px; }
+.cp-input:checked + .cp-mark-radio { border-color: var(--tan-dark); }
+.cp-input:checked + .cp-mark-radio::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--tan-dark); }
+.cp-input:checked + .cp-mark-checkbox { background: var(--tan-dark); border-color: var(--tan-dark); }
+.cp-input:checked + .cp-mark-checkbox::after { content: ''; position: absolute; left: 6px; top: 1px; width: 6px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.cp-pick:focus-within .cp-mark { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cp-input:disabled ~ .cp-body { opacity: .7; }
+.cp-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.cp-tag { font: 500 11px/1.6 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: var(--tan-dark); }
+.cp-tag em { font-style: normal; margin-left: 12px; font-weight: 600; }
+.cp-title { font-weight: 600; font-size: 17px; line-height: 1.35; }
+.cp-price { font: 600 19px/1.3 'McL Mono', monospace; white-space: nowrap; }
+.cp-desc { font-size: 15px; line-height: 1.55; }
+.cp-incl { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.cp-incl strong { color: var(--ink); font-weight: 600; }
+.cp-work-media { margin: 0 0 14px 40px; }
+.cp-compare { margin-top: 14px; }
+
+.cp-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.cp-table caption { text-align: left; color: var(--muted); padding-bottom: 6px; }
+.cp-table th, .cp-table td { text-align: left; vertical-align: top; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--line); min-width: 110px; }
+.cp-table thead th { font: 500 11px 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); border-bottom: 1px solid var(--ink); }
+.cp-table tbody th { font-weight: 600; }
+.cp-table-total td, .cp-table-total th { font-weight: 600; border-top: 2px solid var(--ink); }
+
+/* The base scope: hairline rows. */
+.cp-work { list-style: none; margin: 0; padding: 0; }
+.cp-work li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.cp-work-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cp-work-text span { color: var(--muted); font-size: 14px; }
+.cp-work li .cx-photos { flex-basis: 100%; margin: 8px 0 0; }
+.cp-mono { font-family: 'McL Mono', monospace; font-weight: 600; white-space: nowrap; }
+
+/* The investment ledger. */
+.cp-led { list-style: none; margin: 0; padding: 0; }
+.cp-led li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.cp-led li > span:first-child { min-width: 0; }
+.cp-led li > span:last-child { font-family: 'McL Mono', monospace; white-space: nowrap; }
+.cp-led em { font: 500 12px 'McL Mono', monospace; font-style: normal; color: var(--legal); margin-left: 10px; }
+.cp-subline { display: block; font-size: 14px; line-height: 1.5; color: var(--muted); margin-top: 3px; }
+.cx .cp-led li.cp-total { border-top: 2px solid var(--ink); border-bottom: 0; font-size: 22px; font-weight: 600; padding-top: 16px; }
+.cp-keep h3 { font: 600 16px/1.3 'McL Body', system-ui, sans-serif; margin: 28px 0 4px; }
+
+/* Relative weeks. */
+.cp-weeks { list-style: none; margin: 8px 0 0; padding: 0; }
+.cp-weeks li { display: grid; grid-template-columns: 80px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.cp-wk { font: 500 13px/1.7 'McL Mono', monospace; color: var(--muted); }
+
+.cp-next-body { margin-top: 14px; max-width: 640px; }
+.cp-next-body p { font-size: 18px; line-height: 1.65; }
+.cp-ask, .cx a.cp-ask { display: inline-flex; align-items: center; min-height: 44px; background: none; border: 0; padding: 0; color: var(--ink); font: 600 15px 'McL Body', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+.cp-ask-wrap { margin-top: 10px; max-width: 640px; }
+.cp-msgs { list-style: none; margin: 0 0 8px; padding: 0; }
+.cp-msgs li { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
+
+/* Fine print: always open. */
+.cx .cp-eyebrow { font: 500 11px/1.6 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .14em; color: var(--tan-dark); margin: 22px 0 6px; }
+.cp-fine { margin: 0; padding-left: 20px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.cp-fine li { margin-bottom: 8px; }
+.cp-fine-text { color: var(--muted); font-size: 15px; margin: 0; }
+
+/* The dock: a full-bleed ink band pinned to the bottom. */
+.cp-end { height: 104px; }
+.cp-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--ink); color: #fff; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
+.cp-dock-row { display: flex; align-items: center; gap: 22px; }
+.cp-dock-total { display: flex; flex-direction: column; line-height: 1.2; }
+.cp-dock-label { font: 500 11px/1.4 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .14em; color: #c9a869; }
+.cp-dock-amount { font: 600 26px/1.15 'McL Mono', monospace; }
+.cp-dock-dep { font-size: 14px; }
+.cp-dock-dep strong { font-family: 'McL Mono', monospace; }
+.cp-dock-short { display: none; }
+.cp-go, .cx a.cp-go { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border: 0; border-radius: 6px; background: #866634; color: #fff; font: 600 16px/1.2 'McL Body', system-ui, sans-serif; text-decoration: none; cursor: pointer; text-align: center; }
+.cp-go:disabled { opacity: .55; cursor: default; }
+.cx a.cp-go:focus-visible, .cp-go:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+@media (max-width: 560px) {
+  .cx-letter .cx-wrap { padding: 0 18px; }
+  .cp-dock-row { gap: 12px; }
+  .cp-dock-total { flex-direction: column; }
+  .cp-dock-dep { position: absolute; left: 18px; bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 13px; }
+  .cp-dock-long { display: none; }
+  .cp-dock-short { display: inline; }
+  .cp-dock { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+  .cp-end { height: 120px; }
+  .cp-go, .cx a.cp-go { padding: 0 16px; font-size: 15px; }
+  .cp-work-media { margin-left: 0; }
+  .cp-weeks li { grid-template-columns: 64px 1fr; }
+}
+
+@media print {
+  .cx-letter { background: #fff; }
+  .cx-letter .cx-top { position: static; border-bottom: 1px solid var(--line); }
+  .cx-letter .cx-top .cx-btn, .cx-letter .cx-top .cx-hint, .cp-dock, .cp-end, .cp-ask-wrap, .cp-quiet { display: none !important; }
+  .cp-choice, .cp-keep, .cp-led, .cp-weeks li { break-inside: avoid; }
+  .cp-choice.is-on { background: none; box-shadow: none; border-left: 3px solid var(--tan); }
+  .cp-head { break-after: avoid; }
+  .cp-input:checked + .cp-mark-radio::after, .cp-input:checked + .cp-mark-checkbox, .cp-input:checked + .cp-mark-checkbox::after { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

@@ -7,7 +7,11 @@ import { useDocumentAuth } from '../../lib/useDocumentAuth';
 import useEstimate, { useSelection } from './useEstimate';
 import Shell from './Shell';
 import EstimateView from './EstimateView';
-import NextSteps from './NextSteps';
+import NextSteps, { SignerOnly } from './NextSteps';
+import AskQuestion from './AskQuestion';
+import { hasDock } from '../../lib/proposalLetter';
+import { canSignOnce, signQuery } from '../../lib/signOnce';
+import Link from 'next/link';
 import DocBackLink from '../DocBackLink';
 import SendDocModal from '../SendDocModal';
 import ShareLinkButton from '../ShareLinkButton';
@@ -19,7 +23,6 @@ import { jobHref } from '../../lib/links';
 import { isSigned } from '../../lib/estimateModel';
 import { signedPortalPath, wantsDocument } from '../../lib/portalHandoff';
 import { ApprovedNotice } from './Approved';
-import ItemThread from './ItemThread';
 import FamilyLinkButton from './FamilyLinkButton';
 import useEngagement from './useEngagement';
 import BookCall from './BookCall';
@@ -90,12 +93,31 @@ export default function EstimatePage({ jobId, proposalId = null }) {
   }
 
   const label = `Project #${job.project_number || ''}${proposal ? ` (${proposal.name})` : ''}`;
+  // The one primary button lives in the sticky bar. With one signature it goes
+  // straight to the contract (for the named signer); otherwise it scrolls to the
+  // approval step on this page.
+  const dock = hasDock(doc, !!approval);
+  const expired = doc.daysLeft !== null && doc.daysLeft < 0;
+  const onceReady = !isAdmin && !!signOnce && canSignOnce({ enabled: true, doc }) && !expired;
+  const savedPick = doc.choices.length === 0 || !!picks.savedChoiceId;
+  const query = signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds });
+  const signHref = `/jobs/${jobId}/sign${query}${doc.proposalId ? `${query ? '&' : '?'}proposal=${doc.proposalId}` : ''}`;
+  const cta = expired ? null : onceReady ? {
+    mode: 'continue',
+    render: ({ label: text, disabled }) => (
+      <SignerOnly email={(job.signer_email || '').trim()}>
+        {disabled || !savedPick || picks.busy ? <button type="button" className="cp-go" disabled>{text}</button> : <Link href={signHref} className="cp-go">{text}</Link>}
+      </SignerOnly>
+    ),
+  } : { mode: 'approve' };
   return (
     <Shell
+      letter
       company={doc.company}
       back={<DocBackLink fallbackHref={isAdmin ? jobHref(jobId, 'proposals') : '/customerportal/projects'} className="cx-btn cx-btn-small" />}
       actions={(
         <>
+          {isAdmin && <span className="cx-hint">Staff preview. Nothing here is saved.</span>}
           <button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>
           {isAdmin && <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>}
           <ShareLinkButton kind="proposal" jobId={jobId} proposalId={proposalId || undefined} customerName={job.customer_contact || job.customer_name} clientFirstName={job.client_first_name} className="cx-btn cx-btn-small" />
@@ -108,9 +130,9 @@ export default function EstimatePage({ jobId, proposalId = null }) {
         readOnly={!!approval}
         afterProject={<ApprovedNotice approval={approval} />}
         onOpen={tracking.onOpen}
-        lineExtra={comments ? line => (line.id ? <ItemThread item={{ kind: 'line', id: line.id, label: line.text }} comments={comments} count={comments.threads[line.id]?.length || 0} /> : null) : undefined}
-        itemExtra={comments ? item => <ItemThread item={item} comments={comments} /> : undefined}
-        nextSteps={<NextSteps doc={doc} job={job} approval={approval} picks={picks} isAdmin={isAdmin} onApproved={estimate.reload} bookingSlot={!isAdmin && !approval && !isSigned(job) && doc.sent ? <div style={{ marginTop: 14 }}><BookCall jobId={jobId} company={doc.company} defaultPhone={job.customer_phone || ''} /></div> : null} />}
+        cta={cta}
+        ask={<AskQuestion doc={doc} choiceId={picks.choiceId} comments={comments} />}
+        nextSteps={<NextSteps doc={doc} job={job} approval={approval} picks={picks} isAdmin={isAdmin} dock={dock && onceReady} onApproved={estimate.reload} bookingSlot={!isAdmin && !approval && !isSigned(job) && doc.sent ? <div style={{ marginTop: 14 }}><BookCall jobId={jobId} company={doc.company} defaultPhone={job.customer_phone || ''} /></div> : null} />}
       />
       {!isAdmin && !approval && !isSigned(job) && doc.sent && <FamilyLinkButton jobId={jobId} proposalId={proposalId} />}
       {isAdmin && signOnce && !approval && !isSigned(job) && <SignerCard key={`${job.signer_name}|${job.signer_email}`} job={job} proposalId={proposalId} onSaved={estimate.reload} />}

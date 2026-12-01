@@ -1,69 +1,84 @@
 'use client';
-// The guided estimate: Your Project, What We'll Do, Choices or Options,
-// Investment, Timeline, Next Steps.
+// The customer proposal: a letter, then one decision. No cards. Structure comes
+// from type, ruled section heads and hairline rows (see proposal-redesign-spec).
+// The math is summarize() in lib/estimateDocument.js and is not repeated here.
 import { useMemo, useState } from 'react';
 import { summarize, compareChoices } from '../../lib/estimateDocument';
 import { durationLabel } from '../../lib/estimateModel';
-import { Money, Photo, Lines, Section, money, videoEmbed } from './parts';
+import { cleanTitle, hasDock, ctaLabel, includedNames, paragraphs } from '../../lib/proposalLetter';
+import { Money, Photo, money, videoEmbed } from './parts';
 
-function ValidNotice({ doc, bookingSlot }) {
-  if (doc.signed || doc.submitted || !doc.validUntilLabel) return null;
-  const expired = doc.daysLeft !== null && doc.daysLeft < 0;
-  const soon = !expired && doc.daysLeft !== null && doc.daysLeft <= 7;
-  if (expired) return <div className="cx-notice cx-notice-warn" role="status">This estimate was valid through {doc.validUntilLabel}. Contact us and we will confirm pricing before you decide.{bookingSlot}</div>;
-  if (soon) return <div className="cx-notice" role="status">{doc.daysLeft === 0 ? 'This estimate is valid through today.' : `This estimate is valid for ${doc.daysLeft} more day${doc.daysLeft === 1 ? '' : 's'}, through ${doc.validUntilLabel}.`}{bookingSlot}</div>;
-  return null;
-}
-
-function YourProject({ doc, step }) {
-  const embed = doc.videoUrl ? videoEmbed(doc.videoUrl) : null;
-  const { preparer } = doc;
+function Head({ id, title, hint, children }) {
   return (
-    <Section id="project" kicker={step('project')} title="Your project">
-      <dl className="cx-facts">
-        <div><dt>Prepared for</dt><dd>{doc.client.name || 'You'}{doc.client.contact ? `, ${doc.client.contact}` : ''}</dd></div>
-        {doc.projectAddress && <div><dt>Address</dt><dd>{doc.projectAddress}</dd></div>}
-        <div><dt>Estimate</dt><dd>{doc.number || 'Draft'}, {doc.dateLabel}</dd></div>
-        {doc.validUntilLabel && !doc.signed && <div><dt>Valid until</dt><dd>{doc.validUntilLabel}</dd></div>}
-      </dl>
-      {doc.summary && <p className="cx-lead">{doc.summary}</p>}
-      {(preparer || doc.recommendation) && (
-        <div className="cx-note">
-          {preparer?.photoUrl && <img className="cx-face" src={preparer.photoUrl} alt={preparer.name} />}
-          <div>
-            {doc.recommendation && <p>{doc.recommendation}</p>}
-            {preparer && <p className="cx-muted"><strong>{preparer.name}</strong>{preparer.bio ? `. ${preparer.bio}` : ''}</p>}
-          </div>
-        </div>
-      )}
-      {doc.videoUrl && (embed
-        ? <div className="cx-video cx-noprint"><iframe src={embed} title="Welcome video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
-        : <p><a className="cx-link" href={doc.videoUrl} target="_blank" rel="noopener noreferrer">Watch a short welcome video</a></p>)}
-    </Section>
+    <div className="cp-head">
+      <h2 id={`${id}-title`}>{title}</h2>
+      {(hint || children) && <span className="cp-hint">{hint}{hint && children ? ' · ' : ''}{children}</span>}
+    </div>
   );
 }
 
-function WhatWeDo({ doc, step, onOpen, lineExtra }) {
-  const gc = doc.generalConditions;
-  if (!doc.baseLines.length && !doc.materials.length && !gc) return null;
+function Status({ doc, bookingSlot }) {
+  if (doc.signed || doc.submitted || !doc.validUntilLabel) return null;
+  const expired = doc.daysLeft !== null && doc.daysLeft < 0;
+  const soon = !expired && doc.daysLeft !== null && doc.daysLeft <= 7;
+  if (!expired && !soon) return null;
+  const text = expired
+    ? `This estimate was valid through ${doc.validUntilLabel}. Contact us and we will confirm pricing before you decide.`
+    : doc.daysLeft === 0 ? 'This estimate is valid through today.'
+      : `This estimate is valid for ${doc.daysLeft} more day${doc.daysLeft === 1 ? '' : 's'}, through ${doc.validUntilLabel}.`;
+  return <div className={`cp-status${expired ? ' is-expired' : ''}`} role="status"><p>{text}</p>{bookingSlot}</div>;
+}
+
+function Intro({ doc, title, afterProject }) {
+  const { preparer, client } = doc;
+  const embed = doc.videoUrl ? videoEmbed(doc.videoUrl) : null;
+  const prepared = [client.name && `Prepared for ${client.name}`, doc.projectAddress].filter(Boolean).join(' · ');
   return (
-    <Section id="work" kicker={step('work')} title="What we'll do">
-      {doc.baseLines.length > 0 && <p className="cx-muted">Tap any line to see more.</p>}
-      <Lines lines={doc.baseLines} onOpen={onOpen} renderExtra={lineExtra} />
-      {gc && (
-        <div className="cx-card cx-gc">
-          <div className="cx-card-head"><h3>{gc.label}</h3><span className="cx-price">{money(gc.price || 0)}</span></div>
-          <p className="cx-muted">{gc.description || 'The shared costs of running your project.'} Charged once, however much you select.</p>
-          <Lines lines={gc.lines} onOpen={onOpen} renderExtra={lineExtra} />
+    <header className="cp-intro">
+      <p className="cp-kicker">{doc.proposalName ? `Your estimate · ${doc.proposalName}` : 'Your estimate'}</p>
+      <h1>{title}</h1>
+      {prepared && <p className="cp-prepared">{prepared}</p>}
+      <div className="cp-letter">
+        <p>{client.firstName},</p>
+        {paragraphs(doc.summary).map((p, i) => <p key={i}>{p}</p>)}
+        {doc.recommendation && <p>{doc.recommendation}</p>}
+        <div className="cp-sign">
+          {preparer?.photoUrl && <img className="cx-face" src={preparer.photoUrl} alt={preparer.name} />}
+          <p>{preparer?.name && <strong>{preparer.name}</strong>}<span>McLoud Construction</span></p>
         </div>
+      </div>
+      {afterProject}
+      {doc.videoUrl && (embed
+        ? <div className="cx-video cx-noprint"><iframe src={embed} title="Welcome video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
+        : <p className="cx-noprint"><a className="cx-link" href={doc.videoUrl} target="_blank" rel="noopener noreferrer">Watch a short welcome video</a></p>)}
+    </header>
+  );
+}
+
+// What the price covers when there is a base scope: a quiet list, in the open.
+function TheWork({ doc }) {
+  if (!doc.baseLines.length && !doc.materials.length) return null;
+  return (
+    <section id="work" aria-labelledby="work-title">
+      <Head id="work" title={doc.choices.length || doc.options.length ? 'Included in every plan' : 'What we will do'} />
+      {doc.baseLines.length > 0 && (
+        <ul className="cp-work">
+          {doc.baseLines.map((l, i) => (
+            <li key={l.id || i}>
+              <span className="cp-work-text"><strong>{l.text}</strong>{l.detail && <span>{l.detail}</span>}</span>
+              {l.amount !== null && <span className="cp-mono">{money(l.amount)}</span>}
+              {(l.photos.length > 0 || l.swatches.length > 0) && (
+                <div className="cx-photos cp-work-media">
+                  {l.photos.map((p, k) => <Photo key={`p${k}`} url={p.url} caption={p.caption || 'Before'} />)}
+                  {l.swatches.map((p, k) => <Photo key={`s${k}`} url={p.url} caption={p.caption} small />)}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-      {doc.materials.length > 0 && (
-        <>
-          <h3>Materials</h3>
-          <div className="cx-photos">{doc.materials.map((m, i) => <Photo key={i} url={m.url} caption={m.description} small />)}</div>
-        </>
-      )}
-    </Section>
+      {doc.materials.length > 0 && <div className="cx-photos cp-work-media">{doc.materials.map((m, i) => <Photo key={i} url={m.url} caption={m.description} small />)}</div>}
+    </section>
   );
 }
 
@@ -72,7 +87,7 @@ function Compare({ doc }) {
   const totals = doc.choices.map(c => summarize(doc, { choiceId: c.id }));
   return (
     <div className="cx-scroll">
-      <table className="cx-table">
+      <table className="cp-table">
         <caption>Only the differences are listed.</caption>
         <thead><tr><th scope="col"><span className="cx-sr">Item</span></th>{doc.choices.map(c => <th scope="col" key={c.id}>{c.tag}</th>)}</tr></thead>
         <tbody>
@@ -82,7 +97,7 @@ function Compare({ doc }) {
               {row.cells.map((cell, i) => <td key={i} className={cell ? '' : 'cx-no'}>{!cell ? 'Not included' : cell === row.label ? 'Included' : cell}</td>)}
             </tr>
           ))}
-          <tr className="cx-total-row"><th scope="row">Price</th>{totals.map((t, i) => <td key={i}>{money(t.total)}</td>)}</tr>
+          <tr className="cp-table-total"><th scope="row">Price</th>{totals.map((t, i) => <td key={i}>{money(t.total)}</td>)}</tr>
           {totals.some(t => t.deposit > 0) && <tr><th scope="row">Due at approval</th>{totals.map((t, i) => <td key={i}>{money(t.deposit)}</td>)}</tr>}
           {totals.some(t => t.durationDays) && <tr><th scope="row">Time on site</th>{totals.map((t, i) => <td key={i}>{durationLabel(t.durationDays) || 'To be confirmed'}</td>)}</tr>}
         </tbody>
@@ -91,178 +106,211 @@ function Compare({ doc }) {
   );
 }
 
-function Choices({ doc, step, picks, readOnly, onOpen, lineExtra, itemExtra }) {
+// The whole row is the control: a native radio or checkbox sits inside a label.
+function Row({ kind, on, disabled, name, onChange, tag, badge, title, price, children, media }) {
+  return (
+    <div className={`cp-choice${on ? ' is-on' : ''}`}>
+      <label className="cp-pick">
+        <input className="cp-input" type={kind} name={name} checked={on} disabled={disabled} onChange={onChange} />
+        <span className={`cp-mark cp-mark-${kind}`} aria-hidden="true" />
+        <span className="cp-body">
+          <span className="cp-top">
+            {tag ? <span className="cp-tag">{tag}{badge && <em>{badge}</em>}</span> : <span className="cp-title">{title}</span>}
+            <span className="cp-price">{price}</span>
+          </span>
+          {tag && <span className="cp-title">{title}</span>}
+          {children}
+        </span>
+      </label>
+      {media}
+    </div>
+  );
+}
+
+const Included = ({ lines }) => {
+  const names = includedNames(lines);
+  return names.length ? <span className="cp-incl"><strong>Included.</strong> {names.join(' · ')}</span> : null;
+};
+
+const mediaFor = lines => {
+  const items = (lines || []).flatMap(l => [...l.photos.map(p => ({ ...p, small: false })), ...l.swatches.map(p => ({ ...p, small: true }))]);
+  return items.length ? <div className="cx-photos cp-work-media">{items.map((p, i) => <Photo key={i} url={p.url} caption={p.caption} small={p.small} />)}</div> : null;
+};
+
+function Choices({ doc, picks, readOnly, onOpen }) {
   const [comparing, setComparing] = useState(false);
   if (!doc.choices.length) return null;
   return (
-    <Section id="choices" kicker={step('choices')} title="Your Choices">
-      <p className="cx-lead">Pick one. Each Choice is a complete plan with its own price.</p>
-      <div className="cx-cards">
+    <section id="choices" aria-labelledby="choices-title">
+      <Head id="choices" title="Your choice" hint="Pick one">
+        {doc.choices.length > 1 && (
+          <button type="button" className="cp-quiet cx-noprint" aria-expanded={comparing}
+            onClick={() => { setComparing(v => !v); if (!comparing) onOpen?.({ id: 'compare', text: 'Compare Choices', kind: 'compare' }); }}>
+            {comparing ? 'Hide comparison' : 'Compare'}
+          </button>
+        )}
+      </Head>
+      <div role="radiogroup" aria-label="Your choice">
         {doc.choices.map(c => {
           const totals = summarize(doc, { choiceId: c.id });
-          const selected = picks.choiceId === c.id;
-          const saved = picks.savedChoiceId === c.id;
+          const length = durationLabel(totals.durationDays);
           return (
-            <article key={c.id} className={`cx-card${selected ? ' cx-selected' : ''}`} data-choice-id={c.id} data-choice-label={c.tag}>
-              <p className="cx-tag">{c.tag}{c.recommended && <span className="cx-badge">Recommended</span>}</p>
-              <h3>{c.name || c.tag}</h3>
-              <p className="cx-price cx-price-big">{money(totals.total)}</p>
-              <ul className="cx-meta">
-                {totals.deposit > 0 && <li>{money(totals.deposit)} due at approval</li>}
-                {totals.durationDays && <li>{durationLabel(totals.durationDays)}</li>}
-              </ul>
-              {c.description && <p>{c.description}</p>}
-              {c.recommended && doc.recommendation && <p className="cx-reason">{doc.recommendation}</p>}
-              <details className="cx-more" onToggle={e => { if (e.currentTarget.open) onOpen?.({ id: c.id, text: c.tag, kind: 'choice' }); }}>
-                <summary>What is included</summary>
-                <Lines lines={c.lines} onOpen={onOpen} renderExtra={lineExtra} />
-              </details>
-              {itemExtra?.({ id: c.id, kind: 'choice', label: c.tag })}
-              <button type="button" className={`cx-btn cx-btn-block${selected ? ' cx-btn-on' : ' cx-btn-primary'} cx-noprint`} aria-pressed={selected}
-                onClick={() => picks.pickChoice(c.id)} disabled={readOnly || !!picks.busy}>
-                {picks.busy === c.id ? 'Saving…' : saved || (selected && !picks.save) ? `${c.tag} selected` : `Select ${c.tag}`}
-              </button>
-            </article>
+            <Row key={c.id} kind="radio" name="choice" on={picks.choiceId === c.id} disabled={readOnly || !!picks.busy}
+              onChange={() => { picks.pickChoice(c.id); onOpen?.({ id: c.id, text: c.tag, kind: 'choice' }); }}
+              tag={c.tag} badge={c.recommended ? 'Recommended' : ''} title={c.name || c.tag} price={money(totals.total)}
+              media={mediaFor(c.lines)}>
+              {(c.description || length) && <span className="cp-desc">{c.description}{c.description && length ? ' ' : ''}{length && `${length} on site.`}</span>}
+              <Included lines={c.lines} />
+            </Row>
           );
         })}
       </div>
-      {doc.choices.length > 1 && (
-        <div className="cx-noprint">
-          <button type="button" className="cx-btn" aria-expanded={comparing} onClick={() => { setComparing(v => !v); if (!comparing) onOpen?.({ id: 'compare', text: 'Compare Choices', kind: 'compare' }); }}>
-            {comparing ? 'Hide comparison' : 'Compare Choices'}
-          </button>
-          {comparing && <Compare doc={doc} />}
-        </div>
-      )}
-    </Section>
+      {comparing && <div className="cp-compare"><Compare doc={doc} /></div>}
+    </section>
   );
 }
 
-function Options({ doc, step, picks, readOnly, onOpen, lineExtra, itemExtra }) {
+function Options({ doc, picks, readOnly, onOpen }) {
   if (!doc.options.length) return null;
+  const withBase = doc.baseLines.length > 0 || doc.choices.length > 0;
   return (
-    <Section id="options" kicker={step('options')} title={doc.baseLines.length || doc.choices.length ? 'Add Options' : 'Your Options'}>
-      <p className="cx-lead">Select any that you want. Your total updates as you go.</p>
-      <div className="cx-stack">
-        {doc.options.map((o, i) => {
-          const on = picks.optionIds.includes(o.id);
+    <section id="options" aria-labelledby="options-title">
+      <Head id="options" title={withBase ? 'Add if you want' : 'Your options'} />
+      <p className="cp-sub">{withBase ? 'Select any. Your total updates as you go.' : 'Select any that you want. Your total updates as you go.'}</p>
+      <div role="group" aria-label={withBase ? 'Add if you want' : 'Your options'}>
+        {doc.options.map(o => {
+          const length = durationLabel(o.durationDays);
           return (
-            <article key={o.id} className={`cx-card${on ? ' cx-selected' : ''}`}>
-              <p className="cx-tag">Option {i + 1}</p>
-              <div className="cx-card-head"><h3>{o.label}</h3><span className="cx-price">{money(o.price || 0)}</span></div>
-              {o.description && <p>{o.description}</p>}
-              {o.durationDays && <p className="cx-muted">{durationLabel(o.durationDays)}</p>}
-              {o.lines.length > 0 && (
-                <details className="cx-more" onToggle={e => { if (e.currentTarget.open) onOpen?.({ id: o.id, text: o.label, kind: 'option' }); }}>
-                  <summary>What is included</summary>
-                  <Lines lines={o.lines} onOpen={onOpen} renderExtra={lineExtra} />
-                </details>
-              )}
-              {itemExtra?.({ id: o.id, kind: 'option', label: o.label })}
-              <label className="cx-check cx-noprint">
-                <input type="checkbox" checked={on} disabled={readOnly || picks.busy === o.id || picks.busy === 'submit'} onChange={e => picks.toggleOption(o.id, e.target.checked)} />
-                <span>{on ? 'Added to your project' : 'Add to my project'}</span>
-              </label>
-            </article>
+            <Row key={o.id} kind="checkbox" name={`option-${o.id}`} on={picks.optionIds.includes(o.id)}
+              disabled={readOnly || picks.busy === o.id || picks.busy === 'submit'}
+              onChange={e => { picks.toggleOption(o.id, e.target.checked); if (e.target.checked) onOpen?.({ id: o.id, text: o.label, kind: 'option' }); }}
+              tag="" title={o.label} price={`+${money(o.price || 0)}`} media={mediaFor(o.lines)}>
+              {(o.description || length) && <span className="cp-desc">{o.description}{o.description && length ? ' ' : ''}{length}</span>}
+              <Included lines={o.lines} />
+            </Row>
           );
         })}
       </div>
-    </Section>
+    </section>
   );
 }
 
-function Investment({ doc, step, totals }) {
+function Investment({ doc, totals }) {
   const rows = [];
-  if (totals.choice) rows.push([`${totals.choice.tag}: ${totals.choice.name || ''}`.replace(/: $/, ''), totals.choice.price]);
+  if (totals.choice) rows.push([`${totals.choice.name || totals.choice.tag}`, totals.choice.price]);
   else if (!doc.choices.length && (totals.base > 0 || doc.baseLines.length)) rows.push([doc.options.length ? (doc.projectType === 'commercial' ? 'Base bid' : 'Base scope') : 'Project total', totals.base]);
-  if (totals.generalConditionsApplies) rows.push([doc.generalConditions.label, totals.generalConditions]);
-  for (const o of totals.selected) rows.push([o.label, o.price]);
+  const gc = doc.generalConditions;
+  const gcNames = gc ? includedNames(gc.lines) : [];
+  // Only worth printing when the three rows below do not already say it.
+  const termsExtra = totals.termsText && !totals.schedule.length;
   return (
-    <Section id="investment" kicker={step('investment')} title="Your investment">
-      {!doc.priced ? <p className="cx-lead">Your price is being finalized.</p> : (
+    <section id="investment" aria-labelledby="investment-title">
+      <Head id="investment" title="Your investment" />
+      {!doc.priced ? <p className="cp-sub">Your price is being finalized.</p> : (
         <>
-          {totals.needsChoice && <p className="cx-lead">Choose one of the Choices above to see your total.</p>}
-          <ul className="cx-sum">
-            {rows.map(([label, value], i) => <li key={i}><span>{label}</span><span>{money(value || 0)}</span></li>)}
-            <li className="cx-sum-total"><span>Total</span><Money value={totals.total} /></li>
+          {totals.needsChoice && <p className="cp-sub">Choose one of the Choices above to see your total.</p>}
+          <ul className="cp-led">
+            {rows.map(([label, value], i) => <li key={i}><span>{label}</span><span className="cp-mono">{money(value || 0)}</span></li>)}
+            {totals.generalConditionsApplies && gc && (
+              <li>
+                <span>{gc.label}<span className="cp-subline">Once for the whole project{gcNames.length ? ` · ${gcNames.join(' · ')}` : gc.description ? ` · ${gc.description}` : ''}</span></span>
+                <span className="cp-mono">{money(totals.generalConditions)}</span>
+              </li>
+            )}
+            {totals.selected.map(o => <li key={o.id}><span>{o.label}</span><span className="cp-mono">{money(o.price || 0)}</span></li>)}
+            <li className="cp-total"><span>Total</span><Money value={totals.total} className="cp-mono" /></li>
           </ul>
-          {totals.total > 0 && (
-            <>
+          {totals.total > 0 && totals.schedule.length > 0 && (
+            <div className="cp-keep">
               <h3>Payment schedule</h3>
-              <ul className="cx-sum">
-                {totals.schedule.map((r, i) => <li key={i}><span>{r.label}<em>{r.percent}%</em></span><span>{money(r.amount)}</span></li>)}
+              <ul className="cp-led">
+                {totals.schedule.map((r, i) => <li key={i}><span>{r.label}<em>{r.percent}%</em></span><span className="cp-mono">{money(r.amount)}</span></li>)}
               </ul>
-              <p className="cx-muted">{totals.termsText}</p>
-            </>
+            </div>
           )}
+          {termsExtra && <p className="cp-sub">{totals.termsText}</p>}
         </>
       )}
-      {doc.assumptions.length > 0 && <details className="cx-more"><summary>Assumptions</summary><ol>{doc.assumptions.map((t, i) => <li key={i}>{t}</li>)}</ol></details>}
-      {doc.exclusions.length > 0 && <details className="cx-more"><summary>What is not included</summary><ol>{doc.exclusions.map((t, i) => <li key={i}>{t}</li>)}</ol></details>}
-      {doc.company.warranty && !doc.signed && <details className="cx-more"><summary>Warranty</summary><p>{doc.company.warranty}</p></details>}
-    </Section>
+    </section>
   );
 }
 
-function Timeline({ doc, step, totals }) {
+function Weeks({ doc, totals }) {
   const length = durationLabel(totals.durationDays);
+  if (!length && !doc.timeline.length) return null;
   return (
-    <Section id="timeline" kicker={step('timeline')} title="Timeline">
-      <p className="cx-lead">{length ? `${length} on site. ` : ''}Your start date is confirmed after signing.</p>
+    <section id="timeline" aria-labelledby="timeline-title">
+      <Head id="timeline" title={length ? `${length} on site` : 'Timeline'} />
+      <p className="cp-sub">Your start date is confirmed after you sign the contract.</p>
       {doc.timeline.length > 0 && (
-        <ol className="cx-steps">
-          {doc.timeline.map((t, i) => <li key={i}><strong>{t.label}</strong>{t.detail && <span>{t.detail}</span>}</li>)}
+        <ol className="cp-weeks">
+          {doc.timeline.map((t, i) => <li key={i}><span className="cp-wk">{t.label}</span><span>{t.detail}</span></li>)}
         </ol>
       )}
-    </Section>
+    </section>
+  );
+}
+
+function FinePrint({ doc }) {
+  const warranty = !doc.signed && doc.company.warranty;
+  if (!doc.assumptions.length && !doc.exclusions.length && !warranty) return null;
+  return (
+    <section id="fine-print" className="cp-keep" aria-labelledby="fine-print-title">
+      <Head id="fine-print" title="The fine print" />
+      {doc.assumptions.length > 0 && <><h3 className="cp-eyebrow">Assumptions</h3><ul className="cp-fine">{doc.assumptions.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
+      {doc.exclusions.length > 0 && <><h3 className="cp-eyebrow">What is not included</h3><ul className="cp-fine">{doc.exclusions.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
+      {warranty && <><h3 className="cp-eyebrow">Warranty</h3><p className="cp-fine-text">{doc.company.warranty}</p></>}
+    </section>
+  );
+}
+
+function Dock({ doc, totals, cta }) {
+  const waiting = totals.needsChoice;
+  const label = cta ? ctaLabel(cta.mode, totals.choice) : '';
+  const href = cta?.href || '#next';
+  return (
+    <div className="cp-dock cx-noprint">
+      <div className="cx-wrap cp-dock-row">
+        <div className="cp-dock-total" aria-live="polite">
+          {waiting ? <span className="cp-dock-label">Pick a Choice</span> : (
+            <>
+              <span className="cp-dock-label">Your total</span>
+              <Money value={totals.total} className="cp-dock-amount" />
+            </>
+          )}
+        </div>
+        {!waiting && totals.deposit > 0 && <span className="cp-dock-dep"><span className="cp-dock-long">Deposit due at approval </span><span className="cp-dock-short">Deposit </span><strong>{money(totals.deposit)}</strong></span>}
+        {cta && (cta.render
+          ? cta.render({ label, disabled: waiting, href })
+          : waiting ? <button type="button" className="cp-go" disabled>{label}</button> : <a className="cp-go" href={href}>{label}</a>)}
+      </div>
+    </div>
   );
 }
 
 // nextSteps: the approval and signing area, supplied by the page.
-export default function EstimateView({ doc, picks, readOnly = false, nextSteps, onOpen, lineExtra, itemExtra, bookingSlot, afterProject }) {
+// ask: the single "Ask a question" node. cta: { mode, href, render } or null for
+// a read only view (a family link, an expired estimate).
+export default function EstimateView({ doc, picks, readOnly = false, nextSteps, onOpen, bookingSlot, afterProject, ask, cta = { mode: 'approve' } }) {
   const totals = summarize(doc, picks);
-  const nav = [
-    ['project', 'Project'],
-    (doc.baseLines.length || doc.materials.length || doc.generalConditions) && ['work', 'The work'],
-    doc.choices.length && ['choices', 'Choices'],
-    doc.options.length && ['options', 'Options'],
-    ['investment', 'Investment'],
-    ['timeline', 'Timeline'],
-    ['next', 'Next steps'],
-  ].filter(Boolean);
-  const step = id => `Step ${nav.findIndex(n => n[0] === id) + 1}`;
-  const live = doc.open && (doc.choices.length > 0 || doc.options.length > 0);
-
+  const dock = hasDock(doc, readOnly);
   return (
-    <>
-      <div className="cx-hero">
-        <p className="cx-kicker">{doc.proposalName ? `Estimate: ${doc.proposalName}` : 'Your estimate'}</p>
-        <h1>{doc.title}</h1>
-        <p>{doc.client.firstName}, here is everything in one place.</p>
-      </div>
-      <nav className="cx-nav cx-noprint" aria-label="Estimate sections">
-        {nav.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
-      </nav>
-      <ValidNotice doc={doc} bookingSlot={bookingSlot} />
-      <YourProject doc={doc} step={step} />
-      {afterProject}
-      <WhatWeDo doc={doc} step={step} onOpen={onOpen} lineExtra={lineExtra} />
-      <Choices doc={doc} step={step} picks={picks} readOnly={readOnly} onOpen={onOpen} lineExtra={lineExtra} itemExtra={itemExtra} />
-      <Options doc={doc} step={step} picks={picks} readOnly={readOnly} onOpen={onOpen} lineExtra={lineExtra} itemExtra={itemExtra} />
-      <Investment doc={doc} step={step} totals={totals} />
-      <Timeline doc={doc} step={step} totals={totals} />
-      <Section id="next" kicker={step('next')} title="Next steps">
-        {nextSteps}
-      </Section>
-      {picks.error && <div className="cx-notice cx-notice-warn" role="alert">{picks.error}</div>}
-      {live && doc.priced && (
-        <div className="cx-bar cx-noprint">
-          <div className="cx-wrap cx-bar-row" aria-live="polite">
-            <span>{totals.needsChoice ? 'Pick a Choice' : 'Your total'}<Money value={totals.total} className="cx-bar-total" /></span>
-            <a className="cx-btn cx-btn-primary" href="#next">Review and continue</a>
-          </div>
-        </div>
-      )}
-    </>
+    <div className="cp">
+      <Status doc={doc} bookingSlot={bookingSlot} />
+      <Intro doc={doc} title={cleanTitle(doc.title)} afterProject={afterProject} />
+      <TheWork doc={doc} />
+      <Choices doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+      <Options doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+      <Investment doc={doc} totals={totals} />
+      <Weeks doc={doc} totals={totals} />
+      <section id="next" aria-labelledby="next-title" className="cp-next">
+        <Head id="next" title="What happens next" />
+        <div className="cp-next-body">{nextSteps}</div>
+        {ask}
+      </section>
+      <FinePrint doc={doc} />
+      {picks.error && <div className="cp-status is-expired" role="alert"><p>{picks.error}</p></div>}
+      {dock && <><div className="cp-end cx-noprint" aria-hidden="true" /><Dock doc={doc} totals={totals} cta={cta} /></>}
+    </div>
   );
 }

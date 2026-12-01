@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Shell from '../../../components/estimate/Shell';
 import EstimateView from '../../../components/estimate/EstimateView';
-import ItemThread from '../../../components/estimate/ItemThread';
+import AskQuestion from '../../../components/estimate/AskQuestion';
 import { useSelection } from '../../../components/estimate/useEstimate';
 import useEngagement from '../../../components/estimate/useEngagement';
 import BookCall from '../../../components/estimate/BookCall';
@@ -15,6 +15,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import { signedPortalPath } from '../../../lib/portalHandoff';
 import { notify } from '../../../lib/dialogs';
 import { readPicks, signQuery } from '../../../lib/signOnce';
+import { hasDock } from '../../../lib/proposalLetter';
 
 const signInHref = path => `/customerportal?next=${encodeURIComponent(path)}`;
 
@@ -44,15 +45,19 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
   const tryIt = !trying ? '' : signOnce ? 'Pick what you want above. The total updates as you go. ' : 'Try any combination here to see the total. Nothing is saved from this link. ';
   const questions = <p className="cx-muted" style={{ marginTop: 14 }}>Questions? Call {doc.company.phone || 'us'} or email <a href={`mailto:${doc.company.email}`}>{doc.company.email}</a>.</p>;
   const waiting = doc.choices.length > 0 && !picks.choiceId;
+  // The sticky bar carries the one primary button. Without one (a single scope
+  // estimate), the button stays in the text above.
+  const signHref = `/p/${token}/sign${signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds })}`;
+  const cta = family || expired ? null : signOnce ? { mode: 'continue', href: signHref } : { mode: 'signin', href: signInHref(`/jobs/${doc.jobId}/proposal${doc.proposalId ? `/${doc.proposalId}` : ''}`) };
   return (
-    <Shell company={doc.company} actions={<button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>}>
+    <Shell letter company={doc.company} actions={<button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>}>
       <EstimateView
         doc={doc}
         picks={{ ...picks, save: false }}
         onOpen={tracking.onOpen}
+        cta={cta}
+        ask={<AskQuestion doc={doc} choiceId={picks.choiceId} comments={comments} />}
         afterProject={family ? <div className="cx-notice" role="note">This was shared with you to look over. You can leave a comment on any item. Only {namedSigner ? 'the named signer' : 'the homeowner'} can make selections or approve.</div> : null}
-        lineExtra={comments ? line => (line.id ? <ItemThread item={{ kind: 'line', id: line.id, label: line.text }} comments={comments} count={comments.threads[line.id]?.length || 0} /> : null) : undefined}
-        itemExtra={comments ? item => <ItemThread item={item} comments={comments} /> : undefined}
         nextSteps={family ? <p>{tryIt}Comments go to {namedSigner ? 'the signer' : 'the homeowner'} and our office.</p> : expired ? (
           <>
             <div className="cx-notice cx-notice-warn" role="status">This estimate has expired, so it cannot be signed. Contact us and we will confirm the price.</div>
@@ -61,17 +66,15 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
           </>
         ) : signOnce ? (
           <>
-            <p>{tryIt}When you are ready, review the contract and sign it once.</p>
+            <p>{tryIt}When you are ready, review the contract and sign it once. That approves the estimate and reserves your project. We confirm your start date after that.</p>
             {waiting && <p className="cx-muted">Choose one of the Choices first.</p>}
-            {!waiting && <a className="cx-btn cx-btn-primary" href={`/p/${token}/sign${signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds })}`}>Continue to contract</a>}
-            {questions}
+            {!hasDock(doc) && <a className="cx-btn cx-btn-primary" href={signHref}>Continue to contract</a>}
             <BookCall token={token} company={doc.company} />
           </>
         ) : (
           <>
             <p>{tryIt}To move forward, sign in to your customer portal with the email we sent your estimate to.</p>
-            <a className="cx-btn cx-btn-primary" href={signInHref(`/jobs/${doc.jobId}/proposal${doc.proposalId ? `/${doc.proposalId}` : ''}`)}>Sign in to continue</a>
-            <p className="cx-muted" style={{ marginTop: 14 }}>Questions? Call {doc.company.phone || 'us'} or email <a href={`mailto:${doc.company.email}`}>{doc.company.email}</a>.</p>
+            {!hasDock(doc) && <a className="cx-btn cx-btn-primary" href={signInHref(`/jobs/${doc.jobId}/proposal${doc.proposalId ? `/${doc.proposalId}` : ''}`)}>Sign in to continue</a>}
             <BookCall token={token} company={doc.company} />
           </>
         )}
