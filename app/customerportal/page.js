@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useRouter } from 'next/navigation';
 import { saveReturnPath, takeReturnPath } from '../../lib/returnPath';
+import { passkeysSupported, signInWithPasskey } from '../../lib/passkeyClient';
 
 export default function PortalLoginPage() {
   const router = useRouter();
@@ -12,6 +13,15 @@ export default function PortalLoginPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [canPasskey, setCanPasskey] = useState(false);
+  useEffect(() => { setCanPasskey(passkeysSupported()); }, []);
+
+  async function handlePasskey() {
+    setError(''); setLoading(true);
+    try { await signInWithPasskey(); router.replace(takeReturnPath() || '/customerportal/projects'); }
+    catch { setError('That did not go through. Email yourself a sign-in link instead.'); }
+    setLoading(false);
+  }
 
   useEffect(() => {
     const next = new URLSearchParams(window.location.search).get('next');
@@ -70,6 +80,11 @@ export default function PortalLoginPage() {
           </p>
         ) : (
           <>
+            {canPasskey && (
+              <button className="btn" type="button" onClick={handlePasskey} disabled={loading} style={{ width: '100%', justifyContent: 'center', marginBottom: 14 }}>
+                Use Face ID or fingerprint
+              </button>
+            )}
             <div className="portal-mode-tabs">
               <button type="button" className={mode === 'link' ? 'active' : ''} onClick={() => { setMode('link'); setError(''); }}>Email me a link</button>
               <button type="button" className={mode === 'password' ? 'active' : ''} onClick={() => { setMode('password'); setError(''); }}>Sign in with password</button>

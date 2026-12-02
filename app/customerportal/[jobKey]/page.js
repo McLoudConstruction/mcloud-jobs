@@ -13,6 +13,7 @@ import { pickNeed } from '../../../lib/portalNeeds';
 import { timeAgo } from '../../../lib/portalRelative';
 import { EMPTY, OFFICE_PHONE, OFFICE_TEL } from '../../../lib/portalCopy';
 import { formatMoney } from '../../../lib/billing';
+import PasskeyOffer from '../../../components/portal/PasskeyOffer';
 import PortalShell from '../../../components/portal/PortalShell';
 import { PhaseRibbon, NeedsYou, Countdown } from '../../../components/portal/NowParts';
 
@@ -93,6 +94,7 @@ export default function NowPage() {
 
   return (
     <PortalShell jobs={jobs} job={job} active="now" badges={badges}>
+      <PasskeyOffer userId={session.user.id} />
       <p className="pt-kicker">{kicker}</p>
       <h1 className="pt-headline">{headline}</h1>
       <PhaseRibbon phases={data.phases} today={today} />

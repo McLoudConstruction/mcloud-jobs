@@ -254,3 +254,16 @@ test('selection reminders: 2 days before and the morning of, max 3, never twice 
   assert.equal(selectionReminderDue({ ...sel, ordered_at: 'x' }, '2026-12-08'), false);
   assert.equal(selectionReminderDue({ ...sel, decide_by: null }, '2026-12-08'), false);
 });
+
+import { relyingParty, deviceName } from '../lib/webauthnServer.js';
+
+test('passkey relying party only matches the real site or localhost', () => {
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://jobs.mcloudconstruction.com';
+  const req = origin => ({ url: 'https://jobs.mcloudconstruction.com/api/x', headers: { get: k => (k === 'origin' ? origin : null) } });
+  assert.deepEqual(relyingParty(req('https://jobs.mcloudconstruction.com')), { rpID: 'jobs.mcloudconstruction.com', origin: 'https://jobs.mcloudconstruction.com' });
+  assert.equal(relyingParty(req('https://evil.example.com')), null);
+  assert.equal(relyingParty(req('http://localhost:3000')).rpID, 'localhost');
+  assert.equal(deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 17)'), 'iPhone');
+  assert.equal(deviceName('Mozilla/5.0 (Macintosh)'), 'Mac');
+  assert.equal(deviceName(''), 'This device');
+});

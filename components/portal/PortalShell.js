@@ -78,6 +78,7 @@ export default function PortalShell({ jobs = [], job, active = 'now', badges = {
               <p>Questions? We are glad to help.</p>
               <a href={OFFICE_TEL}>Call the office {OFFICE_PHONE}</a>
               <a href={job ? '/customerportal/inbox' : '#'}>Ask a question</a>
+              <a href="/customerportal/sign-in-methods">Sign-in methods</a>
               <button type="button" onClick={signOut}>Sign out</button>
             </div>
           )}
