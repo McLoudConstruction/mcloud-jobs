@@ -187,8 +187,77 @@
 
 /* The deal: picks and money in one view. */
 .cp-incl-fold { display: none; }
+/* About McLoud Construction and the steps, above the picks. */
+.cp-facts { display: none; }
+.cp-about-line { font: 800 26px/1.1 'McL Display', 'McL Body', sans-serif; text-transform: uppercase; }
+.cx .cp-about p { margin: 12px 0 0; font-size: 16px; line-height: 1.6; }
+.cx .cp-about p.cp-about-line { font-size: 26px; line-height: 1.1; }
+.cp-about-points { list-style: none; margin: 8px 0 0; padding: 0; }
+.cp-about-points li { display: flex; flex-direction: column; gap: 2px; padding: 11px 0 11px 16px; border-bottom: 1px solid var(--line); position: relative; }
+.cp-about-points li::before { content: ''; position: absolute; left: 0; top: 18px; width: 6px; height: 6px; background: var(--tan); }
+.cp-about-points span { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.cp-how ol { list-style: none; margin: 0; padding: 0; }
+.cp-how li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.cp-how li > :not(.cp-wk) { grid-column: 2; }
+.cp-how li > .cp-wk { grid-column: 1; grid-row: 1; color: var(--tan-dark); }
+.cp-how li > strong { grid-row: 1; line-height: 1.5; }
+.cx .cp-how li p { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* A Choice answers the pointer before it is picked. */
+.cp-choice { transition: background-color .18s, box-shadow .18s, transform .18s; }
+.cp-mark { transition: border-color .18s, box-shadow .18s; }
+@media (hover: hover) {
+  .cp-choice:not(.is-on):not(.cp-premium):has(.cp-input:not(:disabled)):hover { background: #fff; box-shadow: inset 3px 0 0 #d3bd8d, 0 8px 22px rgba(28, 27, 25, .1); transform: translateY(-1px); position: relative; }
+  .cp-choice.is-on:not(.cp-premium):has(.cp-input:not(:disabled)):hover { box-shadow: inset 5px 0 0 var(--tan), 0 6px 18px rgba(28, 27, 25, .07); }
+  .cp-choice:has(.cp-input:not(:disabled)):hover .cp-mark { border-color: var(--tan-dark); box-shadow: 0 0 0 4px rgba(155, 119, 61, .18); }
+}
+
+/* An add-on is set apart: dark, with gold. */
+.cp-choice.cp-premium { margin: 12px -12px 0; padding: 0 16px; border: 1px solid #8a7242; border-radius: 12px; background: radial-gradient(120% 140% at 100% 0%, #3a3122 0%, #1c1b19 62%); box-shadow: 0 10px 26px rgba(28, 27, 25, .18); color: #f6f2ea; }
+.cp-choice.cp-premium.is-on { border-color: #e0c485; box-shadow: 0 0 0 2px #c9a869, 0 12px 30px rgba(155, 119, 61, .32); }
+.cx .cp-premium label.cp-pick { color: #f6f2ea; }
+.cp-premium .cp-tag { color: #d9bd80; font-weight: 600; }
+.cp-premium .cp-title { color: #fff; }
+.cp-premium .cp-price { color: #e6cc92; }
+.cx .cp-premium .cp-desc, .cx .cp-premium .cp-desc strong, .cx .cp-premium .cp-incl, .cx .cp-premium .cp-incl strong, .cx .cp-premium summary, .cx .cp-premium figcaption { color: #e4ded0; }
+.cp-premium .cp-mark { border-color: #c9a869; }
+.cp-premium .cp-input:checked + .cp-mark-checkbox { background: #c9a869; border-color: #c9a869; }
+.cp-premium .cp-input:checked + .cp-mark-checkbox::after { border-color: #1c1b19; }
+.cp-premium .cp-pick:focus-within .cp-mark { outline-color: #fff; }
+@media (hover: hover) {
+  .cp-choice.cp-premium:has(.cp-input:not(:disabled)):hover { border-color: #e0c485; transform: translateY(-2px); box-shadow: 0 16px 36px rgba(155, 119, 61, .34); }
+  .cp-choice.cp-premium.is-on:has(.cp-input:not(:disabled)):hover { box-shadow: 0 0 0 2px #c9a869, 0 16px 36px rgba(155, 119, 61, .4); }
+}
+@media (prefers-reduced-motion: reduce) { .cp-choice, .cp-mark { transition: none; } .cp-choice:hover { transform: none !important; } }
+
+/* On a wide screen an estimate with picks is one width from top to bottom. */
+@media screen and (min-width: 1100px) {
+  .cx-letter:has(.cp-deal) .cx-wrap { max-width: 1100px; }
+  .cx-letter:has(.cp-deal) .cp-open { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
+  .cx-letter:has(.cp-deal) .cp-facts { display: block; padding-top: 20px; }
+  .cp-facts .cp-head { margin-top: 0; }
+  .cp-facts dl { margin: 0; }
+  .cp-facts dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .cp-facts dt { font: 500 11px/2 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .11em; color: var(--legal); }
+  .cp-facts dd { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+  .cp-facts dd small { display: block; font-size: 13px; color: var(--muted); }
+  .cp-facts dd ul { margin: 0; padding-left: 16px; }
+  .cx-letter:has(.cp-deal) .cp-about-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
+  .cx-letter:has(.cp-deal) .cp-how ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 18px; }
+  .cx-letter:has(.cp-deal) .cp-how li { display: flex; flex-direction: column; gap: 4px; align-content: start; }
+  .cx-letter:has(.cp-deal) .cp-next-body { max-width: 760px; }
+  .cx-letter:has(.cp-deal) #fine-print .cp-fine { columns: 2; column-gap: 56px; }
+  .cx-letter:has(.cp-deal) #fine-print .cp-fine li { break-inside: avoid; }
+}
+/* Until the window is wide enough for Back to sit outside the page, it stays in the row. */
+@media screen and (min-width: 1100px) and (max-width: 1299px) {
+  .cx-letter:has(.cp-deal) .cx-top { display: flex; align-items: center; padding-left: 12px; }
+  .cx-letter:has(.cp-deal) .cx-back { position: static; flex: none; }
+  .cx-letter:has(.cp-deal) .cx-top .cx-wrap { flex: 1; width: auto; margin: 0; padding-left: 8px; min-width: 0; }
+}
+
 @media (min-width: 1100px) {
-  .cp-deal { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; width: 1060px; margin-left: calc(50% - 530px); }
+  .cp-deal { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
   .cp-deal-sum { position: sticky; top: 64px; }
   .cp-deal .cp-pick { padding: 14px 0 12px; }
   .cp-deal .cp-led li { padding: 10px 0; }
@@ -214,6 +283,8 @@
 }
 
 @media print {
+  .cp-choice.cp-premium, .cp-choice.cp-premium.is-on { background: none; border: 1px solid var(--tan); box-shadow: none; color: var(--ink); }
+  .cx .cp-premium label.cp-pick, .cx .cp-premium .cp-title, .cx .cp-premium .cp-price, .cx .cp-premium .cp-tag, .cx .cp-premium .cp-desc, .cx .cp-premium .cp-desc strong, .cx .cp-premium .cp-incl, .cx .cp-premium .cp-incl strong, .cx .cp-premium figcaption { color: var(--ink); }
   .cp-deal { display: block; width: auto; margin: 0; }
   .cp-deal-sum { position: static; }
   .cx-letter { background: #fff; }

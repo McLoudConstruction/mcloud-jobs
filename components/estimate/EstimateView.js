@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react';
 import { summarize, compareChoices } from '../../lib/estimateDocument';
 import { durationLabel } from '../../lib/estimateModel';
 import { cleanTitle, hasDock, ctaLabel, includedNames, paragraphs } from '../../lib/proposalLetter';
+import { ABOUT, processSteps } from '../../lib/pdf/intro';
+import { glance } from '../../lib/pagedEstimate';
 import { Money, Photo, money, videoEmbed } from './parts';
 
 export function Head({ id, title, hint, children }) {
@@ -52,6 +54,57 @@ function Intro({ doc, title, afterProject }) {
         ? <div className="cx-video cx-noprint"><iframe src={embed} title="Welcome video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
         : <p className="cx-noprint"><a className="cx-link" href={doc.videoUrl} target="_blank" rel="noopener noreferrer">Watch a short welcome video</a></p>)}
     </header>
+  );
+}
+
+// Who we are and what happens from here, above the picks. The same words as the
+// first page of the PDF. Left off once the contract is signed.
+function About({ doc }) {
+  if (doc.signed) return null;
+  return (
+    <>
+      <section className="cp-about cp-keep" aria-labelledby="about-title">
+        <Head id="about" title={`About ${ABOUT.name}`} />
+        <div className="cp-about-grid">
+          <div>
+            <p className="cp-about-line">{ABOUT.headline}</p>
+            <p>{ABOUT.body}</p>
+          </div>
+          <ul className="cp-about-points">
+            {ABOUT.points.map(([title, body]) => <li key={title}><strong>{title}</strong><span>{body}</span></li>)}
+          </ul>
+        </div>
+      </section>
+      <section className="cp-how" aria-labelledby="how-title">
+        <Head id="how" title="How it works" hint="From this estimate to finished work" />
+        <ol>
+          {processSteps(doc).map(([title, body], i) => <li key={title}><span className="cp-wk" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><strong>{title}</strong><p>{body}</p></li>)}
+        </ol>
+      </section>
+    </>
+  );
+}
+
+// The quick facts beside the letter on a wide screen. No prices.
+function Facts({ doc }) {
+  const rows = glance(doc, durationLabel(summarize(doc, doc.selection).durationDays),
+    c => durationLabel(summarize(doc, { choiceId: c.id }).durationDays));
+  if (!rows.length) return null;
+  return (
+    <aside className="cp-facts cx-noprint" aria-labelledby="facts-title">
+      <Head id="facts" title="The project at a glance" />
+      <dl>
+        {rows.map(r => (
+          <div key={r.key}>
+            <dt>{r.key}</dt>
+            <dd>
+              {r.list ? <ul>{r.list.map((t, i) => <li key={i}>{t}</li>)}{r.more > 0 && <li>and {r.more} more</li>}</ul> : r.text}
+              {r.note && <small>{r.note.charAt(0).toUpperCase() + r.note.slice(1)}</small>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
   );
 }
 
@@ -107,9 +160,9 @@ function Compare({ doc }) {
 }
 
 // The whole row is the control: a native radio or checkbox sits inside a label.
-export function Row({ kind, on, disabled, name, onChange, tag, badge, title, price, children, media, after, track }) {
+export function Row({ kind, on, disabled, name, onChange, tag, badge, title, price, children, media, after, track, premium = false }) {
   return (
-    <div className={`cp-choice${on ? ' is-on' : ''}`} {...(track ? { 'data-choice-id': track.id, 'data-choice-label': track.label } : {})}>
+    <div className={`cp-choice${on ? ' is-on' : ''}${premium ? ' cp-premium' : ''}`} {...(track ? { 'data-choice-id': track.id, 'data-choice-label': track.label } : {})}>
       <label className="cp-pick">
         <input className="cp-input" type={kind} name={name} checked={on} disabled={disabled} onChange={onChange} />
         <span className={`cp-mark cp-mark-${kind}`} aria-hidden="true" />
@@ -183,21 +236,29 @@ function Choices({ doc, picks, readOnly, onOpen }) {
   );
 }
 
+// An add-on to a home project is shown as an upgrade. Options that are the work
+// itself, and commercial alternates, stay plain rows.
+export const isUpgrade = doc => doc.projectType !== 'commercial' && (doc.baseLines.length > 0 || doc.choices.length > 0);
+export const upgradeHead = doc => (doc.options.length > 1 ? 'Premium upgrades' : 'Premium upgrade');
+export const upgradeTag = on => <><span aria-hidden="true">&#10022; </span>{on ? 'Upgrade added' : 'Upgrade your space'}</>;
+
 function Options({ doc, picks, readOnly, onOpen }) {
   if (!doc.options.length) return null;
   const withBase = doc.baseLines.length > 0 || doc.choices.length > 0;
+  const upgrade = isUpgrade(doc);
+  const heading = upgrade ? upgradeHead(doc) : withBase ? 'Add if you want' : 'Your options';
   return (
     <section id="options" aria-labelledby="options-title">
-      <Head id="options" title={withBase ? 'Add if you want' : 'Your options'} />
+      <Head id="options" title={heading} hint={upgrade ? 'Optional' : ''} />
       <p className="cp-sub">{withBase ? 'Select any. Your total updates as you go.' : 'Select any that you want. Your total updates as you go.'}</p>
-      <div role="group" aria-label={withBase ? 'Add if you want' : 'Your options'}>
+      <div role="group" aria-label={heading}>
         {doc.options.map(o => {
           const length = durationLabel(o.durationDays);
           return (
             <Row key={o.id} kind="checkbox" name={`option-${o.id}`} on={picks.optionIds.includes(o.id)}
               disabled={readOnly || picks.busy === o.id || picks.busy === 'submit'}
               onChange={e => { picks.toggleOption(o.id, e.target.checked); if (e.target.checked) onOpen?.({ id: o.id, text: o.label, kind: 'option' }); }}
-              tag="" title={o.label} price={`+${money(o.price || 0)}`} after={<IncludedFold lines={o.lines} />} media={mediaFor(o.lines)}>
+              premium={upgrade} tag={upgrade ? upgradeTag(picks.optionIds.includes(o.id)) : ''} title={o.label} price={`+${money(o.price || 0)}`} after={<IncludedFold lines={o.lines} />} media={mediaFor(o.lines)}>
               {(o.description || length) && <span className="cp-desc">{o.description}{o.description && length ? ' ' : ''}{length}</span>}
               <Included lines={o.lines} />
             </Row>
@@ -312,7 +373,11 @@ export default function EstimateView({ doc, picks, readOnly = false, nextSteps, 
   return (
     <div className="cp">
       <Status doc={doc} bookingSlot={bookingSlot} />
-      <Intro doc={doc} title={cleanTitle(doc.title)} afterProject={afterProject} />
+      <div className="cp-open">
+        <Intro doc={doc} title={cleanTitle(doc.title)} afterProject={afterProject} />
+        <Facts doc={doc} />
+      </div>
+      <About doc={doc} />
       <TheWork doc={doc} />
       {/* On a wide screen the picks and the money sit side by side, so every
           price is in one view. */}

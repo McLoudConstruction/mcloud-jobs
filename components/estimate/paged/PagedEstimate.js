@@ -14,7 +14,7 @@ import { differences, glance, hasTimeSection, optionAllowance, pagedSections } f
 import { WORDMARK } from '../../../lib/brand/tokens';
 import { COMPANY_DEFAULTS, legalLine } from '../../../lib/companyProfile';
 import { Lines, Money, money, videoEmbed } from '../parts';
-import { FinePrint, Investment, Row, Status, mediaFor } from '../EstimateView';
+import { FinePrint, Investment, Row, Status, isUpgrade, mediaFor, upgradeHead, upgradeTag } from '../EstimateView';
 import usePagedScroll from './usePagedScroll';
 import Sheet from './Sheet';
 import Fit from './Fit';
@@ -109,6 +109,8 @@ function Overview({ doc, bookingSlot, afterProject, open }) {
 function Price({ doc, picks, readOnly, onOpen, totals, open }) {
   const many = doc.choices.length > 0 || doc.options.length > 0;
   const withBase = doc.baseLines.length > 0 || doc.choices.length > 0;
+  const upgrade = isUpgrade(doc);
+  const optionsName = upgrade ? upgradeHead(doc) : withBase ? 'Add if you want' : 'Your options';
   const length = durationLabel(totals.durationDays);
   const first = doc.choices[0] ? summarize(doc, { choiceId: doc.choices[0].id }).total : 0;
   return (
@@ -139,14 +141,14 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
               </section>
             )}
             {doc.options.length > 0 && (
-              <section aria-label={withBase ? 'Add if you want' : 'Your options'}>
-                <div className="cp-head"><h3>{withBase ? 'Add if you want' : 'Your options'}</h3>{doc.choices.length ? <span className="cp-hint">Optional</span> : <button type="button" className="ep-link" onClick={() => open('work')}>What&rsquo;s included</button>}</div>
-                <div role="group" aria-label={withBase ? 'Add if you want' : 'Your options'}>
+              <section aria-label={optionsName}>
+                <div className="cp-head"><h3>{optionsName}</h3>{doc.choices.length ? <span className="cp-hint">Optional</span> : <button type="button" className="ep-link" onClick={() => open('work')}>What&rsquo;s included</button>}</div>
+                <div role="group" aria-label={optionsName}>
                   {doc.options.map(o => (
                     <Row key={o.id} kind="checkbox" name={`option-${o.id}`} on={picks.optionIds.includes(o.id)}
                       disabled={readOnly || picks.busy === o.id || picks.busy === 'submit'}
                       onChange={e => { picks.toggleOption(o.id, e.target.checked); if (e.target.checked) onOpen?.({ id: o.id, text: o.label, kind: 'option' }); }}
-                      tag="" title={o.label} price={`+${money(o.price || 0)}`}>
+                      premium={upgrade} tag={upgrade ? upgradeTag(picks.optionIds.includes(o.id)) : ''} title={o.label} price={`+${money(o.price || 0)}`}>
                       {o.description && <span className="cp-desc ep-long">{o.description}</span>}
                     </Row>
                   ))}

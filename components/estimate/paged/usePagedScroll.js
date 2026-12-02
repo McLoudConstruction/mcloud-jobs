@@ -1,11 +1,15 @@
 'use client';
 // Moving between sections, which sit side by side. A wheel, trackpad or finger
-// slides the pages sideways and fills the progress bar with them. Past halfway
-// the view finishes the move; short of that it springs back. A section that is
-// taller than the screen scrolls first.
+// slides the pages sideways and fills the progress bar with them. One ordinary
+// scroll carries on to the next section; only a slight nudge springs back. A
+// section that is taller than the screen scrolls first.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const WHEEL = 480;     // wheel distance that fills a segment
+const WHEEL = 260;     // wheel distance that fills a segment
+const FULL = 0.55;     // this far in, the move finishes at once
+const ENOUGH = 0.15;   // this far when the wheel stops, it finishes too
+const PAUSE = 140;     // how long a quiet wheel counts as stopped
+const LOCK = 380;      // after a move, leftover momentum is ignored this long
 const WHEEL_CAP = 160; // one event can never skip a section
 const FIELDS = 'input:not([type="radio"]):not([type="checkbox"]), textarea, select, canvas, iframe, [role="dialog"]';
 
@@ -33,13 +37,13 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
   }, [count, put, stageRef]);
 
   // Buttons and keys: fill the segment quickly, then move.
-  const step = useCallback(dir => {
+  const step = useCallback((dir, focus = true) => {
     const to = live.current.cur + dir;
     if (to < 0 || to >= count) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(to, true); return; }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(to, focus); return; }
     put({ acc: dir, dragging: false });
     clearTimeout(timers.current.step);
-    timers.current.step = setTimeout(() => go(to, true), 140);
+    timers.current.step = setTimeout(() => go(to, focus), 140);
   }, [count, go, put]);
 
   useEffect(() => { if (live.current.cur > count - 1) go(count - 1); }, [count, go]);
@@ -56,10 +60,17 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       return Math.max(-1, Math.min(1, a));
     };
     const release = () => put({ acc: 0, dragging: false });
-    // What the wheel left behind when it stopped: finish the move or go back.
+    // Fills the rest of the segment and carries the page across.
+    const finish = dir => {
+      clearTimeout(t.idle);
+      t.locked = true;
+      t.snapAt = performance.now();
+      step(dir, false);
+    };
+    // What the wheel left behind when it stopped.
     const settle = () => {
       const a = live.current.acc;
-      if (Math.abs(a) >= 0.5) go(live.current.cur + Math.sign(a));
+      if (Math.abs(a) >= ENOUGH) finish(Math.sign(a));
       else release();
     };
 
@@ -74,7 +85,7 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       e.preventDefault();
       // Momentum left over from a snap, or from scrolling inside a section.
       if (t.locked) {
-        if (now - t.snapAt < 520 || now - t.lastWheel < 90) { t.lastWheel = now; return; }
+        if (now - t.snapAt < LOCK || now - t.lastWheel < 90) { t.lastWheel = now; return; }
         t.locked = false;
       }
       if (t.scrolledAt && now - t.scrolledAt < 250) { t.scrolledAt = now; return; }
@@ -82,9 +93,9 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       d = Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, d));
       const acc = clamp(live.current.acc + d / WHEEL);
       clearTimeout(t.idle);
-      if (Math.abs(acc) >= 1) { go(live.current.cur + Math.sign(acc)); return; }
+      if (Math.abs(acc) >= FULL) { finish(Math.sign(acc)); return; }
       put({ acc, dragging: true });
-      t.idle = setTimeout(settle, 300);
+      t.idle = setTimeout(settle, PAUSE);
     };
 
     let touch = null;
@@ -115,7 +126,7 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       const size = Math.abs(live.current.acc);
       const fast = (size * stage.clientWidth) / Math.max(1, performance.now() - touch.at) > 0.35;
       touch = null;
-      if (size >= 0.35 || (size >= 0.08 && fast)) go(live.current.cur + Math.sign(live.current.acc));
+      if (size >= 0.2 || (size >= 0.05 && fast)) finish(Math.sign(live.current.acc));
       else release();
     };
     const cancel = () => { touch = null; release(); };

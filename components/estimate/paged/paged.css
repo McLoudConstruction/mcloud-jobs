@@ -177,6 +177,11 @@
 .cx.ep .cp-next-body p { font-size: 16px; line-height: 1.55; }
 .cx.ep p.ep-contact { margin: 14px 0 0; font-size: 13px; line-height: 1.55; color: var(--legal); }
 
+/* The add-on card in the one screen price layout. */
+.ep-price .cp-premium { margin-top: 10px; }
+.ep-price .cp-premium .ep-less { color: #e4ded0; }
+.ep[data-tier="tight"] .ep-price .cp-premium, .ep[data-tier="compact"] .ep-price .cp-premium { margin-top: 1px; margin-bottom: 5px; padding: 0 10px; border-radius: 10px; }
+
 /* Week and step labels. */
 .cx.ep .cp-wk { font: 500 11px/1.9 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .11em; color: var(--tan-dark); }
 
@@ -275,3 +280,6 @@
 .ep-tools .cx-menu { display: flex; flex-direction: column; align-items: center; }
 .ep-tools .cx-menu-list { position: static; width: 100%; margin-top: 6px; box-shadow: none; }
 .ep-tools .cx-hint { text-align: center; }
+
+/* On a short phone the card labels itself, so its heading gives up the room. */
+.ep[data-tier="compact"] .ep-price section:has(.cp-premium) > .cp-head { display: none; }
