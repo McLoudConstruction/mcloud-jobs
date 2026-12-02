@@ -8,6 +8,10 @@
 .cx { --tan: #9b773d; --tan-dark: #755a2c; --ink: #1c1b19; --paper: #ede7da; --sheet: #ffffff; --muted: #55503f; --line: #d9d3c5;
   background: var(--paper); color: var(--ink); min-height: 100vh; font: 400 17px/1.6 'McL Body', system-ui, sans-serif; color-scheme: light; text-align: left; }
 .cx *, .cx *::before, .cx *::after { box-sizing: border-box; }
+/* The footer sits on the bottom edge of the screen on short pages and follows
+   the content on long ones. */
+.cx-page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.cx-page > main { flex: 1 0 auto; }
 .cx h1, .cx h2 { font-family: 'McL Display', 'Arial Narrow', sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: .01em; line-height: 1.04; color: var(--ink); margin: 0 0 14px; }
 .cx h1 { font-size: clamp(36px, 9vw, 58px); }
 .cx h2 { font-size: clamp(28px, 6vw, 36px); }
@@ -135,6 +139,7 @@ details[open] > summary .cx-caret { transform: rotate(225deg); }
 }
 @media print {
   .cx { background: #fff; font-size: 12px; }
+  .cx-page { display: block; min-height: 0; }
   .cx-noprint, .cx-actions, .cx-bar, .cx-nav { display: none !important; }
   .cx-section { break-inside: avoid-page; padding: 12px 0; margin: 0; }
 }
