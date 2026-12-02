@@ -61,11 +61,11 @@ export default function PortalSignPage() {
   }
 
   if (!session) return null;
-  if (isAdmin) return <Shell><div className="cx-section"><p>This is where the customer signs. Open the contract from the job to review it.</p><a className="cx-btn" href={jobHref(id, 'contract')}>Back to the job</a></div></Shell>;
+  if (isAdmin) return <Shell slim><div className="cx-section"><p>This is where the customer signs. Open the contract from the job to review it.</p><a className="cx-btn" href={jobHref(id, 'contract')}>Back to the job</a></div></Shell>;
   if (preview) return <SignContract preview={preview} company={doc?.company} onSign={sign} saving={saving} error={error} backHref={back} />;
   const message = error || estimate.error;
   return (
-    <Shell back={<a className="cx-btn cx-btn-small" href={back}>Back to the estimate</a>}>
+    <Shell slim back={<a className="cx-btn cx-btn-small" href={back}>Back to the estimate</a>}>
       <p className="cx-center" role={message ? 'alert' : 'status'}>{message || (estimate.legacy ? 'This contract is already signed.' : 'Opening your contract…')}</p>
     </Shell>
   );

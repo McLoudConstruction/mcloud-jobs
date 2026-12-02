@@ -1,3 +1,4 @@
+import { partyAddress } from '../lib/partyAddress.js';
 import { EMPTY_JOB, stepProblem, jobPayload, sameAddress, billingFrom } from '../lib/newJob.js';
 import { roomMeasures, suggestQty, pendingLines, scopeAdditions, pickedCost, newRoom } from '../lib/walkthrough.js';
 import { test } from 'node:test';
@@ -207,7 +208,15 @@ test('walkthrough: room notes become scope lines once', () => {
 
 test('new job: billing details follow the chosen contact', () => {
   const home = { billing_email: 'b@x.com', address_street: '1 Elm', contact_type: 'Residential - Homeowner' };
-  assert.deepEqual(billingFrom(home, 'residential'), { billing_email: 'b@x.com', billing_street: '1 Elm' });
+  assert.deepEqual(billingFrom(home, 'residential'), { billing_email: 'b@x.com', billing_street: '1 Elm', billing_address: '1 Elm' });
   assert.deepEqual(billingFrom({ address_street: '9 Office Park', contact_type: 'Commercial' }, 'residential'), {});
   assert.equal(billingFrom({ billing_street: '9 Office Park', contact_type: 'Commercial' }, 'commercial').billing_street, '9 Office Park');
+});
+
+test('contract party address: billing, then parts, then the jobsite for homeowners only', () => {
+  const job = { project_type: 'residential', project_address: '5 Oak, Raytown, MO 64133' };
+  assert.equal(partyAddress(job), '5 Oak, Raytown, MO 64133');
+  assert.equal(partyAddress({ ...job, billing_street: '1 Elm', billing_city: 'Kansas City', billing_state: 'MO', billing_zip: '64111' }), '1 Elm, Kansas City, MO 64111');
+  assert.equal(partyAddress({ ...job, billing_address: 'PO Box 2' }), 'PO Box 2');
+  assert.equal(partyAddress({ ...job, project_type: 'commercial' }), '');
 });

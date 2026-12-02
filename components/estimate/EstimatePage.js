@@ -76,7 +76,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
   if (estimate.legacy) return proposalId ? <LegacySavedProposal /> : <LegacyProposal />;
   if (!doc) {
     return (
-      <Shell>
+      <Shell slim>
         <p className="cx-center" role={estimate.error ? 'alert' : 'status'}>{estimate.error || 'Opening your estimate…'}</p>
         {estimate.error && !isAdmin && <p className="cx-center">The sign in on this device may not include this project. Open the link in our newest estimate email, or contact us.</p>}
       </Shell>

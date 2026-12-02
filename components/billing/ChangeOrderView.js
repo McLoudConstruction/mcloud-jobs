@@ -38,7 +38,7 @@ export default function ChangeOrderView({ job, changeOrder, onChanged }) {
   const [asked, setAsked] = useState(false);
   const [emailed, setEmailed] = useState(false);
 
-  if (!data) return <Shell><p className="cx-center" role="status">Opening your change order…</p></Shell>;
+  if (!data) return <Shell slim><p className="cx-center" role="status">Opening your change order…</p></Shell>;
 
   const amountText = signedMoney(data.amount);
 

@@ -51,7 +51,7 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
   }, [session, load, jobId, invoiceId]);
 
   if (loading || !session) return null;
-  if (!raw) return <Shell><p className="cx-center" role={error ? 'alert' : 'status'}>{error || 'Opening your invoice…'}</p></Shell>;
+  if (!raw) return <Shell slim><p className="cx-center" role={error ? 'alert' : 'status'}>{error || 'Opening your invoice…'}</p></Shell>;
 
   const data = buildInvoice(raw);
   const { job } = raw;

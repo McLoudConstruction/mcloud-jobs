@@ -115,12 +115,12 @@ function Signed({ data }) {
 
   const { company } = data;
   return (
-    <Shell company={company}>
+    <Shell slim company={company}>
       {checking ? <p className="cx-center" role="status">Opening your project…</p> : (
         <div className="cx-section">
           <h1>This project is under contract</h1>
           {data.family ? <p>The estimate you were sent is now closed.</p> : data.inviteWhen ? (
-            <p>Thank you for signing. Your project portal invitation will arrive by email at {data.inviteWhen}.</p>
+            <p>Thank you for signing. Your project portal invitation will arrive soon.</p>
           ) : (
             <>
               <p>Your documents, schedule and updates are in your project portal. Sign in with the email we sent your estimate to and you will land on this project.</p>
@@ -150,8 +150,8 @@ export default function PublicProposalPage() {
       .catch(err => setError(err.message));
   }, [token]);
 
-  if (error) return <Shell><p className="cx-center" role="alert">{error}</p></Shell>;
-  if (!data) return <Shell><p className="cx-center" role="status">Opening your estimate…</p></Shell>;
+  if (error) return <Shell slim><p className="cx-center" role="alert">{error}</p></Shell>;
+  if (!data) return <Shell slim><p className="cx-center" role="status">Opening your estimate…</p></Shell>;
   if (data.kind === 'signed') return <Signed data={data} />;
   return <Estimate doc={data.document} token={token} family={!!data.family} signOnce={!!data.signOnce} expired={!!data.expired} namedSigner={!!data.namedSigner} />;
 }

@@ -6,9 +6,10 @@ import { WORDMARK, BLOCK_M_PATH, BLOCK_M_BOX } from '../../lib/brand/tokens';
 import { COMPANY_DEFAULTS, legalLine } from '../../lib/companyProfile';
 
 // letter: the card-light proposal look (letter.css). Other pages leave it off.
-export default function Shell({ company = COMPANY_DEFAULTS, actions, back, children, bottom, letter = false }) {
+// slim: short message screens (confirmations, notices, loading and errors).
+export default function Shell({ company = COMPANY_DEFAULTS, actions, back, children, bottom, letter = false, slim = false }) {
   return (
-    <div className={letter ? 'cx cx-page cx-letter' : 'cx cx-page'}>
+    <div className={['cx cx-page', letter && 'cx-letter', slim && 'cx-slim'].filter(Boolean).join(' ')}>
       <header className="cx-top">
         {letter && back && <div className="cx-back">{back}</div>}
         <div className="cx-wrap cx-top-row">

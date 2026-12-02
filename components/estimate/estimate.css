@@ -167,17 +167,18 @@ details[open] > summary .cx-caret { transform: rotate(225deg); }
 .cx-body-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cx-chip .cx-icon { vertical-align: -4px; margin-right: 6px; }
 
-/* Confirm it is you, the code step before signing. Quieter than the estimate. */
-.cx-confirm .cx-wordmark { width: 104px; }
-.cx-confirm main .cx-section { max-width: 480px; margin: 36px auto; padding: 24px 24px 20px; }
-.cx-confirm .cx h1 { font-size: clamp(26px, 6vw, 32px); margin-bottom: 10px; }
-.cx-confirm .cx p { font-size: 15px; line-height: 1.55; }
-.cx-confirm .cx label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
-.cx-confirm .cx .cx-code { display: block; width: 100%; max-width: 180px; min-height: 44px; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--muted); border-radius: 6px; background: #fff; color: var(--ink); font-size: 19px; letter-spacing: 3px; }
-.cx-confirm .cx .cx-code:focus-visible { outline: 2px solid var(--tan); outline-offset: 1px; }
-.cx-confirm .cx-btn { min-height: 44px; padding: 8px 22px; border-width: 1px; font-size: 15px; }
-.cx-confirm .cx .cx-again { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
-.cx-confirm .cx .cx-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.cx-confirm .cx .cx-quiet:disabled { opacity: .5; cursor: default; }
-.cx-confirm .cx-foot { margin-top: 24px; font-size: 11px; }
-.cx-confirm .cx-foot-contact { font-size: 12px; }
+/* Short message screens: confirm it is you, contract signed, notices. Quieter
+   than the estimate. */
+.cx-slim .cx-wordmark { width: 104px; }
+.cx-slim main .cx-section { max-width: 480px; margin: 36px auto; padding: 24px 24px 20px; }
+.cx.cx-slim h1 { font-size: clamp(26px, 6vw, 32px); margin-bottom: 10px; }
+.cx.cx-slim p { font-size: 15px; line-height: 1.55; }
+.cx.cx-slim label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
+.cx.cx-slim .cx-code { display: block; width: 100%; max-width: 180px; min-height: 44px; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--muted); border-radius: 6px; background: #fff; color: var(--ink); font-size: 19px; letter-spacing: 3px; }
+.cx.cx-slim .cx-code:focus-visible { outline: 2px solid var(--tan); outline-offset: 1px; }
+.cx-slim .cx-btn { min-height: 44px; padding: 8px 22px; border-width: 1px; font-size: 15px; }
+.cx.cx-slim .cx-again { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.cx.cx-slim .cx-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cx.cx-slim .cx-quiet:disabled { opacity: .5; cursor: default; }
+.cx-slim .cx-foot { margin-top: 24px; font-size: 11px; }
+.cx-slim .cx-foot-contact { font-size: 12px; }

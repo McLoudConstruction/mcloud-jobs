@@ -4,6 +4,7 @@
 import { contractClauses, TERMS_INTRO } from '../../lib/contractText';
 import { fmtMoneyLoose as fmtMoney } from '../../lib/format';
 import { fmtContractDate as fmtDate } from './fmtContractDate';
+import { partyAddress } from '../../lib/partyAddress';
 
 export default function ResidentialTerms({ job }) {
   const scope = job.scope_items || [];
@@ -24,7 +25,7 @@ export default function ResidentialTerms({ job }) {
                 {job.customer_contact && job.customer_contact.trim().toLowerCase() !== (job.customer_name || '').trim().toLowerCase() && (
                   <p className="dim">{job.customer_contact}</p>
                 )}
-                <p className="dim">{job.billing_address || '—'}</p>
+                {partyAddress(job) && <p className="dim">{partyAddress(job)}</p>}
               </div>
             </div>
 
