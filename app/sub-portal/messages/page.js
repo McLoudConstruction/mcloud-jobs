@@ -5,13 +5,15 @@ import { supabase } from '../../../lib/supabaseClient';
 import { useSubPortalData } from '../../../lib/useSubPortalData';
 import SubPortalShell from '../../../components/SubPortalShell';
 import { subPortalJobHeading } from '../../../lib/constants';
+import MessagesNext from '../../../components/sub2/Messages';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 function fmtDateTime(v) {
   if (!v) return '';
   return new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export default function SubPortalMessagesPage() {
+function SubPortalMessagesPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -117,4 +119,9 @@ export default function SubPortalMessagesPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalMessagesPage} Next={MessagesNext} />;
 }

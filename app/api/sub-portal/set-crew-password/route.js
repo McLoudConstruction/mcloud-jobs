@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { checkTeammatePasswordTarget } from '../../../../lib/sub/teamPassword';
 
 function serviceClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -33,31 +34,16 @@ export async function POST(request) {
 
     const service = serviceClient();
 
-    // Confirm the caller is an Owner/Manager, and that the target is a
-    // teammate at the same company — both checked with the real data,
-    // not trusted from the client.
-    const { data: callerRow } = await service.from('sub_portal_users').select('company_id, role').ilike('email', caller.email).maybeSingle();
-    if (!callerRow || callerRow.role !== 'admin') {
-      return Response.json({ error: 'Only an Owner/Manager login can set passwords for teammates.' }, { status: 403 });
-    }
+    // The caller must run a company the target belongs to, and the target
+    // must not be a login used anywhere else. See lib/sub/teamPassword.js.
+    const check = await checkTeammatePasswordTarget(service, { callerEmail: caller.email, targetEmail });
+    if (!check.ok) return Response.json({ error: check.error }, { status: check.status });
 
-    const { data: targetRow } = await service.from('sub_portal_users').select('company_id, email').ilike('email', targetEmail).maybeSingle();
-    if (!targetRow || targetRow.company_id !== callerRow.company_id) {
-      return Response.json({ error: 'That login is not part of your team.' }, { status: 403 });
-    }
-
-    const { data: targetUserId, error: lookupError } = await service.rpc('get_user_id_by_email', { lookup_email: targetRow.email });
-    if (lookupError) {
-      return Response.json({ error: lookupError.message }, { status: 500 });
-    }
-
-    if (!targetUserId) {
-      // No auth account exists yet for this email — normally created lazily
-      // on first magic-link login. Create it directly with the chosen
-      // password so an Owner/Manager can fully provision a teammate
-      // without waiting on that round trip.
+    if (!check.userId) {
+      // No auth account exists yet for this email, so create it with the
+      // chosen password and an Owner/Manager can set a teammate up in one go.
       const { error: createError } = await service.auth.admin.createUser({
-        email: targetRow.email,
+        email: check.email,
         password: newPassword,
         email_confirm: true,
       });
@@ -65,7 +51,7 @@ export async function POST(request) {
       return Response.json({ ok: true, created: true });
     }
 
-    const { error: updateError } = await service.auth.admin.updateUserById(targetUserId, { password: newPassword });
+    const { error: updateError } = await service.auth.admin.updateUserById(check.userId, { password: newPassword });
     if (updateError) return Response.json({ error: updateError.message }, { status: 500 });
 
     return Response.json({ ok: true });

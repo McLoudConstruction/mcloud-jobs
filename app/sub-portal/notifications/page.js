@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '../../../lib/supabaseClient';
 import { useSubPortalData } from '../../../lib/useSubPortalData';
 import SubPortalShell from '../../../components/SubPortalShell';
+import UpdatesNext from '../../../components/sub2/Updates';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 const CATEGORY_LABELS = {
   message: 'New Message',
@@ -15,7 +17,7 @@ function fmtDateTime(v) {
   return new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export default function SubPortalNotificationsPage() {
+function SubPortalNotificationsPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -98,4 +100,9 @@ export default function SubPortalNotificationsPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalNotificationsPage} Next={UpdatesNext} />;
 }

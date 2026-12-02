@@ -7,13 +7,15 @@ import SubPortalShell from '../../../components/SubPortalShell';
 import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
 import SubComplianceSection from '../../../components/SubComplianceSection';
 import { askConfirm, notify } from '../../../lib/dialogs';
+import CompanyNext from '../../../components/sub2/Company';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
   return new Date(v.length === 10 ? v + 'T00:00:00' : v).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function SubPortalSettingsPage() {
+function SubPortalSettingsPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -231,4 +233,9 @@ export default function SubPortalSettingsPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalSettingsPage} Next={CompanyNext} />;
 }

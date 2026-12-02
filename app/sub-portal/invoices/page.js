@@ -7,13 +7,15 @@ import { useSubPortalData } from '../../../lib/useSubPortalData';
 import { subPortalJobHeading } from '../../../lib/constants';
 import SubPortalShell from '../../../components/SubPortalShell';
 import { fmtMoney } from '../../../lib/format';
+import PayNext from '../../../components/sub2/Pay';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
   return new Date(v).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function SubPortalInvoicesPage() {
+function SubPortalInvoicesPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -64,4 +66,9 @@ export default function SubPortalInvoicesPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalInvoicesPage} Next={PayNext} />;
 }

@@ -8,13 +8,15 @@ import SubPortalShell from '../../../components/SubPortalShell';
 import SignaturePad from '../../../components/SignaturePad';
 import { WAIVER_TYPE_LABELS, WAIVER_STATUS } from '../../../lib/lienWaivers';
 import { fmtMoney } from '../../../lib/format';
+import PayNext from '../../../components/sub2/Pay';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
   return new Date(v.length === 10 ? v + 'T00:00:00' : v).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function SubPortalWaiversPage() {
+function SubPortalWaiversPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -203,4 +205,9 @@ export default function SubPortalWaiversPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalWaiversPage} Next={PayNext} />;
 }

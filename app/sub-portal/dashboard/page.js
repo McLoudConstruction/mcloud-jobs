@@ -8,6 +8,8 @@ import { WORK_ORDER_STATUS_LABELS, FIELD_PROGRESS_LABELS, RFP_RECIPIENT_STATUS_L
 import SubPortalShell from '../../../components/SubPortalShell';
 import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
 import PasswordPromptModal from '../../../components/PasswordPromptModal';
+import TodayNext from '../../../components/sub2/Today';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -16,7 +18,7 @@ function fmtDate(v) {
 
 const ACTIVE_STATUSES = ['draft', 'issued', 'accepted', 'completed'];
 
-export default function SubPortalDashboard() {
+function SubPortalDashboard() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -297,4 +299,9 @@ export function WorkOrderRow({ wo, job, role }) {
 function fmtMoneyRow(v) {
   if (v === null || v === undefined || v === '') return '—';
   return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalDashboard} Next={TodayNext} />;
 }

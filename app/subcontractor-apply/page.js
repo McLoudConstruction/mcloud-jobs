@@ -2,8 +2,10 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Chrome from '../../components/SubcontractorApplyChrome';
+import { ApplyStartScreen } from '../../components/sub2/Apply';
+import SubVersion from '../../components/sub2/SubVersion';
 
-export default function SubcontractorApplyEntryPage() {
+function SubcontractorApplyEntryPage() {
   const router = useRouter();
   const [error, setError] = useState('');
 
@@ -45,4 +47,9 @@ export default function SubcontractorApplyEntryPage() {
       </div>
     </Chrome>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubcontractorApplyEntryPage} Next={ApplyStartScreen} />;
 }

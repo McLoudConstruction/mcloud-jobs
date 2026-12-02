@@ -6,6 +6,7 @@ import { useSettings } from '../lib/useSettings';
 import { formattedProjectNumber } from '../lib/constants';
 import { SignOutIcon, BellIcon } from './icons';
 import { timeAgo } from '../lib/format';
+import { loadWorkOrders, loadJobs } from '../lib/sub/data';
 
 // Wide, text-only nav (pnav-* classes) — shared shape with
 // CustomerPortalShell, deliberately different from AppShell's own 84px
@@ -373,13 +374,14 @@ function NotificationBell({ company, role, align = 'right' }) {
   }
 
   const loadAttention = useCallback(async (companyId) => {
-    const [{ data: woData }, { data: rfpData }] = await Promise.all([
-      supabase.from('work_orders').select('*, jobs(project_number, stage, project_address)').eq('company_id', companyId),
+    const [woData, jobsById, { data: rfpData }] = await Promise.all([
+      loadWorkOrders(supabase, companyId, 'admin').catch(() => []),
+      loadJobs(supabase).catch(() => ({})),
       supabase.from('rfp_recipients')
         .select('*, rfps(id, title, job_id, jobs(project_number, stage, project_address))')
         .eq('company_id', companyId).in('status', ['sent', 'viewed']),
     ]);
-    const wo = woData || [];
+    const wo = woData.map(w => ({ ...w, jobs: jobsById[w.job_id] }));
     setNeedsSignature(wo.filter(w => w.status === 'issued'));
     setNeedsInvoice(wo.filter(w => ['accepted', 'completed'].includes(w.status) && !w.sub_invoice_filename));
     setNeedsProposal((rfpData || []).filter(rr => !rr.responded_at));

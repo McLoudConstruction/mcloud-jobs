@@ -3,8 +3,10 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../../lib/supabaseClient';
 import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
+import { ResetScreen } from '../../../components/sub2/Auth';
+import SubVersion from '../../../components/sub2/SubVersion';
 
-export default function SubPortalResetPasswordPage() {
+function SubPortalResetPasswordPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [hasRecoverySession, setHasRecoverySession] = useState(false);
@@ -85,4 +87,9 @@ export default function SubPortalResetPasswordPage() {
       </div>
     </SubPortalAuthLayout>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalResetPasswordPage} Next={ResetScreen} />;
 }

@@ -3,6 +3,8 @@ import { Suspense, useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRouter, useSearchParams } from 'next/navigation';
 import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
+import { LoginScreen } from '../../../components/sub2/Auth';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 const ROLE_COPY = {
   crew: "Signing in as crew — you'll be able to view your project details and work orders.",
@@ -157,7 +159,7 @@ function SubPortalLoginForm() {
   );
 }
 
-export default function SubPortalLoginPage() {
+function SubPortalLoginPage() {
   return (
     <SubPortalAuthLayout>
       <Suspense fallback={null}>
@@ -165,4 +167,9 @@ export default function SubPortalLoginPage() {
       </Suspense>
     </SubPortalAuthLayout>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalLoginPage} Next={LoginScreen} />;
 }

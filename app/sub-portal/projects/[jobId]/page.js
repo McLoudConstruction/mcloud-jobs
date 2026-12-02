@@ -5,14 +5,17 @@ import Link from 'next/link';
 import { supabase } from '../../../../lib/supabaseClient';
 import { WORK_ORDER_STATUS_LABELS, STAGE_LABELS, subPortalJobHeading } from '../../../../lib/constants';
 import SubPortalShell from '../../../../components/SubPortalShell';
+import { loadMemberships, loadWorkOrders, shapeJob } from '../../../../lib/sub/data';
 import { fmtMoney } from '../../../../lib/format';
+import ProjectNext from '../../../../components/sub2/Project';
+import SubVersion from '../../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
   return new Date(v.length === 10 ? v + 'T00:00:00' : v).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
-export default function SubPortalProjectPage() {
+function SubPortalProjectPage() {
   const router = useRouter();
   const { jobId } = useParams();
   const [session, setSession] = useState(null);
@@ -31,16 +34,20 @@ export default function SubPortalProjectPage() {
   }, [router]);
 
   const load = useCallback(async (email) => {
-    const { data: companyData } = await supabase.from('companies').select('id, company_name, contact_email, crew_email').or(`contact_email.eq.${email},crew_email.eq.${email}`).limit(1).maybeSingle();
-    if (!companyData) return;
-    setCompany(companyData);
-    setRole(companyData.contact_email === email ? 'admin' : 'crew');
-
     const { data: jobData } = await supabase.from('sub_visible_jobs').select('*').eq('id', jobId).maybeSingle();
-    if (jobData) setJob(jobData);
+    if (jobData) setJob(shapeJob(jobData));
 
-    const { data: woData } = await supabase.from('work_orders').select('*').eq('company_id', companyData.id).eq('job_id', jobId).order('created_at', { ascending: false });
-    if (woData) setWorkOrders(woData);
+    const memberships = await loadMemberships(supabase, email);
+    // The company with work on this job, when the login belongs to several.
+    for (const m of memberships) {
+      const orders = await loadWorkOrders(supabase, m.company_id, m.role, jobId);
+      if (orders.length || m === memberships[memberships.length - 1]) {
+        setCompany(m.companies);
+        setRole(m.role);
+        setWorkOrders(orders);
+        break;
+      }
+    }
   }, [jobId]);
 
   useEffect(() => {
@@ -104,4 +111,9 @@ export default function SubPortalProjectPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalProjectPage} Next={ProjectNext} />;
 }

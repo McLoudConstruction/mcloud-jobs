@@ -5,8 +5,10 @@ import { supabase } from '../../../lib/supabaseClient';
 import { useSubPortalData } from '../../../lib/useSubPortalData';
 import SubPortalShell from '../../../components/SubPortalShell';
 import { WorkOrderRow } from '../dashboard/page';
+import { WorkScreen } from '../../../components/sub2/Work';
+import SubVersion from '../../../components/sub2/SubVersion';
 
-export default function SubPortalWorkOrdersPage() {
+function SubPortalWorkOrdersPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -37,4 +39,9 @@ export default function SubPortalWorkOrdersPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalWorkOrdersPage} Next={WorkScreen} />;
 }

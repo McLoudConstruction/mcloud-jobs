@@ -133,12 +133,13 @@ export default function RfpDetailPage() {
             <div key={rr.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ fontWeight: 700 }}>{rr.companies?.company_name}</div>
-                <span className={`badge badge-${rr.status}`}>{RFP_RECIPIENT_STATUS_LABELS[rr.status]}</span>
+                <span className={`badge badge-${rr.passed_at ? 'not_awarded' : rr.status}`}>{rr.passed_at ? 'Passed' : RFP_RECIPIENT_STATUS_LABELS[rr.status]}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 4 }}>
                 Sent {fmtDateTime(rr.sent_at)}
                 {rr.first_viewed_at && ` · Viewed ${fmtDateTime(rr.first_viewed_at)}`}
                 {rr.responded_at && ` · Responded ${fmtDateTime(rr.responded_at)}`}
+                {rr.passed_at && ` · Passed ${fmtDateTime(rr.passed_at)}`}
               </div>
 
               {(fmtMoney(rr.proposal_amount) || rr.proposal_duration) && (

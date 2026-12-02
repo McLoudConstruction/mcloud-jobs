@@ -29,8 +29,17 @@ function fmtDateTime(v) {
 
 export default function SignaturePad({
   label, saved, onSave, saving, defaultName, defaultTitle, note, locked,
-  showTitle, requireName, requireTitle, titlePlaceholder, requireConsent, saveLabel,
+  showTitle, requireName, requireTitle, titlePlaceholder, requireConsent, saveLabel, words,
 }) {
+  // Optional wording for the screen in another language. The consent sentence
+  // that is signed stays the English one; a translation can sit under it.
+  const w = {
+    printedName: 'Printed name', drawAbove: 'Draw signature above', clear: 'Clear', saving: 'Saving…',
+    tap: 'That looks like a tap rather than a signature — please sign across the box.',
+    nameRequired: 'Printed name is required before you can submit.',
+    titleRequired: 'Title is required before you can submit.', consentMeaning: '',
+    ...words,
+  };
   const canvasRef = useRef(null);
   const [name, setName] = useState(saved?.name || defaultName || '');
   const [title, setTitle] = useState(saved?.title || defaultTitle || '');
@@ -177,9 +186,9 @@ export default function SignaturePad({
         </div>
       ) : (
         <div className="sig-editing">
-          <input placeholder="Printed name" value={name} onChange={e => { nameEdited.current = true; setName(e.target.value); }} style={{ marginBottom: 8 }} />
+          <input placeholder={w.printedName} aria-label={w.printedName} value={name} onChange={e => { nameEdited.current = true; setName(e.target.value); }} style={{ marginBottom: 8 }} />
           {showTitle && (
-            <input placeholder={titlePlaceholder || 'Title (e.g. Property Manager)'} value={title} onChange={e => { titleEdited.current = true; setTitle(e.target.value); }} style={{ marginBottom: 8 }} />
+            <input placeholder={titlePlaceholder || 'Title (e.g. Property Manager)'} aria-label={titlePlaceholder || 'Title'} value={title} onChange={e => { titleEdited.current = true; setTitle(e.target.value); }} style={{ marginBottom: 8 }} />
           )}
           <canvas
             ref={canvasRef}
@@ -188,32 +197,33 @@ export default function SignaturePad({
             onTouchStart={start} onTouchMove={move} onTouchEnd={end}
           />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
-            <span style={{ fontSize: 10.5, color: '#8b8368' }}>{note || 'Draw signature above'}</span>
-            <button className="btn btn-sm" onClick={clearPad}>Clear</button>
+            <span style={{ fontSize: 10.5, color: '#8b8368' }}>{note || w.drawAbove}</span>
+            <button className="btn btn-sm" type="button" onClick={clearPad}>{w.clear}</button>
           </div>
           {hasDrawn && !strokeOk && (
             <div style={{ fontSize: 10.5, color: '#a13f3f', marginTop: 6 }}>
-              That looks like a tap rather than a signature — please sign across the box.
+              {w.tap}
             </div>
           )}
           {(nameMissing || titleMissing) && (
             <div style={{ fontSize: 10.5, color: '#a13f3f', marginTop: 6 }}>
-              {nameMissing ? 'Printed name' : 'Title'} is required before you can submit.
+              {nameMissing ? w.nameRequired : w.titleRequired}
             </div>
           )}
           {mustConsent && (
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 10, fontSize: 11, color: '#4a4535', lineHeight: 1.45, cursor: 'pointer' }}>
               <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} style={{ width: 'auto', marginTop: 2, flexShrink: 0 }} />
-              <span>{SIGNATURE_CONSENT_TEXT}</span>
+              <span><span lang="en">{SIGNATURE_CONSENT_TEXT}</span>{w.consentMeaning ? <span style={{ display: 'block', marginTop: 4 }}>{w.consentMeaning}</span> : null}</span>
             </label>
           )}
           <button
+            type="button"
             className="btn btn-primary btn-sm"
             style={{ marginTop: 10 }}
             disabled={!canSave}
             onClick={save}
           >
-            {saving ? 'Saving…' : saveLabel || 'Save signature'}
+            {saving ? w.saving : saveLabel || 'Save signature'}
           </button>
         </div>
       )}

@@ -366,7 +366,7 @@ export async function GET(request) {
   try {
     const { data: rfps } = await supabase
       .from('rfps')
-      .select('id, job_id, title, expected_by, created_at, rfp_recipients(id, company_id, status, reminder_sent_at)')
+      .select('id, job_id, title, expected_by, created_at, rfp_recipients(*)')
       .eq('status', 'open');
 
     const todayStr = today.toISOString().slice(0, 10);
@@ -380,6 +380,7 @@ export async function GET(request) {
       for (const recipient of rfp.rfp_recipients || []) {
         if (recipient.reminder_sent_at) continue;
         if (!['sent', 'viewed'].includes(recipient.status)) continue; // already responded, awarded, or not_awarded
+        if (recipient.passed_at) continue; // said they are not bidding
 
         try {
           const { error: notifyError } = await supabase.from('portal_notifications').insert({

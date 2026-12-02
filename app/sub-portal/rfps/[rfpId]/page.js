@@ -8,13 +8,15 @@ import SubPortalShell from '../../../../components/SubPortalShell';
 import RfpMessageThread from '../../../../components/RfpMessageThread';
 import PhotoLightbox from '../../../../components/PhotoLightbox';
 import { RFP_RECIPIENT_STATUS_LABELS, projectNumber, customerLastName } from '../../../../lib/constants';
+import BidNext from '../../../../components/sub2/Bid';
+import SubVersion from '../../../../components/sub2/SubVersion';
 
 function fmtDateTime(v) {
   if (!v) return '—';
   return new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export default function SubPortalRfpDetailPage() {
+function SubPortalRfpDetailPage() {
   const router = useRouter();
   const { rfpId: recipientId } = useParams();
   const [session, setSession] = useState(null);
@@ -343,4 +345,9 @@ export default function SubPortalRfpDetailPage() {
       />
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalRfpDetailPage} Next={BidNext} />;
 }

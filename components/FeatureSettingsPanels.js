@@ -408,6 +408,25 @@ function NewLayoutSettings() {
   );
 }
 
+const SUB_PORTAL_FIELDS = ['feature_sub_portal_v2'];
+
+function SubPortalLayoutSettings() {
+  const s = useSection(SUB_PORTAL_FIELDS);
+  const v = s.values || {};
+  return (
+    <SectionShell
+      title="New subcontractor portal"
+      intro="A Today page, one list for bids, work orders and punch items, a path to payment on each work order, a Pay page, Spanish, and a new sign in and application. Turning it on changes it for every subcontractor and crew login. The old screens stay."
+      section={s}
+    >
+      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, cursor: 'pointer' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={!!v.feature_sub_portal_v2} onChange={e => s.set('feature_sub_portal_v2', e.target.checked)} />
+        Use the new subcontractor portal
+      </label>
+    </SectionShell>
+  );
+}
+
 const BUILDER_FIELDS = ['feature_estimate_builder'];
 
 function EstimateBuilderSettings() {
@@ -484,6 +503,7 @@ export default function FeatureSettingsPanels() {
   return (
     <>
       <NewLayoutSettings />
+      <SubPortalLayoutSettings />
       <EstimateBuilderSettings />
       <SignOnceSettings />
       <SendingSettings />

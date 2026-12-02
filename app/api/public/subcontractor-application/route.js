@@ -58,6 +58,9 @@ export async function POST(request) {
 
     if (findError) return Response.json({ error: findError.message }, { status: 500 });
     if (!existing) return Response.json({ error: 'This invite link isn\'t valid.' }, { status: 404 });
+    // A link is good for one application. Once it has been sent in or
+    // reviewed, the same link cannot rewrite it.
+    if (existing.status !== 'invited') return Response.json({ error: 'This application has already been sent in.' }, { status: 409 });
 
     const companyName = (body.companyName || '').trim();
     const contactName = (body.contactName || '').trim();

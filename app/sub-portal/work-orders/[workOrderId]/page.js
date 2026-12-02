@@ -6,15 +6,18 @@ import { supabase } from '../../../../lib/supabaseClient';
 import { WORK_ORDER_STATUS_LABELS, STAGE_LABELS, FIELD_PROGRESS_LABELS } from '../../../../lib/constants';
 import SignaturePad from '../../../../components/SignaturePad';
 import SubPortalShell from '../../../../components/SubPortalShell';
+import { loadMemberships, loadWorkOrder, shapeWorkOrder, shapeJob } from '../../../../lib/sub/data';
 import { fmtMoney } from '../../../../lib/format';
 import { askConfirm, notify } from '../../../../lib/dialogs';
+import WorkOrderNext from '../../../../components/sub2/WorkOrder';
+import SubVersion from '../../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
   return new Date(v.length === 10 ? v + 'T00:00:00' : v).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
-export default function SubPortalWorkOrderPage() {
+function SubPortalWorkOrderPage() {
   const router = useRouter();
   const { workOrderId } = useParams();
   const [session, setSession] = useState(null);
@@ -35,12 +38,14 @@ export default function SubPortalWorkOrderPage() {
   }, [router]);
 
   const load = useCallback(async (email) => {
-    const { data: woData } = await supabase.from('work_orders').select('*, companies(company_name, contact_email, crew_email)').eq('id', workOrderId).single();
-    if (!woData) return;
-    setWo(woData);
-    setRole(woData.companies?.contact_email === email ? 'admin' : 'crew');
-    const { data: jobData } = await supabase.from('sub_visible_jobs').select('*').eq('id', woData.job_id).maybeSingle();
-    if (jobData) setJob(jobData);
+    const row = await loadWorkOrder(supabase, workOrderId);
+    if (!row) return;
+    const mine = (await loadMemberships(supabase, email)).find(m => m.company_id === row.company_id);
+    if (!mine) return;
+    setWo({ ...shapeWorkOrder(row, mine.role), companies: mine.companies });
+    setRole(mine.role);
+    const { data: jobData } = await supabase.from('sub_visible_jobs').select('*').eq('id', row.job_id).maybeSingle();
+    if (jobData) setJob(shapeJob(jobData));
   }, [workOrderId]);
 
   useEffect(() => {
@@ -135,8 +140,8 @@ export default function SubPortalWorkOrderPage() {
           {/* Field progress and photos are open to crew logins too — this
               is about the physical work, not money, so it doesn't follow
               the admin-only "money things" gate the rest of this page uses. */}
-          {['accepted', 'completed'].includes(wo.status) && (
-            <FieldProgressSection wo={wo} />
+          {wo.progress_open && (
+            <FieldProgressSection wo={wo} onSaved={() => load(session.user.email)} />
           )}
 
           {['accepted', 'completed'].includes(wo.status) && (
@@ -214,7 +219,7 @@ export default function SubPortalWorkOrderPage() {
 
 const PROGRESS_OPTIONS = ['not_started', 'in_progress', 'completed'];
 
-function FieldProgressSection({ wo }) {
+function FieldProgressSection({ wo, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -228,6 +233,7 @@ function FieldProgressSection({ wo }) {
     });
     setSaving(false);
     if (rpcErr) setError(rpcErr.message);
+    else onSaved?.();
   }
 
   return (
@@ -421,4 +427,9 @@ function InvoiceUploadSection({ wo }) {
       {error && <div style={{ fontSize: 12, color: '#a13f3f', marginTop: 8 }}>{error}</div>}
     </div>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalWorkOrderPage} Next={WorkOrderNext} />;
 }

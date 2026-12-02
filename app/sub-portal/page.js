@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubPortalAuthLayout from '../../components/SubPortalAuthLayout';
+import { LandingScreen } from '../../components/sub2/Auth';
+import SubVersion from '../../components/sub2/SubVersion';
 
-export default function SubPortalLandingPage() {
+function SubPortalLandingPage() {
   const router = useRouter();
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState('');
@@ -76,4 +78,9 @@ export default function SubPortalLandingPage() {
       `}</style>
     </SubPortalAuthLayout>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalLandingPage} Next={LandingScreen} />;
 }

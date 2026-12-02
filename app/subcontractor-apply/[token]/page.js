@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { SERVICES_OFFERED } from '../../../lib/constants';
 import Chrome from '../../../components/SubcontractorApplyChrome';
+import { ApplyScreen } from '../../../components/sub2/Apply';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 const EMPTY_FORM = {
   companyName: '', contactName: '', contactPhone: '', contactEmail: '',
@@ -11,7 +13,7 @@ const EMPTY_FORM = {
 };
 
 
-export default function SubcontractorApplyPage() {
+function SubcontractorApplyPage() {
   const { token } = useParams();
   const [status, setStatus] = useState('loading'); // loading | ready | invalid | submitted | already
   const [form, setForm] = useState(EMPTY_FORM);
@@ -195,4 +197,9 @@ export default function SubcontractorApplyPage() {
       </div>
     </Chrome>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubcontractorApplyPage} Next={ApplyScreen} />;
 }

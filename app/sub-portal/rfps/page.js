@@ -6,13 +6,15 @@ import { supabase } from '../../../lib/supabaseClient';
 import { useSubPortalData } from '../../../lib/useSubPortalData';
 import SubPortalShell from '../../../components/SubPortalShell';
 import { RFP_RECIPIENT_STATUS_LABELS, subPortalJobHeading } from '../../../lib/constants';
+import { BidsScreen } from '../../../components/sub2/Work';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 function fmtDate(v) {
   if (!v) return '—';
   return new Date(v).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function SubPortalRfpsPage() {
+function SubPortalRfpsPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,4 +84,9 @@ export default function SubPortalRfpsPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalRfpsPage} Next={BidsScreen} />;
 }

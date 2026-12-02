@@ -8,6 +8,8 @@ import { EVENT_TYPE_LABELS, SCHEDULE_REQUEST_STATUS_LABELS, subPortalJobHeading 
 import SubPortalShell from '../../../components/SubPortalShell';
 import SubScheduleRequestModal from '../../../components/SubScheduleRequestModal';
 import SubAvailabilitySection from '../../../components/SubAvailabilitySection';
+import ScheduleNext from '../../../components/sub2/Schedule';
+import SubVersion from '../../../components/sub2/SubVersion';
 
 // Month-view only — the GC calendar's Week/Day hourly timeline is a lot
 // of extra machinery (drag-resize, a live "now" line, a synced-personal-
@@ -71,7 +73,7 @@ function assignLanes(itemsInWeek) {
   return { placed, laneCount: lanes.length };
 }
 
-export default function SubPortalCalendarPage() {
+function SubPortalCalendarPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -389,4 +391,9 @@ export default function SubPortalCalendarPage() {
       `}</style>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalCalendarPage} Next={ScheduleNext} />;
 }

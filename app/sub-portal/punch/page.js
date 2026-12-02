@@ -7,8 +7,10 @@ import { subPortalJobHeading } from '../../../lib/constants';
 import SubPortalShell from '../../../components/SubPortalShell';
 import PunchPhotos from '../../../components/PunchPhotos';
 import { PUNCH_STATUS, PUNCH_OPEN_STATUSES, fmtPunchDate } from '../../../lib/punch';
+import { PunchScreen } from '../../../components/sub2/Work';
+import SubVersion from '../../../components/sub2/SubVersion';
 
-export default function SubPortalPunchPage() {
+function SubPortalPunchPage() {
   const router = useRouter();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -134,4 +136,9 @@ export default function SubPortalPunchPage() {
       </div>
     </SubPortalShell>
   );
+}
+
+// The earlier screen, or the redesigned one when it is switched on.
+export default function Page() {
+  return <SubVersion Old={SubPortalPunchPage} Next={PunchScreen} />;
 }
