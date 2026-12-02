@@ -131,3 +131,31 @@ test('card fees are a line item and ACH is free', () => {
   assert.deepEqual(calculateFee(9521.09, 'card_online'), { fee: 284.67, total: 9805.76 });
   assert.equal(calculateFee(9521.09, 'ach').fee, 0);
 });
+
+import { buildStory, filterStory } from '../lib/portalStory.js';
+
+test('story merges updates, photos, payments and changes newest first with a Stachys byline', () => {
+  const updates = [
+    { id: 'u1', update_date: '2026-12-01', sent_at: '2026-12-01T20:00:00Z', headline: 'Waterproofing passed today.', work_completed: 'Waterproofing passed today. Panels next.' },
+    { id: 'u2', update_date: '2026-11-30', sent_at: '2026-11-30T20:00:00Z', work_completed: 'Demo is done. Hauled everything away.' },
+  ];
+  const photos = [{ id: 'p1', created_at: '2026-12-01T18:00:00Z' }, { id: 'p2', created_at: '2026-11-25T18:00:00Z' }];
+  const invoices = [{ id: 'i1', status: 'paid', paid_at: '2026-12-01T22:00:00Z', amount: 7000, description: 'Deposit' }];
+  const changeOrders = [{ id: 'c1', sent_at: '2026-11-29T12:00:00Z', approved_at: '2026-11-30T12:00:00Z', amount: 900, description: 'Extra blocking', is_mandatory: true }, { id: 'c2', amount: 5 }];
+  const story = buildStory({ updates, photos, invoices, changeOrders, startDate: '2026-11-30' });
+  assert.equal(story[0].kind, 'payment');
+  assert.deepEqual(story.map(e => e.at), [...story.map(e => e.at)].sort().reverse());
+  const u1 = story.find(e => e.id === 'u-u1');
+  assert.equal(u1.title, 'Waterproofing passed today.');
+  assert.equal(u1.photos.length, 1);          // that day's photo rides along
+  assert.equal(u1.author, 'Stachys');
+  assert.equal(u1.dayNumber, 2);
+  assert.equal(story.find(e => e.id === 'u-u2').title, 'Demo is done.');
+  assert.ok(story.find(e => e.id === 'p-2026-11-25'));   // a photo-only day stands alone
+  assert.ok(!story.find(e => e.id === 'p-2026-12-01'));  // not duplicated
+  assert.ok(!story.some(e => e.id === 'cs-c2'));         // unsent changes never appear
+  assert.match(story.find(e => e.id === 'cs-c1').title, /^Required change sent/);
+  assert.equal(filterStory(story, 'money').length, 1);
+  assert.equal(filterStory(story, 'papers').length, 2);
+  assert.equal(filterStory(story, 'all').length, story.length);
+});

@@ -80,3 +80,20 @@
 .cx-portal .pt-ledger li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--line); padding: 12px 0; }
 .cx-portal .pt-ledger em { font-style: normal; font-size: 13px; color: var(--muted); margin-left: 8px; }
 .cx-portal .pt-ledger-total { border-bottom: 0 !important; border-top: 2px solid var(--ink); font-weight: 700; }
+
+/* Story */
+.cx-portal .pt-filters { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 0 8px; scrollbar-width: none; }
+.cx-portal .pt-filters button { min-height: 44px; padding: 0 14px; background: none; border: 0; border-bottom: 3px solid transparent; font: 600 16px 'McL Body', system-ui, sans-serif; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.cx-portal .pt-filters button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--tan-ui); }
+.cx-portal .pt-entry { display: grid; grid-template-columns: 56px 1fr; gap: 12px; border-bottom: 1px solid var(--line); padding: 18px 0; }
+.cx-portal .pt-rail { font: 600 12px/1.4 'McL Mono', monospace; letter-spacing: .08em; color: var(--tan-ui); padding-top: 6px; }
+.cx-portal .pt-entry-title { font-size: 24px; margin: 0 0 8px; }
+.cx-portal .pt-entry p { margin: 0 0 10px; }
+.cx-portal .pt-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 10px; }
+.cx-portal .pt-strip button { position: relative; padding: 0; border: 0; background: var(--line); aspect-ratio: 1; border-radius: 6px; overflow: hidden; cursor: pointer; min-height: 44px; }
+.cx-portal .pt-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cx-portal .pt-more { position: absolute; inset: 0; background: rgba(28,27,25,.6); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 22px 'McL Mono', monospace; }
+.cx-portal .pt-askbtn { min-height: 44px; font-size: 16px; }
+.cx-portal .pt-textarea { width: 100%; font: 400 17px/1.5 'McL Body', system-ui, sans-serif; padding: 10px; border: 2px solid var(--ink); border-radius: 6px; }
+.cx-portal .pt-row2 { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+@media print { .cx-portal .pt-noprint, .cx-portal .pt-askbtn, .cx-portal .pt-filters { display: none; } .cx-portal .pt-entry { break-inside: avoid; } }

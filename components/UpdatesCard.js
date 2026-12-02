@@ -24,7 +24,7 @@ export default function UpdatesCard({ jobId, updates, onChanged, session, autoOp
   useEffect(() => { if (autoOpen) openForm(); }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState({
     update_date: new Date().toISOString().slice(0, 10),
-    work_completed: '', upcoming_work: '', issues_notes: '', next_steps: '', estimated_completion: '',
+    headline: '', work_completed: '', upcoming_work: '', issues_notes: '', next_steps: '', estimated_completion: '',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -194,6 +194,7 @@ export default function UpdatesCard({ jobId, updates, onChanged, session, autoOp
     const updateId = crypto.randomUUID();
     const { error: insertError } = await supabase.from('job_updates').insert({
       id: updateId, job_id: jobId, ...form,
+      headline: form.headline.trim() || null,
       estimated_completion: form.estimated_completion || null,
       created_by_email: session?.user?.email || null,
     });
@@ -250,7 +251,7 @@ export default function UpdatesCard({ jobId, updates, onChanged, session, autoOp
 
     setSaving(false);
     setShowForm(false);
-    setForm({ update_date: new Date().toISOString().slice(0, 10), work_completed: '', upcoming_work: '', issues_notes: '', next_steps: '', estimated_completion: '' });
+    setForm({ update_date: new Date().toISOString().slice(0, 10), headline: '', work_completed: '', upcoming_work: '', issues_notes: '', next_steps: '', estimated_completion: '' });
     setStagedPhotos([]);
     setSelectedExisting([]);
     // Don't rely solely on the realtime subscription — refresh directly
@@ -297,6 +298,9 @@ export default function UpdatesCard({ jobId, updates, onChanged, session, autoOp
                 </div>
               )}
             </div>
+            <label>Headline for your customer (one sentence, optional)</label>
+            <input type="text" maxLength={120} value={form.headline} onChange={e => update('headline', e.target.value)} placeholder="e.g. Waterproofing passed today." />
+            <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', margin: '2px 0 8px' }}>Shows as the big sentence on your customer&apos;s project page. If you leave it blank, the first sentence of Work completed is used.</div>
             <label>Work completed</label>
             <textarea value={form.work_completed} onChange={e => update('work_completed', e.target.value)} />
             <label>Upcoming work</label>

@@ -15,7 +15,7 @@ import { NowIcon, StoryIcon, SelectionsIcon, MoneyIcon, MessagesIcon } from './i
 export function portalTabs(slug) {
   return [
     { key: 'now', label: 'Now', href: `/customerportal/${slug}`, Icon: NowIcon },
-    { key: 'story', label: 'Story', href: '/customerportal/documents', Icon: StoryIcon },
+    { key: 'story', label: 'Story', href: `/customerportal/${slug}/story`, Icon: StoryIcon },
     { key: 'selections', label: 'Selections', href: '/customerportal/selections', Icon: SelectionsIcon },
     { key: 'money', label: 'Money', href: `/customerportal/${slug}/money`, Icon: MoneyIcon },
     { key: 'messages', label: 'Messages', href: '/customerportal/inbox', Icon: MessagesIcon },
