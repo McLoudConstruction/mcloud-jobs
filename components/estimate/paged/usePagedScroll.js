@@ -1,12 +1,12 @@
 'use client';
-// Moving between sections. A wheel, trackpad or finger fills the progress bar
-// and then the view snaps to the next section; a partial push springs back.
-// A section that is taller than the screen scrolls first.
+// Moving between sections, which sit side by side. A wheel, trackpad or finger
+// slides the pages sideways and fills the progress bar with them. Past halfway
+// the view finishes the move; short of that it springs back. A section that is
+// taller than the screen scrolls first.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const WHEEL = 480;     // wheel distance that fills a segment
 const WHEEL_CAP = 160; // one event can never skip a section
-const TOUCH = 110;     // finger travel that fills a segment
 const FIELDS = 'input:not([type="radio"]):not([type="checkbox"]), textarea, select, canvas, iframe, [role="dialog"]';
 
 const canScroll = (el, dir) => !!el && (dir > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0);
@@ -46,7 +46,8 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
 
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return undefined;
+    const root = rootRef.current;
+    if (!stage || !root) return undefined;
     const t = timers.current;
     const screen = () => stage.children[live.current.cur];
     const clamp = a => {
@@ -55,13 +56,21 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       return Math.max(-1, Math.min(1, a));
     };
     const release = () => put({ acc: 0, dragging: false });
+    // What the wheel left behind when it stopped: finish the move or go back.
+    const settle = () => {
+      const a = live.current.acc;
+      if (Math.abs(a) >= 0.5) go(live.current.cur + Math.sign(a));
+      else release();
+    };
 
     const wheel = e => {
       if (e.ctrlKey || isBlocked.current || e.target.closest?.('[role="dialog"], textarea, select')) return;
       const now = performance.now();
-      let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1);
-      if (!dy) return;
-      if (canScroll(screen(), Math.sign(dy))) { t.scrolledAt = now; return; }
+      // Up and down on a mouse wheel and sideways on a trackpad both move the pages.
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      let d = (sideways ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1);
+      if (!d) return;
+      if (!sideways && canScroll(screen(), Math.sign(d))) { t.scrolledAt = now; return; }
       e.preventDefault();
       // Momentum left over from a snap, or from scrolling inside a section.
       if (t.locked) {
@@ -70,12 +79,12 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       }
       if (t.scrolledAt && now - t.scrolledAt < 250) { t.scrolledAt = now; return; }
       t.lastWheel = now;
-      dy = Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, dy));
-      const acc = clamp(live.current.acc + dy / WHEEL);
+      d = Math.max(-WHEEL_CAP, Math.min(WHEEL_CAP, d));
+      const acc = clamp(live.current.acc + d / WHEEL);
       clearTimeout(t.idle);
       if (Math.abs(acc) >= 1) { go(live.current.cur + Math.sign(acc)); return; }
       put({ acc, dragging: true });
-      t.idle = setTimeout(release, 650);
+      t.idle = setTimeout(settle, 300);
     };
 
     let touch = null;
@@ -91,21 +100,22 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       const dx = touch.x - e.touches[0].clientX;
       if (!touch.mode) {
         if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
-        // Sideways swipes (photo strips) and scrolling inside a section are left alone.
-        touch.mode = Math.abs(dx) > Math.abs(dy) || canScroll(screen(), Math.sign(dy)) ? 'off' : 'page';
+        // Scrolling inside a section is left alone. Anything else moves the pages.
+        const sideways = Math.abs(dx) > Math.abs(dy);
+        touch.mode = !sideways && canScroll(screen(), Math.sign(dy)) ? 'off' : sideways ? 'x' : 'y';
         if (touch.mode === 'off') return;
       }
       if (e.cancelable) e.preventDefault();
-      const acc = clamp(dy / TOUCH);
-      if (Math.abs(acc) >= 1) { touch = null; go(live.current.cur + Math.sign(acc)); return; }
+      // The page follows the finger.
+      const acc = clamp((touch.mode === 'x' ? dx : dy) / Math.max(1, stage.clientWidth));
       put({ acc, dragging: true });
     };
     const end = () => {
-      if (!touch || touch.mode !== 'page') { touch = null; return; }
+      if (!touch || !touch.mode || touch.mode === 'off') { touch = null; return; }
       const size = Math.abs(live.current.acc);
-      const fast = size / Math.max(1, performance.now() - touch.at) > 0.004;
+      const fast = (size * stage.clientWidth) / Math.max(1, performance.now() - touch.at) > 0.35;
       touch = null;
-      if (size >= 0.55 || (size >= 0.25 && fast)) go(live.current.cur + Math.sign(live.current.acc));
+      if (size >= 0.35 || (size >= 0.08 && fast)) go(live.current.cur + Math.sign(live.current.acc));
       else release();
     };
     const cancel = () => { touch = null; release(); };
@@ -119,28 +129,30 @@ export default function usePagedScroll({ count, initial = 0, rootRef, stageRef, 
       const k = e.key;
       if (el.matches?.('input[type="radio"]') && k.startsWith('Arrow')) return;
       if (k === ' ' && el.matches?.('button, a, summary, input')) return;
+      const across = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
       const dir = k === 'PageDown' || k === 'ArrowDown' || (k === ' ' && !e.shiftKey) ? 1
         : k === 'PageUp' || k === 'ArrowUp' || (k === ' ' && e.shiftKey) ? -1 : 0;
-      if (dir) {
+      if (across) { e.preventDefault(); step(across); }
+      else if (dir) {
         if (canScroll(screen(), dir)) { e.preventDefault(); screen().scrollBy({ top: dir * screen().clientHeight * 0.8 }); return; }
         e.preventDefault(); step(dir);
       } else if (k === 'Home') { e.preventDefault(); go(0, true); }
       else if (k === 'End') { e.preventDefault(); go(count - 1, true); }
     };
 
-    stage.addEventListener('wheel', wheel, { passive: false });
-    stage.addEventListener('touchstart', start, { passive: true });
-    stage.addEventListener('touchmove', move, { passive: false });
-    stage.addEventListener('touchend', end);
-    stage.addEventListener('touchcancel', cancel);
+    root.addEventListener('wheel', wheel, { passive: false });
+    root.addEventListener('touchstart', start, { passive: true });
+    root.addEventListener('touchmove', move, { passive: false });
+    root.addEventListener('touchend', end);
+    root.addEventListener('touchcancel', cancel);
     document.addEventListener('keydown', key);
     return () => {
       clearTimeout(t.idle);
-      stage.removeEventListener('wheel', wheel);
-      stage.removeEventListener('touchstart', start);
-      stage.removeEventListener('touchmove', move);
-      stage.removeEventListener('touchend', end);
-      stage.removeEventListener('touchcancel', cancel);
+      root.removeEventListener('wheel', wheel);
+      root.removeEventListener('touchstart', start);
+      root.removeEventListener('touchmove', move);
+      root.removeEventListener('touchend', end);
+      root.removeEventListener('touchcancel', cancel);
       document.removeEventListener('keydown', key);
     };
   }, [count, go, step, put, rootRef, stageRef]);

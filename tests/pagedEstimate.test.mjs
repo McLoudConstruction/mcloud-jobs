@@ -1,17 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildEstimateDocument } from '../lib/estimateDocument.js';
-import { differences, lastLabel, optionAllowance, pagedSections, resolveView } from '../lib/pagedEstimate.js';
+import { differences, glance, lastLabel, optionAllowance, pagedSections, resolveView } from '../lib/pagedEstimate.js';
 import * as fx from './fixtures.mjs';
 
 const ids = list => list.map(s => s.id);
 
-test('the letter stays the default view until a link or the visitor asks otherwise', () => {
-  assert.equal(resolveView('', null), 'scroll');
-  assert.equal(resolveView('?view=paged', null), 'paged');
-  assert.equal(resolveView('?view=scroll', 'paged'), 'scroll');
-  assert.equal(resolveView('', 'paged'), 'paged');
-  assert.equal(resolveView('?view=nonsense', 'junk'), 'scroll');
+test('page by page is the default until a link or the visitor asks otherwise', () => {
+  assert.equal(resolveView('', null), 'paged');
+  assert.equal(resolveView('?view=scroll', null), 'scroll');
+  assert.equal(resolveView('?view=paged', 'scroll'), 'paged');
+  assert.equal(resolveView('', 'scroll'), 'scroll');
+  assert.equal(resolveView('?view=nonsense', 'junk'), 'paged');
+});
+
+test('the quick facts carry no price', () => {
+  const doc = buildEstimateDocument(fx.bathChoices());
+  const rows = glance(doc, '', c => (c.id === 'cA' ? 'About 3 weeks' : 'About 2 weeks'));
+  assert.deepEqual(rows.map(r => r.key), ['Where', 'Work', 'Choices', 'Time'].filter(k => k !== 'Where' || doc.projectAddress));
+  assert.match(rows.find(r => r.key === 'Time').text, /About 3 weeks \(Choice A\), about 2 weeks \(Choice B\), or /);
+  assert.doesNotMatch(JSON.stringify(rows), /\$/);
 });
 
 test('a Choice estimate has five sections in order', () => {

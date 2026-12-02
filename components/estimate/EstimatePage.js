@@ -128,8 +128,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
       <button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button>
     </>
   );
-  // Staff can always switch. A customer sees the switch only after using it.
-  const offerPaged = (isAdmin || view.known) && !view.tooSmall;
+  const offerPaged = !view.tooSmall;
   const family = !isAdmin && !approval && !isSigned(job) && doc.sent ? <FamilyLinkButton jobId={jobId} proposalId={proposalId} /> : null;
   const viewProps = {
     doc,

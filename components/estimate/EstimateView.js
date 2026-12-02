@@ -208,9 +208,11 @@ function Options({ doc, picks, readOnly, onOpen }) {
   );
 }
 
-export function Investment({ doc, totals, id = 'investment' }) {
+// paged: the page by page view names the Choice and the payment split.
+export function Investment({ doc, totals, id = 'investment', paged = false }) {
   const rows = [];
-  if (totals.choice) rows.push([`${totals.choice.name || totals.choice.tag}`, totals.choice.price]);
+  const named = c => (paged && c.name && c.name !== c.tag ? `${c.tag} · ${c.name}` : c.name || c.tag);
+  if (totals.choice) rows.push([named(totals.choice), totals.choice.price]);
   else if (!doc.choices.length && (totals.base > 0 || doc.baseLines.length)) rows.push([doc.options.length ? (doc.projectType === 'commercial' ? 'Base bid' : 'Base scope') : 'Project total', totals.base]);
   const gc = totals.general;
   const gcNames = gc ? includedNames(gc.lines) : [];
@@ -218,7 +220,7 @@ export function Investment({ doc, totals, id = 'investment' }) {
   const termsExtra = totals.termsText && !totals.schedule.length;
   return (
     <section id={id} aria-labelledby={`${id}-title`}>
-      <Head id={id} title="Your investment" />
+      <Head id={id} title="Your investment" hint={paged && totals.choice ? totals.choice.tag : ''} />
       {!doc.priced ? <p className="cp-sub">Your price is being finalized.</p> : (
         <>
           {totals.needsChoice && <p className="cp-sub">Choose one of the Choices above to see your total.</p>}
@@ -226,7 +228,7 @@ export function Investment({ doc, totals, id = 'investment' }) {
             {rows.map(([label, value], i) => <li key={i}><span>{label}</span><span className="cp-mono">{money(value || 0)}</span></li>)}
             {totals.generalConditionsApplies && gc && (
               <li>
-                <span>{gc.label}<span className="cp-subline">{gc.perChoice ? `For ${gc.choiceTag}` : 'Once for the whole project'}{gcNames.length ? ` · ${gcNames.join(' · ')}` : gc.description ? ` · ${gc.description}` : ''}</span></span>
+                <span>{gc.label}<span className="cp-subline">{gc.perChoice ? `For ${paged ? 'this Choice' : gc.choiceTag}` : 'Once for the whole project'}{gcNames.length ? ` · ${gcNames.join(' · ')}` : gc.description ? ` · ${gc.description}` : ''}</span></span>
                 <span className="cp-mono">{money(totals.generalConditions)}</span>
               </li>
             )}
@@ -235,7 +237,7 @@ export function Investment({ doc, totals, id = 'investment' }) {
           </ul>
           {totals.total > 0 && totals.schedule.length > 0 && (
             <div className="cp-keep">
-              <h3>Payment schedule</h3>
+              {paged ? <div className="cp-head ep-pay-head"><h3>Payment schedule</h3><span className="cp-hint">{totals.schedule.map(r => r.percent).join(' / ')}</span></div> : <h3>Payment schedule</h3>}
               <ul className="cp-led">
                 {totals.schedule.map((r, i) => <li key={i}><span>{r.label}<em>{r.percent}%</em></span><span className="cp-mono">{money(r.amount)}</span></li>)}
               </ul>

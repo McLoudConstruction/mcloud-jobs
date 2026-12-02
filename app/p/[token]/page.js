@@ -90,7 +90,7 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
   if (view.paged) return body;
   return (
     <Shell letter company={doc.company} actions={tools}>
-      {view.known && !view.tooSmall && <StepThrough onClick={view.showPaged} />}
+      {!view.tooSmall && <StepThrough onClick={view.showPaged} />}
       {body}
     </Shell>
   );

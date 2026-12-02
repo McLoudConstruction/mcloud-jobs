@@ -1,7 +1,7 @@
 'use client';
-// Which way the estimate is being read: the one page letter, or section by
-// section. Printing always uses the letter. A screen too small for the price
-// section falls back to the letter until the window changes width.
+// Which way the estimate is being read: page by page (the usual way), or the
+// one page letter. Printing always uses the letter. A screen too small for the
+// price page falls back to the letter until the window changes width.
 import { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { resolveView, VIEW_KEY } from '../../lib/pagedEstimate';
@@ -11,9 +11,7 @@ const save = v => { try { window.localStorage.setItem(VIEW_KEY, v); } catch { /*
 const inBrowser = () => typeof window !== 'undefined';
 
 export default function useEstimateView() {
-  const [choice, setChoice] = useState(() => (inBrowser() ? resolveView(window.location.search, read()) : 'scroll'));
-  // True once this browser has used the section view, so it can get back to it.
-  const [known, setKnown] = useState(() => inBrowser() && (!!read() || choice === 'paged'));
+  const [choice, setChoice] = useState(() => (inBrowser() ? resolveView(window.location.search, read()) : 'paged'));
   const [tooSmall, setTooSmall] = useState(null);
   const [printing, setPrinting] = useState(false);
 
@@ -42,7 +40,6 @@ export default function useEstimateView() {
   const choose = useCallback(next => {
     save(next);
     setChoice(next);
-    setKnown(true);
     setTooSmall(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('view');
@@ -55,7 +52,6 @@ export default function useEstimateView() {
 
   return {
     paged: choice === 'paged' && tooSmall === null && !printing,
-    known,
     tooSmall: tooSmall !== null,
     showPaged: useCallback(() => choose('paged'), [choose]),
     showLetter: useCallback(() => choose('scroll'), [choose]),

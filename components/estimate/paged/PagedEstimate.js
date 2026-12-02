@@ -1,6 +1,6 @@
 'use client';
-// The same estimate, read one section at a time with a progress bar that is
-// always on screen. It takes what EstimateView takes, uses the same rows and
+// The same estimate, read one page at a time. The pages sit side by side and a
+// progress bar that is always on screen fills as they move across. It takes what EstimateView takes, uses the same rows and
 // the same summarize(), and hands the last step to the same approval and
 // signing area, so nothing about how an estimate is agreed changes here.
 import '../estimate.css';
@@ -10,8 +10,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { summarize } from '../../../lib/estimateDocument';
 import { durationLabel } from '../../../lib/estimateModel';
 import { cleanTitle, ctaLabel, hasDock, includedNames, paragraphs } from '../../../lib/proposalLetter';
-import { differences, hasTimeSection, optionAllowance, pagedSections } from '../../../lib/pagedEstimate';
+import { differences, glance, hasTimeSection, optionAllowance, pagedSections } from '../../../lib/pagedEstimate';
 import { WORDMARK } from '../../../lib/brand/tokens';
+import { COMPANY_DEFAULTS, legalLine } from '../../../lib/companyProfile';
 import { Lines, Money, money, videoEmbed } from '../parts';
 import { FinePrint, Investment, Row, Status, mediaFor } from '../EstimateView';
 import usePagedScroll from './usePagedScroll';
@@ -44,27 +45,63 @@ function validity(doc) {
   return doc.daysLeft <= 7 ? `Valid through ${doc.validUntilLabel}` : '';
 }
 
+function Glance({ doc, open }) {
+  const rows = glance(doc, durationLabel(summarize(doc, doc.selection).durationDays),
+    c => durationLabel(summarize(doc, { choiceId: c.id }).durationDays));
+  const weeks = doc.timeline.slice(0, 3);
+  if (!rows.length && !weeks.length) return null;
+  return (
+    <div className="ep-glance">
+      {rows.length > 0 && (
+        <>
+          <div className="cp-head"><h3>The project at a glance</h3></div>
+          <dl>
+            {rows.map(r => (
+              <div key={r.key}>
+                <dt>{r.key}</dt>
+                <dd>
+                  {r.list ? <ul>{r.list.map((t, i) => <li key={i}>{t}</li>)}{r.more > 0 && <li>and {r.more} more</li>}</ul> : r.text}
+                  {r.note && <small>{r.note.charAt(0).toUpperCase() + r.note.slice(1)}</small>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+      {weeks.length > 0 && (
+        <div className="ep-strip">
+          {weeks.map((t, i) => <div key={i}><span className="cp-wk">{t.label}</span><p>{t.detail}</p></div>)}
+        </div>
+      )}
+      {doc.timeline.length > 3 && <button type="button" className="ep-link" onClick={() => open('timeline')}>See the full timeline</button>}
+    </div>
+  );
+}
+
 function Overview({ doc, bookingSlot, afterProject, open }) {
   const { preparer, client } = doc;
   const prepared = [client.name && `Prepared for ${client.name}`, doc.projectAddress].filter(Boolean).join(' · ');
   const letter = [`${client.firstName},`, ...paragraphs(doc.summary), doc.recommendation].filter(Boolean);
   return (
-    <div className="ep-inner ep-fill ep-narrow">
-      <p className="cp-kicker">{doc.proposalName ? `Your estimate · ${doc.proposalName}` : 'Your estimate'}</p>
-      <Title level="h1">{cleanTitle(doc.title)}</Title>
-      {prepared && <p className="cp-prepared">{prepared}</p>}
-      <Status doc={doc} bookingSlot={bookingSlot} />
-      {afterProject}
-      <Fit prose className="ep-letter cp-letter" more="Read the full letter" onMore={() => open('letter')}>
-        {letter.map((p, i) => <p key={i}>{p}</p>)}
-      </Fit>
-      <div className="ep-sign-row">
-        <div className="cp-sign">
-          {preparer?.photoUrl && <img className="cx-face" src={preparer.photoUrl} alt={preparer.name} />}
-          <p>{preparer?.name && <strong>{preparer.name}</strong>}<span>McLoud Construction</span></p>
+    <div className="ep-inner ep-over">
+      <div className="ep-over-main">
+        <p className="cp-kicker">{doc.proposalName ? `Your estimate · ${doc.proposalName}` : 'Your estimate'}</p>
+        <Title level="h1">{cleanTitle(doc.title)}</Title>
+        {prepared && <p className="cp-prepared">{prepared}</p>}
+        <Status doc={doc} bookingSlot={bookingSlot} />
+        {afterProject}
+        <Fit prose className="ep-letter cp-letter" more="Read the full letter" onMore={() => open('letter')}>
+          {letter.map((p, i) => <p key={i}>{p}</p>)}
+        </Fit>
+        <div className="ep-sign-row">
+          <div className="cp-sign">
+            {preparer?.photoUrl && <img className="cx-face" src={preparer.photoUrl} alt={preparer.name} />}
+            <p>{preparer?.name && <strong>{preparer.name}</strong>}<span>McLoud Construction</span></p>
+          </div>
+          {doc.videoUrl && <button type="button" className="ep-link" onClick={() => open('video')}>Watch a short welcome video</button>}
         </div>
-        {doc.videoUrl && <button type="button" className="ep-link" onClick={() => open('video')}>Watch a short welcome video</button>}
       </div>
+      <Glance doc={doc} open={open} />
     </div>
   );
 }
@@ -82,7 +119,7 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
           <div>
             {doc.choices.length > 0 && (
               <section aria-label="Your choice">
-                <div className="cp-head"><h3>Choose one</h3><button type="button" className="ep-link" onClick={() => open('work')}>What&rsquo;s included</button></div>
+                <div className="cp-head"><h3>Choose one</h3><button type="button" className="ep-link" onClick={() => open('work')}>What&rsquo;s included &rsaquo;</button></div>
                 <div role="radiogroup" aria-label="Your choice">
                   {doc.choices.map((c, i) => {
                     const t = summarize(doc, { choiceId: c.id });
@@ -92,9 +129,9 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
                     return (
                       <Row key={c.id} kind="radio" name="choice" on={picks.choiceId === c.id} disabled={readOnly || !!picks.busy}
                         onChange={() => { picks.pickChoice(c.id); onOpen?.({ id: c.id, text: c.tag, kind: 'choice' }); }}
-                        track={{ id: c.id, label: c.tag }} tag={c.tag} badge={c.recommended ? 'Recommended' : ''} title={c.name || c.tag} price={money(t.total)}>
-                        {c.description && <span className="cp-desc ep-long">{c.description}</span>}
-                        {(time || less) ? <span className="ep-meta">{time && <span>{time} on site</span>}{less ? <span>{money(Math.abs(less))} {less > 0 ? 'less' : 'more'} than {doc.choices[0].tag}</span> : null}</span> : null}
+                        track={{ id: c.id, label: c.tag }} tag={c.tag} badge={c.recommended ? 'Recommended' : ''} title={c.name || c.tag}
+                        price={<>{money(t.total)}{less ? <small className="ep-less">{money(Math.abs(less))} {less > 0 ? 'less' : 'more'} than {doc.choices[0].tag.replace(/^Choice\s+/, '')}</small> : null}</>}>
+                        {(c.description || time) && <span className="cp-desc">{c.description && <span className="ep-long">{c.description} </span>}{time && <strong>{time} on site.</strong>}</span>}
                       </Row>
                     );
                   })}
@@ -119,7 +156,7 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
           </div>
         )}
         <div className="ep-sum">
-          <Investment doc={doc} totals={totals} id="ep-investment" />
+          <Investment doc={doc} totals={totals} id="ep-investment" paged />
           {doc.priced && <button type="button" className="ep-link ep-breakdown" onClick={() => open('breakdown')}>See the breakdown</button>}
           {length && !doc.choices.length && <p className="cp-sub ep-long">{length} on site.</p>}
         </div>
@@ -128,30 +165,38 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
   );
 }
 
+const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
+
 function Work({ doc, picks, open }) {
   const { different, same } = differences(doc);
   if (doc.choices.length > 1) {
+    const on = c => (picks.choiceId === c.id ? ' is-on' : '');
+    const line = (key, head, cells) => (
+      <div className="ep-row" key={key}>
+        <strong>{head}</strong>
+        {cells.map((text, i) => (
+          <span key={doc.choices[i].id} className={`ep-cell${on(doc.choices[i])}${text ? '' : ' is-none'}`}><em>{doc.choices[i].tag}</em>{text || 'Not included'}</span>
+        ))}
+      </div>
+    );
+    const all = (key, head, text) => <div className="ep-row ep-row-all" key={key}><strong>{head}</strong><span className="cp-incl">{text}</span></div>;
+    const gc = doc.generalConditions && doc.choices.some(c => c.generalConditions)
+      ? doc.choices.map(c => includedNames(c.generalConditions?.lines).join(', ') || c.generalConditions?.description || '') : null;
     const rows = [
-      ...different.map(row => (
-        <div className="ep-diff" key={row.key}>
-          <strong>{row.label}</strong>
-          <div className="ep-cells" style={{ '--cols': doc.choices.length }}>
-            {doc.choices.map((c, i) => (
-              <span key={c.id} className={`${picks.choiceId === c.id ? 'is-on' : ''}${row.cells[i] ? '' : ' is-none'}`}>
-                <em>{c.tag}</em>{!row.cells[i] ? 'Not included' : row.cells[i] === row.label ? 'Included' : row.cells[i]}
-              </span>
-            ))}
-          </div>
-        </div>
-      )),
-      same.length > 0 && <div className="ep-diff" key="same"><strong>Same in every Choice</strong><span className="cp-incl">{same.map(r => r.label).join(' · ')}</span></div>,
-      doc.baseLines.length > 0 && <div className="ep-diff" key="base"><strong>Included in every plan</strong><span className="cp-incl">{includedNames(doc.baseLines).join(' · ')}</span></div>,
+      ...different.map(row => {
+        const head = row.group ? capital(row.group) : row.label;
+        return line(row.key, head, row.cells.map(cell => (cell && cell === head ? 'Included' : cell)));
+      }),
+      gc?.some(Boolean) && line('gc', doc.generalConditions.label, gc),
+      same.length > 0 && all('same', doc.choices.length > 2 ? 'Same in every Choice' : 'Same in both', same.map(r => r.label).join(', ')),
+      doc.baseLines.length > 0 && all('base', 'In every plan', includedNames(doc.baseLines).join(', ')),
     ].filter(Boolean);
     return (
-      <div className="ep-inner ep-fill">
+      <div className="ep-inner ep-fill ep-compare" style={{ '--cols': doc.choices.length }}>
         <Title hint="Only the differences are listed.">What&rsquo;s included</Title>
-        <div className="ep-cells ep-cells-head" style={{ '--cols': doc.choices.length }}>
-          {doc.choices.map(c => <span key={c.id} className={picks.choiceId === c.id ? 'is-on' : ''}><em>{c.tag}</em>{money(summarize(doc, { choiceId: c.id }).total)}</span>)}
+        <div className="ep-row ep-row-head">
+          <span />
+          {doc.choices.map(c => <span key={c.id} className={`ep-cell${on(c)}`}><b>{c.tag}</b><span>{money(summarize(doc, { choiceId: c.id }).total)}</span></span>)}
         </div>
         <Fit always more="See everything included, with photos" onMore={() => open('work')}>
           {rows.length ? rows : <p className="cp-sub">The Choices include the same work.</p>}
@@ -161,14 +206,14 @@ function Work({ doc, picks, open }) {
   }
   const lines = doc.baseLines.length ? doc.baseLines : doc.choices[0]?.lines || [];
   const groups = lines.length ? lines.map((l, i) => [l.id || i, l.text, l.detail]) : [
-    ...doc.options.map(o => [o.id, o.label, includedNames(o.lines).join(' · ') || o.description]),
-    ...(doc.generalConditions ? [['gc', doc.generalConditions.label, includedNames(doc.generalConditions.lines).join(' · ')]] : []),
+    ...doc.options.map(o => [o.id, o.label, includedNames(o.lines).join(', ') || o.description]),
+    ...(doc.generalConditions ? [['gc', doc.generalConditions.label, includedNames(doc.generalConditions.lines).join(', ')]] : []),
   ];
   return (
-    <div className="ep-inner ep-fill ep-narrow">
+    <div className="ep-inner ep-fill">
       <Title>{doc.choices.length ? 'What’s included' : 'What we will do'}</Title>
-      <Fit always more="See everything included, with photos" onMore={() => open('work')}>
-        {groups.map(([key, text, detail]) => <div className="ep-diff" key={key}><strong>{text}</strong>{detail && <span className="cp-incl">{detail}</span>}</div>)}
+      <Fit always more="See everything included, with photos" onMore={() => open('work')} className="ep-lines">
+        {groups.map(([key, text, detail]) => <div className="ep-line" key={key}><strong>{text}</strong>{detail && <span className="cp-incl">{detail}</span>}</div>)}
       </Fit>
     </div>
   );
@@ -194,47 +239,93 @@ function AllWork({ doc, onOpen }) {
   ));
 }
 
+// The fine print as rows, so that only whole ones are shown. A heading stays
+// with its first entry.
+function fineRows(doc) {
+  const group = (title, items) => items.map((text, i) => (
+    <div className="ep-finerow" key={`${title}${i}`}>
+      {i === 0 && <h4 className="cp-eyebrow">{title}</h4>}
+      <p>{text}</p>
+    </div>
+  ));
+  return [
+    ...group('Assumptions', doc.assumptions),
+    ...group('What is not included', doc.exclusions),
+    ...group('Warranty', !doc.signed && doc.company.warranty ? [doc.company.warranty] : []),
+  ];
+}
+
 function Time({ doc, totals, open }) {
   const length = durationLabel(totals.durationDays);
-  const fine = doc.assumptions.length > 0 || doc.exclusions.length > 0 || (!doc.signed && !!doc.company.warranty);
+  const fine = fineRows(doc);
+  const weeks = doc.timeline.length > 0;
   return (
-    <div className="ep-inner ep-fill ep-narrow">
-      <Title hint={totals.choice ? `Showing ${totals.choice.tag}` : ''}>{length ? `${length} on site` : 'Timeline & terms'}</Title>
-      <p className="cp-sub">Your start date is confirmed after you sign the contract.</p>
-      <Fit more="See the full timeline" onMore={() => open('timeline')} className="cp-weeks">
-        {doc.timeline.map((t, i) => <div className="ep-week" key={i}><span className="cp-wk">{t.label}</span><span>{t.detail}</span></div>)}
-      </Fit>
-      {fine && <button type="button" className="ep-link ep-fine" onClick={() => open('fine')}>Read the fine print: assumptions, what is not included, warranty</button>}
+    <div className="ep-inner ep-fill">
+      <Title hint={totals.choice ? `Showing ${totals.choice.tag}. Change it on Your price.` : ''}>Timeline &amp; terms</Title>
+      <div className={`ep-two${weeks && fine.length ? '' : ' is-one'}`}>
+        <div className="ep-col">
+          <div className="cp-head"><h3>{length ? `${length} on site` : 'Timeline'}</h3><span className="cp-hint">No dates yet</span></div>
+          {weeks && (
+            <Fit more="See the full timeline" onMore={() => open('timeline')} className="cp-weeks">
+              {doc.timeline.map((t, i) => <div className="ep-week" key={i}><span className="cp-wk">{t.label}</span><span>{t.detail}</span></div>)}
+            </Fit>
+          )}
+          <p className="cp-sub">Your start date is confirmed after you sign the contract.</p>
+        </div>
+        {fine.length > 0 && (
+          <div className="ep-col ep-col-fine">
+            <div className="cp-head"><h3>The fine print</h3></div>
+            <Fit more="Read all of the fine print" onMore={() => open('fine')}>{fine}</Fit>
+          </div>
+        )}
+      </div>
+      {fine.length > 0 && <button type="button" className="ep-link ep-fine" onClick={() => open('fine')}>Read the fine print: assumptions, what is not included, warranty</button>}
     </div>
   );
 }
 
-function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go }) {
+const LAST = { Approve: 'Approve your estimate', Sign: 'Sign your estimate', 'Next step': 'What happens next' };
+
+function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go, name }) {
   const button = cta && cta.mode !== 'approve' && hasDock(doc, readOnly);
   const label = button ? ctaLabel(cta.mode, totals.choice) : '';
   const href = cta?.href || '#';
+  const company = { ...COMPANY_DEFAULTS, ...doc.company };
+  const acting = name !== 'Next step';
+  const due = totals.schedule.find(r => r.percent && totals.deposit > 0);
   return (
-    <div className="ep-inner ep-narrow">
-      <Title>What happens next</Title>
+    <div className={`ep-inner ep-last${doc.priced ? '' : ' ep-narrow'}`}>
       {doc.priced && (
-        <>
+        <div>
+          {acting && <p className="cp-kicker">Last step</p>}
+          <Title>{LAST[name] || name}</Title>
+          <div className="cp-head">
+            <h3>{!acting ? 'Your estimate' : name === 'Sign' ? 'You are signing for' : 'You are approving'}</h3>
+            {!readOnly && (doc.choices.length > 0 || doc.options.length > 0) && <button type="button" className="ep-link" onClick={() => go(1, true)}>Change</button>}
+          </div>
           <ul className="cp-led">
-            {totals.choice && <li><span>{totals.choice.tag}{totals.choice.name && totals.choice.name !== totals.choice.tag ? ` · ${totals.choice.name}` : ''}</span><span>{money(totals.choice.price || 0)}</span></li>}
-            {totals.generalConditionsApplies && totals.general && <li><span>{totals.general.label}</span><span>{money(totals.generalConditions)}</span></li>}
-            {totals.selected.map(o => <li key={o.id}><span>{o.label}</span><span>{money(o.price || 0)}</span></li>)}
+            {totals.choice && <li><span>{totals.choice.tag}{totals.choice.name && totals.choice.name !== totals.choice.tag ? ` · ${totals.choice.name}` : ''}</span><span className="cp-mono">{money(totals.choice.price || 0)}</span></li>}
+            {!totals.choice && !doc.choices.length && totals.base > 0 && <li><span>{doc.options.length ? 'Base scope' : 'Project total'}</span><span className="cp-mono">{money(totals.base)}</span></li>}
+            {totals.generalConditionsApplies && totals.general && <li><span>{totals.general.label}</span><span className="cp-mono">{money(totals.generalConditions)}</span></li>}
+            {totals.selected.map(o => <li key={o.id}><span>{o.label}</span><span className="cp-mono">{money(o.price || 0)}</span></li>)}
             {totals.needsChoice ? <li><span>Choose one of the Choices to see your total.</span><span /></li>
               : <li className="cp-total"><span>Total</span><Money value={totals.total} className="cp-mono" /></li>}
-            {!totals.needsChoice && totals.deposit > 0 && <li><span>Deposit due at approval</span><span>{money(totals.deposit)}</span></li>}
+            {!totals.needsChoice && totals.deposit > 0 && <li><span>Deposit due at approval{due?.percent ? <em>{due.percent}%</em> : null}</span><span className="cp-mono">{money(totals.deposit)}</span></li>}
           </ul>
-          {!readOnly && (doc.choices.length > 0 || doc.options.length > 0) && <button type="button" className="ep-link" onClick={() => go(1, true)}>Change my picks</button>}
-        </>
+        </div>
       )}
-      {button && <div className="ep-cta">{cta.render ? cta.render({ label, disabled: totals.needsChoice, href })
-        : totals.needsChoice ? <button type="button" className="cp-go" disabled>{label}</button> : <a className="cp-go" href={href}>{label}</a>}</div>}
-      <div className="cp-next-body">{nextSteps}</div>
-      {ask}
-      {extra}
-      {picks.error && <div className="cp-status is-expired" role="alert"><p>{picks.error}</p></div>}
+      <div>
+        {doc.priced ? <div className="cp-head"><h3>What happens next</h3></div> : <Title>What happens next</Title>}
+        <div className="cp-next-body">{nextSteps}</div>
+        <div className="ep-cta">
+          {button && (cta.render ? cta.render({ label, disabled: totals.needsChoice, href })
+            : totals.needsChoice ? <button type="button" className="cp-go" disabled>{label}</button> : <a className="cp-go" href={href}>{label}</a>)}
+          {ask}
+        </div>
+        {extra}
+        {picks.error && <div className="cp-status is-expired" role="alert"><p>{picks.error}</p></div>}
+        <p className="ep-contact">{['McLoud Construction', company.phone, company.email].filter(Boolean).join(' · ')}<br />{legalLine(company)}</p>
+      </div>
     </div>
   );
 }
@@ -300,12 +391,13 @@ export default function PagedEstimate({
     return () => { live = false; window.removeEventListener('resize', measure); };
   }, [doc, picks.choiceId, optionKey]);
 
+  // Pages sit side by side. Only the current one, and the one being pulled into
+  // view, are drawn.
   const slide = index => {
     const o = index - cur;
-    if (o === 0) return { transform: acc ? `translateY(${-acc * 28}px)` : 'none', opacity: 1 - Math.abs(acc) * 0.28 };
-    if (o === 1) return { transform: `translateY(calc(100% - ${Math.max(acc, 0) * 64}px))`, visibility: acc > 0 ? 'visible' : 'hidden' };
-    if (o === -1) return { transform: `translateY(calc(-100% + ${Math.max(-acc, 0) * 64}px))`, visibility: acc < 0 ? 'visible' : 'hidden' };
-    return { transform: `translateY(${o > 0 ? 100 : -100}%)`, visibility: 'hidden' };
+    const seen = o === 0 || (o === 1 && acc > 0) || (o === -1 && acc < 0);
+    const at = Math.max(-1, Math.min(1, o)) - (Math.abs(o) <= 1 ? acc : 0);
+    return { transform: `translateX(${at * 100}%)`, visibility: seen ? undefined : 'hidden' };
   };
   const fill = i => (i === cur ? Math.max(acc, 0) : i === cur - 1 && acc < 0 ? 1 + acc : i < cur ? 1 : 0);
 
@@ -314,13 +406,14 @@ export default function PagedEstimate({
     if (id === 'price') return <Price doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} totals={totals} open={setSheet} />;
     if (id === 'included') return <Work doc={doc} picks={picks} open={setSheet} />;
     if (id === 'timeline') return <Time doc={doc} totals={totals} open={setSheet} />;
-    return <Next doc={doc} picks={picks} totals={totals} readOnly={readOnly} cta={cta} nextSteps={nextSteps} ask={ask} extra={extra} go={go} />;
+    return <Next doc={doc} picks={picks} totals={totals} readOnly={readOnly} cta={cta} nextSteps={nextSteps} ask={ask} extra={extra} go={go} name={sections[sections.length - 1].name} />;
   };
 
   const prev = sections[cur - 1];
   const next = sections[cur + 1];
   const target = acc > 0 ? next : acc < 0 ? prev : null;
   const showTotal = doc.priced && cur > 1 && section.id !== 'next';
+  const hint = <span className="ep-hint">Scroll, swipe, or press <kbd>&rarr;</kbd> {next ? 'for the next section' : 'or use the bar above'}</span>;
   // On a phone, Back moves into More so the section names have room.
   const tools = (
     <>
@@ -342,7 +435,7 @@ export default function PagedEstimate({
               <li key={s.id}>
                 <button type="button" className={`ep-seg${i === cur ? ' is-cur' : ''}`} aria-current={i === cur ? 'step' : undefined}
                   aria-label={`Section ${i + 1} of ${sections.length}: ${s.name}`} onClick={() => go(i, true)}>
-                  <span className="ep-seg-name"><span className="ep-wide">{s.name}</span><span className="ep-short">{s.short}</span></span>
+                  <span className="ep-seg-name"><b aria-hidden="true">{String(i + 1).padStart(2, '0')}</b><span className="ep-wide">{s.name}</span><span className="ep-short">{s.short}</span></span>
                   <span className="ep-track"><i style={{ transform: `scaleX(${fill(i)})` }} /></span>
                 </button>
               </li>
@@ -358,14 +451,14 @@ export default function PagedEstimate({
           <div key={s.id} className="ep-screen" data-screen={s.id} style={slide(i)} aria-hidden={i === cur ? undefined : true}>{body(s.id)}</div>
         ))}
       </main>
-      {target && Math.abs(acc) > 0.04 && Math.abs(acc) < 1 && <div className={`ep-peek${acc < 0 ? ' is-up' : ''}`} aria-hidden="true">{acc > 0 ? 'Keep going' : 'Back to'} · {target.name}</div>}
+      {target && Math.abs(acc) > 0.04 && Math.abs(acc) < 1 && <div className="ep-peek" aria-hidden="true">{acc > 0 ? 'Keep going' : 'Back to'} · {target.name}</div>}
 
       <footer className="ep-bar">
-        {prev ? <button type="button" className="ep-btn" onClick={() => step(-1)} aria-label={`Back to ${prev.name}`}>Back</button> : <span />}
+        {prev ? <button type="button" className="ep-btn" onClick={() => step(-1)} aria-label={`Back to ${prev.name}`}><span aria-hidden="true">&larr; </span>Back</button> : <span />}
         <div className="ep-bar-mid" aria-live="polite">
-          {showTotal && (totals.needsChoice ? <span>Pick a Choice</span> : <><span className="ep-bar-label">{totals.choice ? totals.choice.tag : 'Your total'}</span><strong>{money(totals.total)}</strong></>)}
+          {!showTotal ? hint : totals.needsChoice ? <span>Pick a Choice</span> : <><span className="ep-bar-label">{totals.choice ? totals.choice.tag : 'Your total'}</span><strong>{money(totals.total)}</strong></>}
         </div>
-        {next ? <button type="button" className="ep-btn ep-btn-next" onClick={() => step(1)} aria-label={`Next: ${next.name}`}><span className="ep-wide">Next: {next.name}</span><span className="ep-short">{next.short}</span></button> : <span />}
+        {next ? <button type="button" className="ep-btn ep-btn-next" onClick={() => step(1)} aria-label={`Next: ${next.name}`}><span className="ep-wide">Next: {next.name}</span><span className="ep-short">{next.short}</span><span aria-hidden="true"> &rarr;</span></button> : <span />}
       </footer>
       <p className="cx-sr" role="status">Section {cur + 1} of {sections.length}: {section.name}</p>
       {picks.error && section.id !== 'next' && <div className="ep-error" role="alert">{picks.error}</div>}
