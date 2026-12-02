@@ -8,7 +8,7 @@ import { COMPANY_DEFAULTS, legalLine } from '../../lib/companyProfile';
 // letter: the card-light proposal look (letter.css). Other pages leave it off.
 export default function Shell({ company = COMPANY_DEFAULTS, actions, back, children, bottom, letter = false }) {
   return (
-    <div className={letter ? 'cx cx-letter' : 'cx'}>
+    <div className={letter ? 'cx cx-page cx-letter' : 'cx cx-page'}>
       <header className="cx-top">
         {letter && back && <div className="cx-back">{back}</div>}
         <div className="cx-wrap cx-top-row">
