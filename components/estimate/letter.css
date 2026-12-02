@@ -176,7 +176,46 @@
   .cp-weeks li { grid-template-columns: 64px 1fr; }
 }
 
+/* The staff app's global styles (labels, and the contact popup's .cp- classes)
+   share these names. Put the customer rows back to what is written above. */
+.cx label.cp-pick { display: grid; margin: 0; font-size: inherit; color: var(--ink); }
+.cx .cp-top { flex-wrap: nowrap; align-items: baseline; gap: 16px; padding-right: 0; }
+.cx span.cp-title { display: block; }
+.cx p.cp-sub { color: var(--muted); font-size: 16px; margin: 12px 0 4px; }
+
+.cx p.cp-switch { display: flex; justify-content: flex-end; margin: 4px 0 -12px; }
+
+/* The deal: picks and money in one view. */
+.cp-incl-fold { display: none; }
+@media (min-width: 1100px) {
+  .cp-deal { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; width: 1060px; margin-left: calc(50% - 530px); }
+  .cp-deal-sum { position: sticky; top: 64px; }
+  .cp-deal .cp-pick { padding: 14px 0 12px; }
+  .cp-deal .cp-led li { padding: 10px 0; }
+  .cp-deal .cp-work-media { margin-bottom: 10px; }
+  .cp-deal .cp-work-media img { max-height: 72px; width: auto; }
+  /* The comparison table needs the full width. */
+  .cp-deal:has(.cp-compare) { grid-template-columns: minmax(0, 1fr); }
+  .cp-deal:has(.cp-compare) .cp-deal-sum { position: static; }
+}
+@media screen and (max-width: 560px) {
+  .cp-deal .cp-head { margin-top: 24px; padding-bottom: 8px; }
+  .cp-deal .cp-pick { padding: 11px 0 10px; gap: 12px; }
+  .cp-deal .cp-desc { font-size: 14px; line-height: 1.45; }
+  .cp-deal .cp-incl-wide { display: none; }
+  .cp-deal .cp-incl-fold { display: block; margin: -8px 0 4px 36px; }
+  .cp-incl-fold summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .cp-incl-fold p { margin: 0 0 8px; }
+  .cp-deal .cp-work-media { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; margin: 0 0 10px 36px; }
+  .cp-deal .cp-work-media .cx-photo { flex: 0 0 88px; margin: 0; }
+  .cp-deal .cp-work-media img { height: 64px; width: 88px; object-fit: cover; }
+  .cp-deal .cp-led li { padding: 9px 0; }
+  .cp-deal .cp-keep h3 { margin-top: 20px; }
+}
+
 @media print {
+  .cp-deal { display: block; width: auto; margin: 0; }
+  .cp-deal-sum { position: static; }
   .cx-letter { background: #fff; }
   .cx-letter .cx-top { position: static; border-bottom: 1px solid var(--line); }
   .cx-letter .cx-top .cx-btn, .cx-letter .cx-top .cx-hint, .cp-dock, .cp-ask-wrap, .cp-quiet, .cx-back, .cx-menu { display: none !important; }

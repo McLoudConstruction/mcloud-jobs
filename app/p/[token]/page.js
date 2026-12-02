@@ -6,6 +6,9 @@ import { useParams, useRouter } from 'next/navigation';
 import Shell from '../../../components/estimate/Shell';
 import EstimateView from '../../../components/estimate/EstimateView';
 import AskQuestion from '../../../components/estimate/AskQuestion';
+import PagedEstimate from '../../../components/estimate/paged/PagedEstimate';
+import useEstimateView from '../../../components/estimate/useEstimateView';
+import StepThrough from '../../../components/estimate/StepThrough';
 import { useSelection } from '../../../components/estimate/useEstimate';
 import useEngagement from '../../../components/estimate/useEngagement';
 import BookCall from '../../../components/estimate/BookCall';
@@ -31,8 +34,10 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
     if (chosen.optionIds) doc.options.forEach(o => picks.toggleOption(o.id, chosen.optionIds.includes(o.id)));
   }, [signOnce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [downloading, setDownloading] = useState(false);
+  const view = useEstimateView();
   const tracking = useEngagement({
     ready: true,
+    watch: view.paged,
     send: events => fetch(`/api/public/share/${token}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }), keepalive: true }),
   });
 
@@ -49,9 +54,11 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
   // estimate), the button stays in the text above.
   const signHref = `/p/${token}/sign${signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds })}`;
   const cta = family || expired ? null : signOnce ? { mode: 'continue', href: signHref } : { mode: 'signin', href: signInHref(`/jobs/${doc.jobId}/proposal${doc.proposalId ? `/${doc.proposalId}` : ''}`) };
-  return (
-    <Shell letter company={doc.company} actions={<><button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button><button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button></>}>
-      <EstimateView
+  const tools = <><button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button><button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button></>;
+  const View = view.paged ? PagedEstimate : EstimateView;
+  const body = (
+      <View
+        {...(view.paged ? { actions: tools, onExit: view.showLetter, onNoFit: view.noFit } : {})}
         doc={doc}
         picks={{ ...picks, save: false }}
         onOpen={tracking.onOpen}
@@ -79,6 +86,12 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
           </>
         )}
       />
+  );
+  if (view.paged) return body;
+  return (
+    <Shell letter company={doc.company} actions={tools}>
+      {view.known && !view.tooSmall && <StepThrough onClick={view.showPaged} />}
+      {body}
     </Shell>
   );
 }

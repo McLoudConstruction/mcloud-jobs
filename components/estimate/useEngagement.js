@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef } from 'react';
 
 const FLUSH_MS = 30000;
 
-export default function useEngagement({ ready, send }) {
+// watch: changes when the rows on screen are replaced (the view was switched).
+export default function useEngagement({ ready, send, watch = '' }) {
   const sender = useRef(send);
   sender.current = send;
   const session = useRef('');
@@ -18,8 +19,11 @@ export default function useEngagement({ ready, send }) {
   }, []);
 
   useEffect(() => {
+    if (ready && sender.current) record([{ event: 'open' }]);
+  }, [ready, record]);
+
+  useEffect(() => {
     if (!ready || !sender.current) return undefined;
-    record([{ event: 'open' }]);
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const showing = new Map(); // element -> time it came into view
     const totals = new Map(); // choice id -> { label, ms }
@@ -65,7 +69,7 @@ export default function useEngagement({ ready, send }) {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', flush);
     };
-  }, [ready, record]);
+  }, [ready, record, watch]);
 
   const onOpen = useCallback(item => {
     const id = item?.id || item?.text;

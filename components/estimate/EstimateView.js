@@ -8,7 +8,7 @@ import { durationLabel } from '../../lib/estimateModel';
 import { cleanTitle, hasDock, ctaLabel, includedNames, paragraphs } from '../../lib/proposalLetter';
 import { Money, Photo, money, videoEmbed } from './parts';
 
-function Head({ id, title, hint, children }) {
+export function Head({ id, title, hint, children }) {
   return (
     <div className="cp-head">
       <h2 id={`${id}-title`}>{title}</h2>
@@ -17,7 +17,7 @@ function Head({ id, title, hint, children }) {
   );
 }
 
-function Status({ doc, bookingSlot }) {
+export function Status({ doc, bookingSlot }) {
   if (doc.signed || doc.submitted || !doc.validUntilLabel) return null;
   const expired = doc.daysLeft !== null && doc.daysLeft < 0;
   const soon = !expired && doc.daysLeft !== null && doc.daysLeft <= 7;
@@ -107,9 +107,9 @@ function Compare({ doc }) {
 }
 
 // The whole row is the control: a native radio or checkbox sits inside a label.
-function Row({ kind, on, disabled, name, onChange, tag, badge, title, price, children, media }) {
+export function Row({ kind, on, disabled, name, onChange, tag, badge, title, price, children, media, after, track }) {
   return (
-    <div className={`cp-choice${on ? ' is-on' : ''}`}>
+    <div className={`cp-choice${on ? ' is-on' : ''}`} {...(track ? { 'data-choice-id': track.id, 'data-choice-label': track.label } : {})}>
       <label className="cp-pick">
         <input className="cp-input" type={kind} name={name} checked={on} disabled={disabled} onChange={onChange} />
         <span className={`cp-mark cp-mark-${kind}`} aria-hidden="true" />
@@ -122,17 +122,30 @@ function Row({ kind, on, disabled, name, onChange, tag, badge, title, price, chi
           {children}
         </span>
       </label>
+      {after}
       {media}
     </div>
   );
 }
 
+// Open on a wide screen and on paper. On a phone it folds away so the Choices
+// and the total stay close together.
 const Included = ({ lines }) => {
   const names = includedNames(lines);
-  return names.length ? <span className="cp-incl"><strong>Included.</strong> {names.join(' · ')}</span> : null;
+  return names.length ? <span className="cp-incl cp-incl-wide"><strong>Included.</strong> {names.join(' · ')}</span> : null;
 };
 
-const mediaFor = lines => {
+const IncludedFold = ({ lines }) => {
+  const names = includedNames(lines);
+  return names.length ? (
+    <details className="cp-incl-fold cx-noprint">
+      <summary>What is included ({names.length})</summary>
+      <p className="cp-incl">{names.join(' · ')}</p>
+    </details>
+  ) : null;
+};
+
+export const mediaFor = lines => {
   const items = (lines || []).flatMap(l => [...l.photos.map(p => ({ ...p, small: false })), ...l.swatches.map(p => ({ ...p, small: true }))]);
   return items.length ? <div className="cx-photos cp-work-media">{items.map((p, i) => <Photo key={i} url={p.url} caption={p.caption} small={p.small} />)}</div> : null;
 };
@@ -158,7 +171,7 @@ function Choices({ doc, picks, readOnly, onOpen }) {
             <Row key={c.id} kind="radio" name="choice" on={picks.choiceId === c.id} disabled={readOnly || !!picks.busy}
               onChange={() => { picks.pickChoice(c.id); onOpen?.({ id: c.id, text: c.tag, kind: 'choice' }); }}
               tag={c.tag} badge={c.recommended ? 'Recommended' : ''} title={c.name || c.tag} price={money(totals.total)}
-              media={mediaFor(c.lines)}>
+              track={{ id: c.id, label: c.tag }} after={<IncludedFold lines={c.lines} />} media={mediaFor(c.lines)}>
               {(c.description || length) && <span className="cp-desc">{c.description}{c.description && length ? ' ' : ''}{length && `${length} on site.`}</span>}
               <Included lines={c.lines} />
             </Row>
@@ -184,7 +197,7 @@ function Options({ doc, picks, readOnly, onOpen }) {
             <Row key={o.id} kind="checkbox" name={`option-${o.id}`} on={picks.optionIds.includes(o.id)}
               disabled={readOnly || picks.busy === o.id || picks.busy === 'submit'}
               onChange={e => { picks.toggleOption(o.id, e.target.checked); if (e.target.checked) onOpen?.({ id: o.id, text: o.label, kind: 'option' }); }}
-              tag="" title={o.label} price={`+${money(o.price || 0)}`} media={mediaFor(o.lines)}>
+              tag="" title={o.label} price={`+${money(o.price || 0)}`} after={<IncludedFold lines={o.lines} />} media={mediaFor(o.lines)}>
               {(o.description || length) && <span className="cp-desc">{o.description}{o.description && length ? ' ' : ''}{length}</span>}
               <Included lines={o.lines} />
             </Row>
@@ -195,7 +208,7 @@ function Options({ doc, picks, readOnly, onOpen }) {
   );
 }
 
-function Investment({ doc, totals }) {
+export function Investment({ doc, totals, id = 'investment' }) {
   const rows = [];
   if (totals.choice) rows.push([`${totals.choice.name || totals.choice.tag}`, totals.choice.price]);
   else if (!doc.choices.length && (totals.base > 0 || doc.baseLines.length)) rows.push([doc.options.length ? (doc.projectType === 'commercial' ? 'Base bid' : 'Base scope') : 'Project total', totals.base]);
@@ -204,8 +217,8 @@ function Investment({ doc, totals }) {
   // Only worth printing when the three rows below do not already say it.
   const termsExtra = totals.termsText && !totals.schedule.length;
   return (
-    <section id="investment" aria-labelledby="investment-title">
-      <Head id="investment" title="Your investment" />
+    <section id={id} aria-labelledby={`${id}-title`}>
+      <Head id={id} title="Your investment" />
       {!doc.priced ? <p className="cp-sub">Your price is being finalized.</p> : (
         <>
           {totals.needsChoice && <p className="cp-sub">Choose one of the Choices above to see your total.</p>}
@@ -251,7 +264,7 @@ function Weeks({ doc, totals }) {
   );
 }
 
-function FinePrint({ doc }) {
+export function FinePrint({ doc }) {
   const warranty = !doc.signed && doc.company.warranty;
   if (!doc.assumptions.length && !doc.exclusions.length && !warranty) return null;
   return (
@@ -299,9 +312,17 @@ export default function EstimateView({ doc, picks, readOnly = false, nextSteps, 
       <Status doc={doc} bookingSlot={bookingSlot} />
       <Intro doc={doc} title={cleanTitle(doc.title)} afterProject={afterProject} />
       <TheWork doc={doc} />
-      <Choices doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
-      <Options doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
-      <Investment doc={doc} totals={totals} />
+      {/* On a wide screen the picks and the money sit side by side, so every
+          price is in one view. */}
+      <div className={doc.choices.length || doc.options.length ? 'cp-deal' : undefined}>
+        {(doc.choices.length > 0 || doc.options.length > 0) && (
+          <div className="cp-deal-picks">
+            <Choices doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+            <Options doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+          </div>
+        )}
+        <div className="cp-deal-sum"><Investment doc={doc} totals={totals} /></div>
+      </div>
       <Weeks doc={doc} totals={totals} />
       <section id="next" aria-labelledby="next-title" className="cp-next">
         <Head id="next" title="What happens next" />

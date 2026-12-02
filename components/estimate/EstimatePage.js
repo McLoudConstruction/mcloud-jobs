@@ -9,6 +9,9 @@ import Shell from './Shell';
 import EstimateView from './EstimateView';
 import NextSteps, { SignerOnly } from './NextSteps';
 import AskQuestion from './AskQuestion';
+import PagedEstimate from './paged/PagedEstimate';
+import useEstimateView from './useEstimateView';
+import StepThrough from './StepThrough';
 import { hasDock } from '../../lib/proposalLetter';
 import { canSignOnce, signQuery } from '../../lib/signOnce';
 import Link from 'next/link';
@@ -60,8 +63,10 @@ export default function EstimatePage({ jobId, proposalId = null }) {
   }, [session, isAdmin, jobId, proposalId]);
 
   const comments = useSignedInComments({ jobId, job, session, isAdmin, enabled: !!session && !!doc });
+  const view = useEstimateView();
   const tracking = useEngagement({
     ready: !!doc && !approval,
+    watch: view.paged,
     send: session && !isAdmin ? events => supabase.from('estimate_engagement_events')
       .insert(events.map(e => ({ ...e, job_id: jobId, proposal_id: proposalId, viewer: 'customer' }))).then(() => {}) : null,
   });
@@ -110,52 +115,68 @@ export default function EstimatePage({ jobId, proposalId = null }) {
       </SignerOnly>
     ),
   } : { mode: 'approve' };
+  const backLink = <DocBackLink fallbackHref={isAdmin ? jobHref(jobId, 'proposals') : '/customerportal/projects'} className="cx-btn cx-btn-small" />;
+  const tools = isAdmin ? (
+    <>
+      <span className="cx-hint">Staff preview. Nothing here is saved.</span>
+      <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>
+      <ShareMenu doc={doc} job={job} jobId={jobId} proposalId={proposalId} onDownload={tracking.onDownload} />
+    </>
+  ) : (
+    <>
+      <button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>
+      <button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button>
+    </>
+  );
+  // Staff can always switch. A customer sees the switch only after using it.
+  const offerPaged = (isAdmin || view.known) && !view.tooSmall;
+  const family = !isAdmin && !approval && !isSigned(job) && doc.sent ? <FamilyLinkButton jobId={jobId} proposalId={proposalId} /> : null;
+  const viewProps = {
+    doc,
+    picks: { ...picks, save },
+    readOnly: !!approval,
+    afterProject: <ApprovedNotice approval={approval} />,
+    onOpen: tracking.onOpen,
+    cta,
+    ask: <AskQuestion doc={doc} choiceId={picks.choiceId} comments={comments} />,
+    nextSteps: <NextSteps doc={doc} job={job} approval={approval} picks={picks} isAdmin={isAdmin} dock={dock && onceReady} onApproved={estimate.reload} bookingSlot={!isAdmin && !approval && !isSigned(job) && doc.sent ? <div style={{ marginTop: 14 }}><BookCall jobId={jobId} company={doc.company} defaultPhone={job.customer_phone || ''} /></div> : null} />,
+  };
+  const sendModal = isAdmin && (
+    <SendDocModal
+      open={modalOpen}
+      onClose={() => setModalOpen(false)}
+      docLabel={label}
+      docType="proposal"
+      documentUrl={`${SITE_URL}/jobs/${jobId}/proposal${proposalId ? `/${proposalId}` : ''}`}
+      customerName={job.customer_contact || job.customer_name}
+      jobId={jobId}
+      projectType={job.project_type}
+      pdfFilename={estimatePdfName(doc)}
+      buildAttachment={() => estimatePdfBase64(doc)}
+      defaultEmail={(signOnce && job.signer_email) || job.billing_email || job.customer_email || ''}
+      onSendSuccess={recordSent}
+    />
+  );
+  if (view.paged) {
+    return (
+      <>
+        <PagedEstimate {...viewProps} back={backLink} actions={tools} extra={family} onExit={view.showLetter} onNoFit={view.noFit} />
+        {sendModal}
+      </>
+    );
+  }
   return (
     <Shell
       letter
       company={doc.company}
-      back={<DocBackLink fallbackHref={isAdmin ? jobHref(jobId, 'proposals') : '/customerportal/projects'} className="cx-btn cx-btn-small" />}
-      actions={isAdmin ? (
-        <>
-          <span className="cx-hint">Staff preview. Nothing here is saved.</span>
-          <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>
-          <ShareMenu doc={doc} job={job} jobId={jobId} proposalId={proposalId} onDownload={tracking.onDownload} />
-        </>
-      ) : (
-        <>
-          <button type="button" className="cx-btn cx-btn-small" onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download PDF'}</button>
-          <button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print</button>
-        </>
-      )}
+      back={backLink}
+      actions={tools}
     >
-      <EstimateView
-        doc={doc}
-        picks={{ ...picks, save }}
-        readOnly={!!approval}
-        afterProject={<ApprovedNotice approval={approval} />}
-        onOpen={tracking.onOpen}
-        cta={cta}
-        ask={<AskQuestion doc={doc} choiceId={picks.choiceId} comments={comments} />}
-        nextSteps={<NextSteps doc={doc} job={job} approval={approval} picks={picks} isAdmin={isAdmin} dock={dock && onceReady} onApproved={estimate.reload} bookingSlot={!isAdmin && !approval && !isSigned(job) && doc.sent ? <div style={{ marginTop: 14 }}><BookCall jobId={jobId} company={doc.company} defaultPhone={job.customer_phone || ''} /></div> : null} />}
-      />
-      {!isAdmin && !approval && !isSigned(job) && doc.sent && <FamilyLinkButton jobId={jobId} proposalId={proposalId} />}
+      {offerPaged && <StepThrough onClick={view.showPaged} />}
+      <EstimateView {...viewProps} />
+      {family}
       {isAdmin && signOnce && !approval && !isSigned(job) && <SignerCard key={`${job.signer_name}|${job.signer_email}`} job={job} proposalId={proposalId} onSaved={estimate.reload} />}
-      {isAdmin && (
-        <SendDocModal
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-          docLabel={label}
-          docType="proposal"
-          documentUrl={`${SITE_URL}/jobs/${jobId}/proposal${proposalId ? `/${proposalId}` : ''}`}
-          customerName={job.customer_contact || job.customer_name}
-          jobId={jobId}
-          projectType={job.project_type}
-          pdfFilename={estimatePdfName(doc)}
-          buildAttachment={() => estimatePdfBase64(doc)}
-          defaultEmail={(signOnce && job.signer_email) || job.billing_email || job.customer_email || ''}
-          onSendSuccess={recordSent}
-        />
-      )}
+      {sendModal}
     </Shell>
   );
 }

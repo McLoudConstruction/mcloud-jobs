@@ -1,0 +1,158 @@
+/* The section by section estimate. It builds on estimate.css and letter.css and
+   only adds the frame, the progress bar, the tighter price layouts and sheets. */
+.cx.ep { position: fixed; inset: 0; height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; z-index: 5; }
+.ep-skip { position: absolute; left: 8px; top: -60px; z-index: 60; background: var(--ink); padding: 10px 14px; border-radius: 6px; }
+.cx .ep-skip { color: #fff; }
+.cx .ep-skip:focus { top: 8px; }
+.ep-link { background: none; border: 0; padding: 0; min-height: 44px; color: var(--ink); font: 600 15px/1.35 'McL Body', system-ui, sans-serif; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; cursor: pointer; }
+.ep-short { display: none; }
+
+/* Header and progress. */
+.ep-top { flex: none; display: flex; align-items: center; gap: 24px; padding: max(8px, env(safe-area-inset-top)) 24px 8px; border-bottom: 1px solid var(--line); }
+.ep-mark { flex: none; width: 104px; }
+.ep-back { flex: none; }
+.ep-progress { flex: 1; min-width: 0; }
+.ep-progress ol { display: flex; gap: 14px; list-style: none; margin: 0; padding: 0; }
+.ep-progress li { flex: 1; min-width: 0; }
+.ep-seg { display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: var(--muted); font: 500 11px/1.3 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .08em; }
+.ep-seg.is-cur { color: var(--ink); font-weight: 600; }
+.ep-seg-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-track { display: block; height: 6px; border: 1px solid var(--legal); border-radius: 4px; overflow: hidden; }
+.ep-seg.is-cur .ep-track { border-color: var(--ink); background: var(--tan-50); }
+.ep-track i { display: block; height: 100%; background: var(--tan); transform-origin: left; transition: transform .14s linear; }
+.ep.is-dragging .ep-track i { transition: none; }
+.ep-actions { margin-left: 0; }
+.cx-letter .ep-top .cx-btn, .ep-tools .cx-btn { white-space: nowrap; }
+.cx-letter .ep-top .cx-btn { border: 0; background: none; color: var(--ink); min-height: 44px; padding: 0 8px; border-radius: 0; font-size: 14px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+.cx-letter .ep-top .cx-btn.cx-btn-primary { background: var(--ink); color: #fff; padding: 0 14px; border-radius: 6px; text-decoration: none; }
+.ep-top .cx-hint { display: none; }
+.ep-dots { flex: none; width: 44px; height: 44px; border: 0; background: none; font-size: 24px; color: var(--ink); cursor: pointer; }
+.ep-tools { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+
+/* The stage: every section sits on top of the others and slides. */
+.ep-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; width: 100%; }
+.ep-screen { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; padding: 18px 24px; background: var(--paper); transition: transform .5s cubic-bezier(.2, .7, .2, 1), opacity .3s, visibility 0s linear .5s; }
+.ep-screen:not([aria-hidden]) { transition: transform .5s cubic-bezier(.2, .7, .2, 1), opacity .3s; }
+.ep.is-dragging .ep-screen { transition: none; }
+.ep-inner { width: 100%; max-width: 1060px; margin: 0 auto; }
+.ep-narrow { max-width: 760px; margin-left: auto; margin-right: auto; }
+.ep-fill { display: flex; flex-direction: column; height: 100%; }
+.ep-fill > * { flex: none; }
+.ep-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0 0 6px; }
+.cx .ep-title h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.02; margin: 0; }
+.cx .ep-title h2 { font-size: clamp(26px, 4vw, 38px); margin: 0; }
+.cx .ep-title [data-heading]:focus { outline: none; }
+.cx .ep-title [data-heading]:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.cx.ep .cp-head h3 { font: 600 17px/1.3 'McL Body', system-ui, sans-serif; margin: 0; }
+.cx.ep .cp-status { margin: 0 0 10px; }
+
+.ep-fill > .ep-fit { flex: 1 1 0; min-height: 56px; overflow: hidden; }
+.ep-fit-list { display: flow-root; }
+.ep-letter { max-width: 680px; }
+.ep-fit.cp-weeks { margin: 4px 0 0; }
+.ep-sign-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; padding-top: 8px; }
+.ep-sign-row .cp-sign { margin: 0; }
+.cx .ep-sign-row .cp-sign p { margin: 0; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.ep-week { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.ep-fine { align-self: flex-start; }
+
+/* The price section: picks beside the money. */
+.ep-price { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
+.ep-price.ep-narrow { display: block; }
+.ep-price .cp-head { margin-top: 14px; padding-bottom: 6px; }
+.ep-price .cp-pick { padding: 12px 0 10px; }
+.ep-price .cp-desc { font-size: 14px; line-height: 1.45; }
+.ep-price .cp-led li { padding: 9px 0; }
+.cx.ep .ep-price .cp-keep h3 { margin: 14px 0 0; font-size: 16px; }
+.cx.ep .ep-price p.cp-sub { margin: 8px 0 0; font-size: 14px; }
+.ep-meta { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 14px; color: var(--muted); }
+.ep-breakdown { display: none; }
+
+.ep[data-tier="tight"] .ep-screen[data-screen="price"], .ep[data-tier="compact"] .ep-screen[data-screen="price"] { padding-top: 10px; padding-bottom: 8px; }
+.ep[data-tier="tight"] .ep-price .ep-long, .ep[data-tier="compact"] .ep-price .ep-long,
+.ep[data-tier="tight"] .ep-price .cp-subline, .ep[data-tier="compact"] .ep-price .cp-subline { display: none; }
+.cx.ep[data-tier="tight"] [data-price] h2, .cx.ep[data-tier="compact"] [data-price] h2 { font-size: 26px; }
+.ep[data-tier="tight"] .ep-price .cp-head, .ep[data-tier="compact"] .ep-price .cp-head { margin-top: 6px; padding-bottom: 2px; }
+.ep[data-tier="tight"] .ep-price .cp-pick, .ep[data-tier="compact"] .ep-price .cp-pick { padding: 7px 0 6px; gap: 12px; min-height: 48px; }
+.ep[data-tier="compact"] .ep-price .ep-meta { font-size: 13px; gap: 0 10px; line-height: 1.35; }
+.ep[data-tier="compact"] .ep-price .cp-head .cp-hint, .ep[data-tier="compact"] .ep-price .ep-title .cp-hint:not(.is-warn) { display: none; }
+.ep[data-tier="compact"] .ep-price .cp-tag { line-height: 1.3; }
+.ep[data-tier="compact"] .ep-price .cp-title { line-height: 1.25; }
+.ep[data-tier="compact"] .ep-title { margin-bottom: 0; }
+.ep[data-tier="tight"] .ep-price .cp-body, .ep[data-tier="compact"] .ep-price .cp-body { gap: 1px; }
+.ep[data-tier="tight"] .ep-price .cp-title, .ep[data-tier="compact"] .ep-price .cp-title { font-size: 15px; }
+.ep[data-tier="tight"] .ep-price .cp-price, .ep[data-tier="compact"] .ep-price .cp-price { font-size: 17px; }
+.ep[data-tier="tight"] .ep-price .cp-led li, .ep[data-tier="compact"] .ep-price .cp-led li { padding: 5px 0; font-size: 15px; }
+.cx.ep[data-tier="tight"] .ep-price .cp-led li.cp-total, .cx.ep[data-tier="compact"] .ep-price .cp-led li.cp-total { font-size: 20px; padding-top: 7px; }
+.cx.ep[data-tier="tight"] .ep-price .cp-keep h3, .cx.ep[data-tier="compact"] .ep-price .cp-keep h3 { margin-top: 6px; }
+/* Compact: the total, then the payments side by side. The lines are one tap away. */
+.ep[data-tier="compact"] .ep-sum .cp-head { display: none; }
+.ep[data-tier="compact"] .ep-sum section > .cp-led li:not(.cp-total) { display: none; }
+.cx.ep[data-tier="compact"] .ep-price .cp-keep h3 { display: none; }
+.ep[data-tier="compact"] .cp-keep .cp-led { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.ep[data-tier="compact"] .cp-keep .cp-led li { flex-direction: column; justify-content: flex-start; gap: 0; border-bottom: 0; font-size: 12px; line-height: 1.3; }
+.ep[data-tier="compact"] .cp-keep .cp-led li > span:first-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ep[data-tier="compact"] .cp-keep .cp-led em { margin-left: 4px; }
+.ep[data-tier="compact"] .cp-keep .cp-led li > span:last-child { font-weight: 600; font-size: 14px; }
+.ep[data-tier="compact"] .ep-breakdown { display: inline-flex; align-items: center; min-height: 32px; }
+
+/* Differences between Choices. */
+.ep-cells { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0 16px; }
+.ep-cells span { display: block; font-size: 14px; line-height: 1.4; padding: 2px 0 2px 8px; border-left: 3px solid transparent; overflow-wrap: anywhere; }
+.ep-cells span.is-on { border-left-color: var(--tan); background: var(--tan-50); }
+.ep-cells span.is-none { color: var(--muted); }
+.ep-cells em { display: block; font: 500 10px/1.6 'McL Mono', monospace; font-style: normal; text-transform: uppercase; letter-spacing: .1em; color: var(--tan-dark); }
+.ep-cells-head { border-bottom: 2px solid var(--ink); padding: 4px 0 8px; }
+.ep-cells-head span { font: 600 16px/1.3 'McL Mono', monospace; }
+.ep-diff { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ep-more-btn { margin-top: 4px; }
+.ep-cta { margin: 8px 0 14px; display: flex; }
+.cx.ep .ep-cta .cp-go { margin-left: 0; }
+.cx.ep .cp-next-body p { font-size: 16px; line-height: 1.55; }
+
+/* Bottom bar. */
+.ep-bar { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 8px 24px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.ep-bar > :first-child { justify-self: start; }
+.ep-bar > :last-child { justify-self: end; }
+.ep-bar-mid { display: flex; flex-direction: column; align-items: center; line-height: 1.2; font-size: 14px; }
+.ep-bar-mid strong { font: 600 18px/1.2 'McL Mono', monospace; }
+.ep-bar-label { font: 500 10px/1.5 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.ep-btn { min-height: 44px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 6px; background: transparent; color: var(--ink); font: 600 15px/1.2 'McL Body', system-ui, sans-serif; cursor: pointer; }
+.ep-btn-next { background: #866634; border-color: #866634; color: #fff; }
+.ep-peek { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 15; background: var(--ink); color: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.ep-peek.is-up { bottom: auto; top: 76px; }
+.ep-error { position: absolute; left: 12px; right: 12px; bottom: 72px; z-index: 16; background: #fff; border-left: 3px solid #9b3b32; padding: 10px 14px; }
+
+/* Sheets. */
+.ep-scrim { position: fixed; inset: 0; z-index: 40; background: rgba(28, 27, 25, .5); display: flex; align-items: flex-end; justify-content: center; }
+.ep-sheet { width: 100%; max-width: 720px; max-height: 88%; display: flex; flex-direction: column; background: var(--paper); border-radius: 14px 14px 0 0; outline: none; }
+.ep-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 6px 20px; border-bottom: 2px solid var(--ink); }
+.ep-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); }
+
+@media (min-width: 900px) { .ep-scrim { align-items: center; padding: 24px; } .ep-sheet { border-radius: 14px; } }
+@media (max-width: 1199px) { .ep-progress .ep-wide { display: none; } .ep-progress .ep-short { display: inline; } .ep-top { gap: 14px; } }
+@media (max-width: 899px) {
+  .ep-top { gap: 6px; padding-left: 12px; padding-right: 6px; }
+  .ep-mark { display: none; }
+  .ep-progress ol { gap: 6px; }
+  .ep-seg { font-size: 10px; letter-spacing: .02em; }
+  .ep-screen { padding: 12px 18px; }
+  .ep-price { display: block; }
+  .ep-price .ep-long { display: none; }
+  .ep-bar { padding-left: 12px; padding-right: 12px; gap: 8px; }
+  .ep-bar .ep-wide { display: none; }
+  .ep-bar .ep-short { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ep-screen, .ep-screen:not([aria-hidden]), .ep-track i { transition: none; }
+  .ep-screen { transform: none !important; }
+  .ep-screen:not([aria-hidden]) { opacity: 1 !important; }
+  .ep-screen[aria-hidden] { visibility: hidden !important; }
+  .ep-peek { display: none; }
+}
+
+/* In the phone's More sheet the share menu opens in place, so nothing is cut off. */
+.ep-tools .cx-menu { display: flex; flex-direction: column; align-items: center; }
+.ep-tools .cx-menu-list { position: static; width: 100%; margin-top: 6px; box-shadow: none; }
+.ep-tools .cx-hint { text-align: center; }
