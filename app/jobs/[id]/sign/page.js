@@ -11,14 +11,12 @@ import { viewedDocument } from '../../../../components/estimate/ApprovePanel';
 import { readPicks, isId } from '../../../../lib/signOnce';
 import { signedPortalPath } from '../../../../lib/portalHandoff';
 import { jobHref } from '../../../../lib/links';
-import { useSettings } from '../../../../lib/useSettings';
 
 export default function PortalSignPage() {
   const { id } = useParams();
   const router = useRouter();
   const { session } = useDocumentAuth();
   const isAdmin = session?.user?.app_metadata?.role === 'admin';
-  const { settings } = useSettings();
   const [chosen, setChosen] = useState(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -64,7 +62,7 @@ export default function PortalSignPage() {
 
   if (!session) return null;
   if (isAdmin) return <Shell><div className="cx-section"><p>This is where the customer signs. Open the contract from the job to review it.</p><a className="cx-btn" href={jobHref(id, 'contract')}>Back to the job</a></div></Shell>;
-  if (preview) return <SignContract preview={preview} logoUrl={settings.logo_url} onSign={sign} saving={saving} error={error} backHref={back} />;
+  if (preview) return <SignContract preview={preview} company={doc?.company} onSign={sign} saving={saving} error={error} backHref={back} />;
   const message = error || estimate.error;
   return (
     <Shell back={<a className="cx-btn cx-btn-small" href={back}>Back to the estimate</a>}>

@@ -11,12 +11,14 @@ import { docFilename } from '../../../../lib/docFilename';
 import DocBackLink from '../../../../components/DocBackLink';
 import SignaturePad from '../../../../components/SignaturePad';
 import SignatureAuditTrail from '../../../../components/SignatureAuditTrail';
-import { generatePdfBase64, downloadPdf } from '../../../../lib/generatePdf';
+import { downloadPdf } from '../../../../lib/generatePdf';
 import { useSettings } from '../../../../lib/useSettings';
 import { jobHref } from '../../../../lib/links';
 import ContractLienNotice from '../../../../components/ContractLienNotice';
 import { contractNotice, signatureWithNotice } from '../../../../lib/contractNotice';
 import PendingPicksNotice from '../../../../components/PendingPicksNotice';
+import CustomerContract from '../../../../components/contract/CustomerContract';
+import { companyProfile } from '../../../../lib/companyProfile';
 import ClientContractScreen from '../../../../components/ClientContractScreen';
 import { hasClientContract } from '../../../../lib/outsideContract';
 import { askConfirm, notify } from '../../../../lib/dialogs';
@@ -56,12 +58,16 @@ export default function ContractDocumentPage() {
 
   const [downloading, setDownloading] = useState(false);
 
+  // The same letter pages the customer reads and downloads.
+  async function contractAttachment() {
+    const { contractPdfBase64 } = await import('../../../../lib/pdf/contractPdf');
+    return contractPdfBase64({ job, company: companyProfile(settings) });
+  }
+
   async function downloadDocument() {
     setDownloading(true);
     try {
-      const filename = docFilename('Contract', job.customer_name);
-      const base64 = await generatePdfBase64('doc-preview', filename);
-      downloadPdf(base64, filename);
+      downloadPdf(await contractAttachment(), docFilename('Contract', job.customer_name));
     } catch (err) {
       notify('Failed to generate PDF: ' + err.message);
     } finally {
@@ -150,6 +156,11 @@ export default function ContractDocumentPage() {
     }
   }
 
+  if (!isAdmin) {
+    return <CustomerContract job={job} settings={settings} saving={saving} flash={flash}
+      onSave={payload => saveSignature('owner', payload)} onSubmit={submitContract} />;
+  }
+
   return (
     <div>
       <div className="no-print doc-toolbar">
@@ -236,6 +247,7 @@ export default function ContractDocumentPage() {
         docType="contract"
         customerName={job.customer_contact || job.customer_name}
         docElementId="doc-preview"
+        buildAttachment={contractAttachment}
         jobId={id}
         projectType={job.project_type}
         pdfFilename={docFilename('Contract', job.customer_name)}

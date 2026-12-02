@@ -16,7 +16,6 @@ export default function PublicSignPage() {
   const { token } = useParams();
   const router = useRouter();
   const [doc, setDoc] = useState(null);
-  const [logoUrl, setLogoUrl] = useState(null);
   const [picks, setPicks] = useState(null);
   const [pass, setPass] = useState('');
   const [sentTo, setSentTo] = useState('');
@@ -37,7 +36,6 @@ export default function PublicSignPage() {
         const d = body.document;
         setPicks({ choiceId: chosen.choiceId || d.selection.choiceId, optionIds: chosen.optionIds || d.selection.optionIds });
         setDoc(d);
-        setLogoUrl(body.logoUrl);
         setPass(stored.get(token));
       })
       .catch(err => setError(err.message));
@@ -93,7 +91,7 @@ export default function PublicSignPage() {
     );
   }
   if (!doc) return <Shell><p className="cx-center" role={error ? 'alert' : 'status'}>{error || 'Opening your contract…'}</p></Shell>;
-  if (preview) return <SignContract preview={preview} logoUrl={logoUrl} onSign={sign} saving={busy} error={error} backHref={`${back}${signQuery(picks)}`} />;
+  if (preview) return <SignContract preview={preview} company={doc.company} onSign={sign} saving={busy} error={error} backHref={`${back}${signQuery(picks)}`} />;
 
   return (
     <div className="cx-confirm">

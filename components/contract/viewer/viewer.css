@@ -1,0 +1,99 @@
+/* The contract viewer. Letter pages on a wide screen, reflowed paper on a phone. */
+.cx.ct { background: #ede7da; min-height: 100vh; min-height: 100dvh; }
+.ct-screen { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.ct-top { flex: none; display: flex; align-items: center; gap: 16px; min-height: 62px; padding: 6px 18px; background: #f6f2ea; border-bottom: 1px solid #d9d3c5; }
+.ct-back a, .ct-back button { display: inline-flex; align-items: center; min-height: 44px; background: none; border: 0; padding: 0; color: #1c1b19 !important; font: 400 14px 'McL Body', system-ui, sans-serif; text-decoration: underline; text-decoration-color: #d9d3c5; text-underline-offset: 5px; white-space: nowrap; cursor: pointer; }
+.ct-mark { width: 104px; height: auto; }
+.ct-controls { margin: 0 auto; display: flex; align-items: center; gap: 4px; }
+.ct-count { font: 500 12px 'McL Mono', monospace; text-transform: uppercase; color: #1c1b19; padding: 0 6px; white-space: nowrap; }
+.ct-actions { display: flex; align-items: center; gap: 6px; }
+.ct-quiet { min-height: 44px; min-width: 44px; padding: 0 8px; background: none; border: 0; color: #1c1b19; font: 600 15px 'McL Body', system-ui, sans-serif; cursor: pointer; }
+.ct-quiet:disabled { opacity: .35; cursor: default; }
+.ct-link { text-decoration: underline; text-decoration-color: #d9d3c5; text-underline-offset: 5px; white-space: nowrap; }
+.ct-go { min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: #1c1b19; color: #fff; font: 600 15px 'McL Body', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+
+.ct-body { flex: 1; min-height: 0; display: flex; }
+.ct-thumbs { flex: none; width: 124px; overflow-y: auto; border-right: 1px solid #d9d3c5; padding: 18px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.ct-thumbs button { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; padding: 0; cursor: pointer; font: 500 11px 'McL Mono', monospace; color: #1c1b19; }
+.ct-thumbs svg, .ct-thumbs i { display: block; width: 78px; height: 101px; outline: 1px solid #cfc8b8; background: #fff; pointer-events: none; }
+.ct-thumbs i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 28px; color: #866634; }
+.ct-thumbs .is-on svg, .ct-thumbs .is-on i { outline: 2px solid #9b773d; }
+.ct-scroll { flex: 1; min-width: 0; overflow: auto; padding: 24px; }
+.ct-pages, .ct-scroll > .ct-sheet { width: calc(816px * var(--zoom, 1)); max-width: none; margin: 0 auto; }
+.ct-pages { display: flex; flex-direction: column; gap: 20px; }
+.ct-slot { box-shadow: 0 8px 28px rgba(28, 27, 25, .16); scroll-margin-top: 20px; }
+.ct-slot .ct-page { display: block; width: 100%; height: auto; }
+.ct-status { text-align: center; padding: 40px 0; }
+.ct-reflow, .ct-dock { display: none; }
+
+.ct-paper { background: #fff; box-shadow: 0 8px 28px rgba(28, 27, 25, .16); text-align: left; }
+.ct-scroll > .ct-sheet { margin-top: 20px; margin-bottom: 10px; padding: 40px 56px 44px; scroll-margin-top: 20px; }
+
+/* The signing sheet. */
+.ct .ct-sheet h2 { font-size: 30px; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid #9b773d; }
+.ct .ct-sheet p { font-size: 16px; line-height: 1.6; }
+.ct-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #ede7da; padding: 14px 16px; margin: 0 0 16px; }
+.ct-total span { font: 500 12px 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .1em; }
+.ct-total strong { font: 600 22px 'McL Mono', monospace; }
+.ct-read { display: flex; gap: 12px; align-items: center; min-height: 44px; margin: 4px 0 16px; font-size: 16px; color: #1c1b19; cursor: pointer; }
+.ct .ct-read span { color: #1c1b19; }
+.ct .ct-read input, .ct .ct-pad input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; accent-color: #1c1b19; }
+.ct-pad { max-width: 460px; }
+.ct .ct-pad h4 { font: 600 11px 'McL Mono', monospace !important; letter-spacing: .14em !important; color: #866634 !important; }
+.ct .ct-pad input:not([type="checkbox"]) { display: block; width: 100%; min-height: 46px; padding: 8px 0; border: 0; border-bottom: 1px solid #1c1b19; border-radius: 0; background: #fff; color: #1c1b19; font: 400 17px 'McL Body', system-ui, sans-serif; }
+.ct .ct-pad canvas { height: 130px !important; background: #f8f3ea !important; border: 0 !important; border-bottom: 1px solid #1c1b19 !important; border-radius: 0 !important; }
+.ct .ct-pad span { font-size: 13px !important; color: #55503f !important; }
+.ct .ct-pad label { align-items: flex-start !important; gap: 12px !important; margin-top: 14px !important; }
+.ct .ct-pad label span { line-height: 1.5 !important; }
+.ct .ct-pad button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: #1c1b19; font: 600 14px 'McL Body', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ct .ct-pad button.btn-primary, .ct button.ct-submit { min-height: 50px; padding: 0 22px; margin-top: 16px; border: 0; border-radius: 6px; background: #1c1b19; color: #fff; font: 600 16px 'McL Body', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ct .ct-pad button:disabled, .ct button.ct-submit:disabled { opacity: .4; cursor: default; }
+.ct-sheet .error-text { color: #9b3b32; font-size: 15px; margin-top: 12px; }
+
+/* The reflowed wording. */
+.ct-reflow .doc-title { font: 800 28px/1.05 'McL Display', sans-serif; text-transform: uppercase; margin: 0 0 18px; }
+.ct-reflow .party-grid { display: grid; gap: 14px; margin-bottom: 22px; }
+.ct-reflow h4 { font: 600 11px 'McL Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: #866634; margin: 0 0 4px; }
+.ct .ct-reflow p { font-size: 16px; line-height: 1.6; margin: 0 0 6px; }
+.ct .ct-reflow .party-grid p { padding-bottom: 5px; border-bottom: 1px solid #d9d3c5; }
+.ct-reflow .section { margin-bottom: 22px; }
+.ct .ct-reflow h3 { font: 600 17px/1.35 'McL Body', system-ui, sans-serif; margin: 0 0 6px; }
+.ct .ct-reflow .section:not(.clause) h3, .ct .ct-reflow .group-heading h2 { font: 800 22px/1.1 'McL Display', sans-serif; text-transform: uppercase; padding-bottom: 8px; border-bottom: 1px solid #9b773d; margin: 0 0 10px; }
+.ct-reflow .group-heading { margin: 30px 0 18px; }
+.ct .ct-reflow .group-heading p { font-size: 14px; color: #55503f; }
+.ct-reflow .doc-list { list-style: disc; padding-left: 20px; margin: 0; }
+.ct-reflow .doc-list li { font-size: 16px; line-height: 1.55; margin-bottom: 6px; }
+.ct-reflow .price-box { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #ede7da; padding: 14px 16px; margin-bottom: 12px; }
+.ct-reflow .price-label { font: 500 12px 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .1em; }
+.ct-reflow .price-amount { font: 600 22px 'McL Mono', monospace; }
+.ct-reflow .milestone-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.ct-reflow .milestone-table th { text-align: left; font: 500 11px 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: #866634; padding-bottom: 6px; border-bottom: 1px solid #1c1b19; }
+.ct-reflow .milestone-table td { padding: 10px 0; border-bottom: 1px solid #d9d3c5; }
+.ct-reflow .milestone-table td.amt { text-align: right; padding-left: 12px; font-family: 'McL Mono', monospace; white-space: nowrap; }
+.ct-signed img { display: block; max-width: 240px; max-height: 70px; border-bottom: 1px solid #1c1b19; margin-top: 12px; }
+
+@media (max-width: 899px) {
+  .ct-screen { height: auto; min-height: 100dvh; }
+  .ct-top { position: sticky; top: 0; z-index: 8; gap: 10px; padding: 4px 12px; justify-content: space-between; }
+  .ct-controls, .ct-thumbs, .ct-pages, .ct-wide { display: none; }
+  .ct-mark { width: 84px; }
+  .ct-body { display: block; }
+  .ct-scroll { overflow: visible; padding: 12px; }
+  .ct-reflow { display: block; }
+  .ct-reflow .ct-paper { padding: 22px 18px; }
+  .ct-scroll > .ct-sheet { width: auto; padding: 22px 18px; margin-top: 14px; scroll-margin-top: 66px; }
+  .ct-dock { display: flex; position: sticky; bottom: 0; z-index: 8; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #1c1b19; color: #fff; }
+  .ct-dock span { display: block; font: 500 10px 'McL Mono', monospace; text-transform: uppercase; letter-spacing: .12em; }
+  .ct-dock strong { font: 600 19px 'McL Mono', monospace; }
+  .ct-dock .ct-go { background: #ede7da; color: #1c1b19; min-height: 48px; }
+}
+
+.ct-print { display: none; }
+@media print {
+  .cx.ct { background: #fff; min-height: 0; }
+  .ct-screen { display: none; }
+  .ct-print { display: block; }
+  .ct-sheet-print { width: 8.5in; height: 10.98in; overflow: hidden; break-after: page; }
+  .ct-sheet-print:last-child { break-after: auto; }
+  .ct-sheet-print .ct-page { display: block; width: 8.5in; height: 10.98in; }
+}
