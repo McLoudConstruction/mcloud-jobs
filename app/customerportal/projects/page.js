@@ -76,8 +76,13 @@ export default function CustomerHomePage() {
     if (!session) return;
     const dismissKey = `mcloud-portal-password-prompt-dismissed-${session.user.id}`;
     if (window.localStorage.getItem(dismissKey)) return;
-    const t = setTimeout(() => setPasswordPromptOpen(true), 400);
-    return () => clearTimeout(t);
+    // The new portal offers a passkey inline instead of this overlay.
+    let t; let live = true;
+    supabase.rpc('portal_v3_enabled').then(({ data: on, error }) => {
+      if (!live || (!error && on)) return;
+      t = setTimeout(() => setPasswordPromptOpen(true), 400);
+    });
+    return () => { live = false; clearTimeout(t); };
   }, [session]);
 
   function dismissPasswordPrompt() {
