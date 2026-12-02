@@ -35,7 +35,7 @@ export default function SignaturePad({
   // that is signed stays the English one; a translation can sit under it.
   const w = {
     printedName: 'Printed name', drawAbove: 'Draw signature above', clear: 'Clear', saving: 'Saving…',
-    tap: 'That looks like a tap rather than a signature — please sign across the box.',
+    tap: 'That looks like a tap rather than a signature. Please sign across the box.',
     nameRequired: 'Printed name is required before you can submit.',
     titleRequired: 'Title is required before you can submit.', consentMeaning: '',
     ...words,
