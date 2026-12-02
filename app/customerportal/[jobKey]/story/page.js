@@ -20,8 +20,8 @@ function Entry({ entry, job, onOpenPhoto }) {
     if (!text.trim()) return;
     setState('sending');
     const { error } = await supabase.from('job_questions').insert({
-      job_id: job.job_id, sender: 'customer',
-      message: `About "${entry.context?.label || entry.title}": ${text.trim()}`,
+      job_id: job.job_id, sender: 'customer', customer_email: session.user.email, message: text.trim(),
+      context_kind: entry.context?.kind || null, context_id: entry.context?.id ? String(entry.context.id) : null, context_label: (entry.context?.label || entry.title || '').slice(0, 200),
     });
     setState(error ? 'error' : 'sent');
     if (!error) { setText(''); setAsking(false); }

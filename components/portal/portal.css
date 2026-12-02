@@ -132,3 +132,22 @@
 .cx-portal .pt-sub { font-size: 22px; margin: 24px 0 4px; }
 .cx-portal .pt-issue { border-top: 1px solid var(--line); padding: 14px 0; }
 .cx-portal .pt-issue h3 { margin: 0 0 4px; font-size: 20px; }
+
+/* Messages */
+.cx-portal .pt-thread { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 4px; }
+.cx-portal .pt-msg { max-width: 36em; margin: 10px 0; padding: 10px 14px; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+.cx-portal .pt-msg.you { margin-left: auto; background: #F3EEE3; }
+.cx-portal .pt-msg p { margin: 0; }
+.cx-portal .pt-msg-who { font: 600 13px 'McL Mono', monospace; color: var(--muted); margin-bottom: 4px !important; }
+.cx-portal .pt-reply summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--tan-ui); }
+
+/* Accessibility and print pass */
+.cx-portal a:focus-visible, .cx-portal button:focus-visible, .cx-portal input:focus-visible, .cx-portal textarea:focus-visible, .cx-portal select:focus-visible, .cx-portal summary:focus-visible, .cx-portal [role='radio']:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.cx-portal .pt-go:focus-visible { outline-color: var(--tan-ui); box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--ink); }
+@media (prefers-reduced-motion: reduce) { .cx-portal *, .cx-portal *::before, .cx-portal *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+@media print {
+  .cx-portal { background: #fff; color: #000; }
+  .cx-portal .pt-sticky, .cx-portal .pt-go, .cx-portal .pt-reply, .cx-portal .pt-ask, .cx-portal .pt-links { display: none !important; }
+  .cx-portal .pt-msg, .cx-portal .pt-issue, .cx-portal .pt-plan-row, .cx-portal .pt-sel-row { break-inside: avoid; }
+  .cx-portal a { color: inherit; text-decoration: none; }
+}

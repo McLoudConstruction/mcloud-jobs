@@ -50,7 +50,7 @@ export default function ChooserPage() {
   }
   async function ask() {
     if (!question.trim() || !job) return;
-    const { error } = await supabase.from('job_questions').insert({ job_id: job.job_id, sender: 'customer', message: `About "${sel.title}": ${question.trim()}` });
+    const { error } = await supabase.from('job_questions').insert({ job_id: job.job_id, sender: 'customer', customer_email: session.user.email, message: question.trim(), context_kind: 'selection', context_id: String(sel.id), context_label: sel.title.slice(0, 200) });
     if (!error) { setQuestion(''); setAsking(false); setMsg('Question sent. We will reply soon.'); }
   }
 

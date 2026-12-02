@@ -18,7 +18,7 @@ export function portalTabs(slug) {
     { key: 'story', label: 'Story', href: `/customerportal/${slug}/story`, Icon: StoryIcon },
     { key: 'selections', label: 'Selections', href: `/customerportal/${slug}/selections`, Icon: SelectionsIcon },
     { key: 'money', label: 'Money', href: `/customerportal/${slug}/money`, Icon: MoneyIcon },
-    { key: 'messages', label: 'Messages', href: '/customerportal/inbox', Icon: MessagesIcon },
+    { key: 'messages', label: 'Messages', href: `/customerportal/${slug}/messages`, Icon: MessagesIcon },
   ];
 }
 

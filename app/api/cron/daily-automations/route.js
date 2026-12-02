@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { buildFollowupEmail, buildScheduleReminderEmail, buildProposalFollowupEmail, buildReviewInviteEmail, buildEstimateExpiringEmail, buildMandatoryChangeOrderEmail } from '../../../../lib/emailTemplates';
+import { buildFollowupEmail, buildScheduleReminderEmail, buildProposalFollowupEmail, buildReviewInviteEmail, buildEstimateExpiringEmail, buildMandatoryChangeOrderEmail, buildSelectionReminderEmail } from '../../../../lib/emailTemplates';
 import { validUntil, daysLeft, longDate, isSigned } from '../../../../lib/estimateModel';
 import { SITE_URL } from '../../../../lib/brand/email';
 import { sendMail as dispatchMail } from '../../../../lib/sendMail';
@@ -16,6 +16,7 @@ import { usesSchedule, planFollowup } from '../../../../lib/followupRun';
 import { respondedJobs } from '../../../../lib/followupResponses';
 import { flagExpiredEstimates } from '../../../../lib/expiredEstimates';
 import { isSentOutside } from '../../../../lib/outsideContract';
+import { selectionReminderDue } from '../../../../lib/selectionReminders';
 import { isReminderDue, shouldAlertStaff } from '../../../../lib/changeOrderReminders';
 import { signedMoney } from '../../../../lib/billing';
 
@@ -72,7 +73,7 @@ export async function GET(request) {
 
   const supabase = getAdminClient();
   const today = new Date();
-  const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, expiring_reminders_sent: 0, change_order_reminders_sent: 0, skipped_opted_out: 0, errors: [] };
+  const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, expiring_reminders_sent: 0, change_order_reminders_sent: 0, selection_reminders_sent: 0, skipped_opted_out: 0, errors: [] };
 
   async function isOptedOut(email) {
     if (!email) return false;
@@ -489,6 +490,30 @@ export async function GET(request) {
     }
   } catch (err) {
     results.errors.push(`Change order reminders failed: ${err.message}`);
+  }
+
+  // Selection reminders: 2 days before decide_by and the morning of (max 3).
+  try {
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const { data: sels, error: selError } = await supabase.from('material_selections').select('*').not('sent_at', 'is', null).is('ordered_at', null).not('decide_by', 'is', null);
+    if (selError) throw selError;
+    for (const sel of sels || []) {
+      if (!selectionReminderDue(sel, todayIso)) continue;
+      const { data: job } = await supabase.from('jobs').select('*').eq('id', sel.job_id).maybeSingle();
+      const recipient = job && (job.billing_email || job.customer_email);
+      if (!recipient) continue;
+      if (await isOptedOut(recipient)) { results.skipped_opted_out++; continue; }
+      try {
+        const { subject, html, text } = buildSelectionReminderEmail({ customerName: jobGreeting(job), title: sel.title, daysLeft: sel.decide_by === todayIso ? 0 : 2, url: `${SITE_URL}/customerportal` });
+        await sendMail({ to: recipient, subject, html, text, category: 'selection_reminder', jobId: job.id, jobNumber: job.project_number });
+        await supabase.from('material_selections').update({ reminders_sent: (sel.reminders_sent || 0) + 1, last_reminder_on: todayIso }).eq('id', sel.id);
+        results.selection_reminders_sent++;
+      } catch (err) {
+        results.errors.push(`Selection ${sel.id}: ${err.message}`);
+      }
+    }
+  } catch (err) {
+    results.errors.push(`Selection reminders failed: ${err.message}`);
   }
 
   return Response.json(results);

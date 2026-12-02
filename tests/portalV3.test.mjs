@@ -70,7 +70,7 @@ test('exactly one need, ranked: contract, required change, change, payment, sele
   const required = { ...co, id: 'c2', is_mandatory: true };
   const invoices = [{ status: 'sent', due_date: '2026-12-05' }];
   const selections = [{ name: 'Grab bar finish', decide_by: '2026-12-04' }];
-  const questions = [{ sender: 'admin', message: 'Hi', read_at: null }];
+  const questions = [{ sender: 'admin', message: 'Hi', customer_read_at: null }];
   const args = { job: base, today, changeOrders: [co, required], invoices, selections, questions, base: '/customerportal/abc' };
   assert.equal(pickNeed(args).key, 'change_order');
   assert.equal(pickNeed(args).mandatory, true);
@@ -225,4 +225,32 @@ test('a fix waiting on the customer is a need, after selections and before quest
   assert.equal(need.title, 'Is the vanity drawer fixed?');
   assert.equal(need.href, '/customerportal/abc/warranty');
   assert.equal(pickNeed({ job, today: '2026-12-01', fixes, selections: [{ name: 'Faucet' }], base: '' }).key, 'selection');
+});
+
+import { buildThreads, unreadCount } from '../lib/portalMessages.js';
+import { selectionReminderDue } from '../lib/selectionReminders.js';
+
+test('messages group by what they are about, oldest first inside a thread', () => {
+  const rows = [
+    { id: '1', sender: 'customer', message: 'a', created_at: '2026-12-01T10:00:00Z' },
+    { id: '2', sender: 'customer', message: 'b', created_at: '2026-12-01T11:00:00Z', context_kind: 'selection', context_id: 's1', context_label: 'Faucet' },
+    { id: '3', sender: 'admin', message: 'c', created_at: '2026-12-01T12:00:00Z', context_kind: 'selection', context_id: 's1', context_label: 'Faucet' },
+    { id: '4', sender: 'admin', message: 'd', created_at: '2026-12-01T09:00:00Z', customer_read_at: 'x' },
+  ];
+  const threads = buildThreads(rows);
+  assert.deepEqual(threads.map(t => t.label), ['Faucet', 'General']);
+  assert.deepEqual(threads[1].messages.map(m => m.id), ['4', '1']);
+  assert.equal(unreadCount(threads), 1);
+  assert.equal(threads[0].context.kind, 'selection');
+});
+test('selection reminders: 2 days before and the morning of, max 3, never twice a day', () => {
+  const sel = { sent_at: 'x', decide_by: '2026-12-10', status: 'sent', reminders_sent: 0 };
+  assert.equal(selectionReminderDue(sel, '2026-12-08'), true);
+  assert.equal(selectionReminderDue(sel, '2026-12-10'), true);
+  assert.equal(selectionReminderDue(sel, '2026-12-09'), false);
+  assert.equal(selectionReminderDue({ ...sel, last_reminder_on: '2026-12-08' }, '2026-12-08'), false);
+  assert.equal(selectionReminderDue({ ...sel, reminders_sent: 3 }, '2026-12-08'), false);
+  assert.equal(selectionReminderDue({ ...sel, status: 'approved', selected_option_id: 'o' }, '2026-12-08'), false);
+  assert.equal(selectionReminderDue({ ...sel, ordered_at: 'x' }, '2026-12-08'), false);
+  assert.equal(selectionReminderDue({ ...sel, decide_by: null }, '2026-12-08'), false);
 });

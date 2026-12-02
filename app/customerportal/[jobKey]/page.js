@@ -48,7 +48,7 @@ export default function NowPage() {
       supabase.from('job_updates').select('headline, work_completed, created_at, sent_at').eq('job_id', id).eq('is_internal', false).not('sent_at', 'is', null).order('created_at', { ascending: false }).limit(1),
       supabase.from('change_orders').select('id, amount, description, sent_at, declined_at, approved_at, co_signatures, is_mandatory').eq('job_id', id),
       supabase.from('invoices').select('id, amount, status').eq('job_id', id).eq('status', 'sent'),
-      supabase.from('job_questions').select('id, sender, message, read_at').eq('job_id', id).eq('sender', 'admin').is('read_at', null),
+      supabase.from('job_questions').select('id, sender, message, customer_read_at').eq('job_id', id).eq('sender', 'admin').is('customer_read_at', null),
       supabase.from('punch_items').select('id, title').eq('job_id', id).eq('customer_visible', true).eq('status', 'resolved'),
       supabase.from('material_selections').select('id, title, decide_by, ordered_at, selected_option_id, status').eq('job_id', id).not('sent_at', 'is', null),
     ]).then(([phases, events, updates, cos, invoices, questions, fixes, sels]) => {
