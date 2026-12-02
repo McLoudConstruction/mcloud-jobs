@@ -10,6 +10,7 @@ export default function FamilyLinkButton({ jobId, proposalId }) {
   const [link, setLink] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [email, setEmail] = useState('');
 
   async function call(extra = {}) {
     const { data: { session } } = await supabase.auth.getSession();
@@ -28,6 +29,12 @@ export default function FamilyLinkButton({ jobId, proposalId }) {
     try { done(await call(extra)); } catch (err) { setNote(err.message); } finally { setBusy(false); }
   }
 
+  function send(e) {
+    e.preventDefault();
+    if (busy || !email.trim()) return;
+    run({ email: email.trim() }, body => { setLink(body); setEmail(''); setNote(`Sent to ${body.sentTo}.`); });
+  }
+
   async function share() {
     try {
       if (navigator.share) await navigator.share({ title: 'Our project estimate', url: link.url });
@@ -43,11 +50,17 @@ export default function FamilyLinkButton({ jobId, proposalId }) {
         <div className="cx-card">
           <h3>Share with family</h3>
           <p>Anyone with this link can read your estimate, including prices, and leave comments. They cannot make selections, approve, sign or pay.</p>
+          <form onSubmit={send}>
+            <label htmlFor="cx-family-email">Email it to a family member</label>
+            <input id="cx-family-email" className="cx-input" type="email" inputMode="email" autoComplete="off" placeholder="name@example.com" required value={email} onChange={e => setEmail(e.target.value)} />
+            <button type="submit" className="cx-btn cx-btn-small cx-btn-primary" disabled={busy}>Send email</button>
+          </form>
           {link && (
             <>
+              <p className="cx-muted">Or send the link yourself:</p>
               <input className="cx-input" readOnly value={link.url} aria-label="Family link" onFocus={e => e.target.select()} />
               <div className="cx-row">
-                <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={share}>Send link</button>
+                <button type="button" className="cx-btn cx-btn-small" onClick={share}>Copy or share link</button>
                 <button type="button" className="cx-btn cx-btn-small" disabled={busy} onClick={async () => { if ((await askConfirm('Turn this link off? Anyone who has it will lose access.'))) run({ revoke: true }, () => { setLink(null); setOpen(false); }); }}>Turn off</button>
               </div>
             </>

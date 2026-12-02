@@ -1,15 +1,50 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'crypto';
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
+import { sendMail } from '../../../../lib/sendMail';
+import { logCommunication } from '../../../../lib/logCommunication';
+import { buildFamilyShareEmail } from '../../../../lib/emailTemplates';
 
 export const dynamic = 'force-dynamic';
 
 const LINK_DAYS = 30;
+// Family emails a project can send in 24 hours, so the form cannot be used to
+// send mail in bulk from our address.
+const DAILY_EMAILS = 10;
+const CATEGORY = 'family_share';
+const ONE_ADDRESS = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]{2,}$/;
 const fail = (error, status) => Response.json({ error }, { status });
 
-// POST { jobId, proposalId?, revoke? } by the signed in customer (or staff).
+// Returns a failure Response, or nothing once the email has gone out.
+async function emailLink(admin, { to, url, jobId, user, expiresAt }) {
+  const { count, error } = await admin.from('communications_log').select('id', { count: 'exact', head: true })
+    .eq('job_id', jobId).eq('category', CATEGORY).gt('sent_at', new Date(Date.now() - 86400000).toISOString());
+  if (error) return fail('The email could not be sent. You can still copy the link.', 500);
+  if (count >= DAILY_EMAILS) return fail('The daily limit for family emails has been reached. You can still copy the link.', 429);
+
+  const { data: job } = await admin.from('jobs').select('customer_name').eq('id', jobId).maybeSingle();
+  const isStaff = user.app_metadata?.role === 'admin';
+  const mail = buildFamilyShareEmail({
+    senderName: job?.customer_name,
+    url,
+    expiresLabel: new Date(expiresAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' }),
+  });
+  const log = { category: CATEGORY, toEmail: to, subject: mail.subject, jobId, sentBy: user.email };
+  try {
+    // A reply from the family member goes to the homeowner who sent it.
+    const { provider, subject } = await sendMail({ to, ...mail, jobId, category: CATEGORY, replyTo: isStaff ? undefined : user.email });
+    await logCommunication({ ...log, subject, provider });
+  } catch (err) {
+    await logCommunication({ ...log, status: 'failed', errorMessage: err.message });
+    return fail('The email could not be sent. You can still copy the link.', 502);
+  }
+  return null;
+}
+
+// POST { jobId, proposalId?, revoke?, email? } by the signed in customer (or staff).
 // Returns the family link for that estimate, creating one if needed. A family
-// link can only be read and commented on.
+// link can only be read and commented on. With email, that same link is also
+// sent to the address given.
 export async function POST(request) {
   try {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return fail('Server not configured.', 500);
@@ -21,7 +56,9 @@ export async function POST(request) {
     const { data: { user }, error } = await asCaller.auth.getUser(accessToken);
     if (error || !user) return fail('Please sign in again.', 401);
 
-    const { jobId, proposalId = null, revoke = false } = await request.json();
+    const { jobId, proposalId = null, revoke = false, email = null } = await request.json();
+    const to = typeof email === 'string' ? email.trim() : '';
+    if (email !== null && (to.length > 254 || !ONE_ADDRESS.test(to))) return fail('Enter one email address, like name@example.com.', 400);
     if (!jobId) return fail('Missing project.', 400);
     if (user.app_metadata?.role !== 'admin') {
       const { data: allowed } = await asCaller.rpc('has_job_portal_access', { target_job_id: jobId });
@@ -45,7 +82,12 @@ export async function POST(request) {
     }
 
     const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
-    const respond = link => Response.json({ url: `${origin}/p/${link.token}`, expiresAt: link.expires_at });
+    const respond = async link => {
+      const url = `${origin}/p/${link.token}`;
+      if (!to) return Response.json({ url, expiresAt: link.expires_at });
+      const failed = await emailLink(admin, { to, url, jobId, user, expiresAt: link.expires_at });
+      return failed || Response.json({ url, expiresAt: link.expires_at, sentTo: to });
+    };
     const { data: existing, error: readError } = await target(admin.from('share_links').select('*').is('revoked_at', null).gt('expires_at', new Date().toISOString()))
       .order('created_at', { ascending: false }).limit(1);
     if (readError) throw new Error(readError.message);

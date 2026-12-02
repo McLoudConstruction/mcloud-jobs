@@ -159,6 +159,8 @@ details[open] > summary .cx-caret { transform: rotate(225deg); }
 .cx-input { display: block; width: 100%; box-sizing: border-box; border: 2px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); padding: 10px 12px; margin-bottom: 8px; font: 400 16px 'McL Body', system-ui, sans-serif; }
 .cx-error { color: #9b3b32; }
 .cx-family { margin: 16px 0; }
+.cx-family label { display: block; font-weight: 600; margin-bottom: 6px; }
+.cx-family form { margin-bottom: 14px; }
 
 /* Invoices and change orders */
 .cx-amount { font-family: 'McL Display', 'Big Shoulders Display', Impact, sans-serif; font-weight: 800; font-size: 52px; line-height: 1; margin: 0 0 8px; }
