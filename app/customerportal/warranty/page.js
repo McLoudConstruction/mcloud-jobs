@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
+import useV3Redirect from '../../../lib/useV3Redirect';
 import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
 import { supabase } from '../../../lib/supabaseClient';
 import CustomerPortalShell from '../../../components/CustomerPortalShell';
@@ -160,6 +161,7 @@ function WarrantyView({ job }) {
 
 export default function CustomerWarrantyPage() {
   const { session, loading } = usePortalAuth();
+  useV3Redirect(session, 'warranty');
   const { jobs, jobsLoaded, selectedJobId, setSelectedJobId, job } = useCustomerPortalJobs(session);
 
   if (loading || !session) return null;

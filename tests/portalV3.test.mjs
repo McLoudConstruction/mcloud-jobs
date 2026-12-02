@@ -159,3 +159,70 @@ test('story merges updates, photos, payments and changes newest first with a Sta
   assert.equal(filterStory(story, 'papers').length, 2);
   assert.equal(filterStory(story, 'all').length, story.length);
 });
+
+import { priceEffect, decideByLabel, selectionState, doneCount, priceChange } from '../lib/portalSelections.js';
+
+test('selection price effects, deadline words, and counts', () => {
+  assert.equal(priceEffect(0), 'Included');
+  assert.equal(priceEffect(36), '+$36');
+  assert.equal(priceEffect(-20), '-$20');
+  assert.equal(priceEffect(84.5), '+$84.50');
+  assert.equal(decideByLabel(null, '2026-12-01'), 'Whenever you are ready');
+  assert.equal(decideByLabel('2026-12-01', '2026-12-01'), 'Decide today');
+  assert.equal(decideByLabel('2026-12-02', '2026-12-01'), 'Decide by tomorrow');
+  assert.equal(decideByLabel('2026-12-05', '2026-12-01'), 'Decide within 4 days');
+  assert.equal(decideByLabel('2026-11-20', '2026-12-01'), 'Please decide when you can');
+  const rows = [{ id: 'a', status: 'sent' }, { id: 'b', status: 'approved', selected_option_id: 'o2' }, { id: 'c', status: 'approved', selected_option_id: 'o3', ordered_at: 'x' }];
+  assert.deepEqual(rows.map(selectionState), ['open', 'chosen', 'ordered']);
+  assert.deepEqual(doneCount(rows), { done: 2, total: 3 });
+  assert.equal(priceChange(rows, { b: [{ id: 'o2', price_delta: 36 }], c: [{ id: 'o3', price_delta: -6 }] }), 30);
+});
+test('selection need says when to decide, and not once chosen', () => {
+  const job = { stage: 'underway', contract_signed: true, job_id: 'j' };
+  const need = pickNeed({ job, today: '2026-12-01', selections: [{ name: 'Grab bar finish', decide_by: '2026-12-03' }], base: '/customerportal/abc' });
+  assert.equal(need.key, 'selection');
+  assert.equal(need.body, 'Decide within 2 days.');
+  assert.equal(pickNeed({ job, today: '2026-12-01', selections: [{ name: 'x', chosen: true }], base: '' }), null);
+});
+
+import { planRows, buildIcs } from '../lib/portalPlan.js';
+import { warrantyLine, isCovered, claimDescription } from '../lib/portalWarranty.js';
+
+test('plan rows use plain words and never say on schedule or behind', () => {
+  const phases = [
+    { id: 'a', label: 'Demo', start_date: '2026-11-30', end_date: '2026-12-01', sort_order: 1 },
+    { id: 'b', label: 'Framing', start_date: '2026-12-02', end_date: '2026-12-04', sort_order: 2 },
+    { id: 'c', label: 'Tile', start_date: '2026-12-09', end_date: '2026-12-11', sort_order: 3 },
+    { id: 'd', label: 'Trim', start_date: '2026-12-14', sort_order: 4 },
+    { id: 'e', label: 'Unscheduled' },
+  ];
+  const rows = planRows(phases, '2026-12-02');
+  assert.deepEqual(rows.map(r => r.state), ['done', 'now', 'next', 'later']);
+  assert.equal(rows[0].when, 'Done');
+  assert.equal(rows[1].when, 'Happening now');
+  assert.equal(rows[2].when, 'Starts next week');
+  assert.equal(rows[3].range, 'Dec 14');
+  assert.ok(!JSON.stringify(rows).match(/behind|on schedule|\blate\b/i));
+  const cal = buildIcs(phases, 'Bath');
+  assert.match(cal, /DTSTART;VALUE=DATE:20261202/);
+  assert.match(cal, /DTEND;VALUE=DATE:20261205/);   // all-day end is exclusive
+  assert.equal((cal.match(/BEGIN:VEVENT/g) || []).length, 4);
+});
+test('warranty line is factual and issue claims carry how soon', () => {
+  const w = { status: 'active', start_date: '2026-11-01', end_date: '2027-11-01' };
+  assert.equal(warrantyLine(w, '2026-12-01'), 'Warranty · 11 months left');
+  assert.equal(warrantyLine({ ...w, end_date: '2026-12-11' }, '2026-12-01'), 'Warranty · 10 days left');
+  assert.equal(warrantyLine({ ...w, end_date: '2026-11-01' }, '2026-12-01'), 'Warranty ended. Still here if you need us.');
+  assert.equal(warrantyLine(null, '2026-12-01'), 'Warranty starts when your project is finished.');
+  assert.equal(isCovered(w, '2026-12-01'), true);
+  assert.match(claimDescription('Sags a little', 'urgent'), /How soon: As soon as possible/);
+});
+test('a fix waiting on the customer is a need, after selections and before questions', () => {
+  const job = { stage: 'complete', contract_signed: true, job_id: 'j' };
+  const fixes = [{ title: 'Vanity drawer' }];
+  const need = pickNeed({ job, today: '2026-12-01', fixes, questions: [{ sender: 'admin', message: 'hi' }], base: '/customerportal/abc' });
+  assert.equal(need.key, 'confirm');
+  assert.equal(need.title, 'Is the vanity drawer fixed?');
+  assert.equal(need.href, '/customerportal/abc/warranty');
+  assert.equal(pickNeed({ job, today: '2026-12-01', fixes, selections: [{ name: 'Faucet' }], base: '' }).key, 'selection');
+});

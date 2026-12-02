@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
+import useV3Redirect from '../../../lib/useV3Redirect';
 import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
 import CustomerPortalShell from '../../../components/CustomerPortalShell';
 import PortalJobSwitcher from '../../../components/PortalJobSwitcher';
@@ -14,6 +15,7 @@ function fmtDate(v) {
 
 export default function CustomerSelectionsPage() {
   const { session, loading } = usePortalAuth();
+  useV3Redirect(session, 'selections');
   const { jobs, jobsLoaded, selectedJobId, setSelectedJobId, job } = useCustomerPortalJobs(session);
   const [selections, setSelections] = useState([]);
 

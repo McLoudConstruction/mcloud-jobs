@@ -49,11 +49,15 @@ export default function NowPage() {
       supabase.from('change_orders').select('id, amount, description, sent_at, declined_at, approved_at, co_signatures, is_mandatory').eq('job_id', id),
       supabase.from('invoices').select('id, amount, status').eq('job_id', id).eq('status', 'sent'),
       supabase.from('job_questions').select('id, sender, message, read_at').eq('job_id', id).eq('sender', 'admin').is('read_at', null),
-    ]).then(([phases, events, updates, cos, invoices, questions]) => {
+      supabase.from('punch_items').select('id, title').eq('job_id', id).eq('customer_visible', true).eq('status', 'resolved'),
+      supabase.from('material_selections').select('id, title, decide_by, ordered_at, selected_option_id, status').eq('job_id', id).not('sent_at', 'is', null),
+    ]).then(([phases, events, updates, cos, invoices, questions, fixes, sels]) => {
       if (!live) return;
       setData({
         phases: phases.data || [], events: events.data || [], update: updates.data?.[0] || null,
         changeOrders: cos.data || [], invoices: invoices.data || [], questions: questions.data || [],
+        fixes: fixes.data || [],
+        selections: (sels.data || []).map(x => ({ name: x.title, decide_by: x.decide_by, ordered_at: x.ordered_at, chosen: !!x.selected_option_id && x.status === 'approved' })),
       });
     });
     return () => { live = false; };
@@ -80,11 +84,12 @@ export default function NowPage() {
   const stageLabel = customerStage(job, today) || '';
   const counter = dayCount({ startDate: job.start_date, today, phases: data.phases });
   const { kicker, headline } = nowHeadline({ job, today, latestUpdate: data.update, counter, stageLabel });
-  const need = pickNeed({ job, today, signHref: `/jobs/${job.job_id}/sign`, changeOrders: data.changeOrders, invoices: data.invoices, questions: data.questions, base: `/customerportal/${job.slug}` });
+  const need = pickNeed({ job, today, signHref: `/jobs/${job.job_id}/sign`, changeOrders: data.changeOrders, invoices: data.invoices, questions: data.questions, selections: data.selections || [], fixes: data.fixes || [], base: `/customerportal/${job.slug}` });
   const visit = pickNextVisit({ today, startDate: job.start_date, endDate: job.end_date, phases: data.phases, events: data.events });
   if (visit?.time) visit.time = clock(visit.time);
   const pendingCo = data.changeOrders.some(c => c.sent_at && !c.declined_at && !c.approved_at && !c.co_signatures?.owner?.signature);
-  const badges = { money: data.invoices.length || pendingCo ? 1 : 0, messages: data.questions.length };
+  const openSelections = (data.selections || []).filter(x => !x.chosen && !x.ordered_at).length;
+  const badges = { money: data.invoices.length || pendingCo ? 1 : 0, messages: data.questions.length, selections: openSelections };
 
   return (
     <PortalShell jobs={jobs} job={job} active="now" badges={badges}>
@@ -102,8 +107,8 @@ export default function NowPage() {
       )}
       {job.contract_price > 0 && <p className="pt-money">Contract total {formatMoney(Number(job.contract_price))}</p>}
       <div className="pt-links">
-        <a href="/customerportal/schedule">The plan</a>
-        <a href="/customerportal/warranty">Punch list and warranty</a>
+        <a href={`/customerportal/${job.slug}/plan`}>The plan</a>
+        <a href={`/customerportal/${job.slug}/warranty`}>Warranty and issues</a>
         <a href="/customerportal/documents">Papers</a>
       </div>
     </PortalShell>

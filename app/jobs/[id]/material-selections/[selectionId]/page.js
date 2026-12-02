@@ -11,7 +11,7 @@ import DocBackLink from '../../../../../components/DocBackLink';
 import { jobHref } from '../../../../../lib/links';
 import { askConfirm, notify } from '../../../../../lib/dialogs';
 
-const EMPTY_OPTION = { brand: '', item: '', model_number: '', color: '' };
+const EMPTY_OPTION = { brand: '', item: '', model_number: '', color: '', price_delta: '' };
 
 export default function MaterialSelectionPage() {
   const { session, loading } = useDocumentAuth();
@@ -96,6 +96,7 @@ export default function MaterialSelectionPage() {
       item: form.item.trim(),
       model_number: form.model_number.trim() || null,
       color: form.color.trim() || null,
+      price_delta: Number(form.price_delta) || 0,
       photo_storage_path,
       display_order: options.length,
     });
@@ -183,6 +184,16 @@ export default function MaterialSelectionPage() {
               <span className={`badge badge-${isApproved ? 'paid' : selection.status === 'sent' ? 'active' : 'draft'}`}>
                 {isApproved ? 'Approved' : selection.status === 'sent' ? 'Awaiting Customer' : 'Draft'}
               </span>
+              {!isDraft && (
+                <>
+                  <label style={{ fontSize: 12, color: 'var(--header-text)' }}>Decide by{' '}
+                    <input type="date" value={selection.decide_by || ''} onChange={async e => { await supabase.from('material_selections').update({ decide_by: e.target.value || null }).eq('id', selectionId); load(); }} />
+                  </label>
+                  <button className="btn btn-sm" onClick={async () => { await supabase.from('material_selections').update({ ordered_at: selection.ordered_at ? null : new Date().toISOString() }).eq('id', selectionId); load(); }}>
+                    {selection.ordered_at ? 'Ordered ✓ (undo)' : 'Mark ordered'}
+                  </button>
+                </>
+              )}
               {isDraft && options.length > 0 && (
                 <button className="btn btn-sm" onClick={() => setModalOpen(true)}>{justSent ? '✓ Sent' : 'Send to Customer'}</button>
               )}
@@ -286,6 +297,7 @@ export default function MaterialSelectionPage() {
                       <div><label>Item *</label><input value={form.item} onChange={e => setForm(prev => ({ ...prev, item: e.target.value }))} placeholder="e.g. Dishwasher" required /></div>
                       <div><label>Model Number</label><input value={form.model_number} onChange={e => setForm(prev => ({ ...prev, model_number: e.target.value }))} /></div>
                       <div><label>Color</label><input value={form.color} onChange={e => setForm(prev => ({ ...prev, color: e.target.value }))} /></div>
+                      <div><label>Price effect ($, blank = included)</label><input type="number" step="0.01" value={form.price_delta} onChange={e => setForm(prev => ({ ...prev, price_delta: e.target.value }))} placeholder="e.g. 36 or -20" /></div>
                     </div>
                     <div style={{ marginTop: 10 }}>
                       <ImageDropzone file={photoFile} onFileSelected={setPhotoFile} />
