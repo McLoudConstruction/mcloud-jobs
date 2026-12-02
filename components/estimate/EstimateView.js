@@ -212,7 +212,7 @@ export function Investment({ doc, totals, id = 'investment' }) {
   const rows = [];
   if (totals.choice) rows.push([`${totals.choice.name || totals.choice.tag}`, totals.choice.price]);
   else if (!doc.choices.length && (totals.base > 0 || doc.baseLines.length)) rows.push([doc.options.length ? (doc.projectType === 'commercial' ? 'Base bid' : 'Base scope') : 'Project total', totals.base]);
-  const gc = doc.generalConditions;
+  const gc = totals.general;
   const gcNames = gc ? includedNames(gc.lines) : [];
   // Only worth printing when the three rows below do not already say it.
   const termsExtra = totals.termsText && !totals.schedule.length;
@@ -226,7 +226,7 @@ export function Investment({ doc, totals, id = 'investment' }) {
             {rows.map(([label, value], i) => <li key={i}><span>{label}</span><span className="cp-mono">{money(value || 0)}</span></li>)}
             {totals.generalConditionsApplies && gc && (
               <li>
-                <span>{gc.label}<span className="cp-subline">Once for the whole project{gcNames.length ? ` · ${gcNames.join(' · ')}` : gc.description ? ` · ${gc.description}` : ''}</span></span>
+                <span>{gc.label}<span className="cp-subline">{gc.perChoice ? `For ${gc.choiceTag}` : 'Once for the whole project'}{gcNames.length ? ` · ${gcNames.join(' · ')}` : gc.description ? ` · ${gc.description}` : ''}</span></span>
                 <span className="cp-mono">{money(totals.generalConditions)}</span>
               </li>
             )}

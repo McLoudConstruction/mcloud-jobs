@@ -8,6 +8,7 @@ import { usePriceItem } from '../../lib/usePriceItem';
 import { itemPrice, parseAmount } from '../../lib/priceBook';
 import { allRows } from '../../lib/estimateBuilderData';
 import PriceBookImport from '../PriceBookImport';
+import BookWording, { hasWording } from '../BookWording';
 import { PriceHistory, priceMoney as money } from '../PriceBookRow';
 import SectionHead from './SectionHead';
 
@@ -90,9 +91,10 @@ function Money({ bind, ...rest }) {
   );
 }
 
-function RowActions({ row, item }) {
+function RowActions({ row, item, wording, onWording }) {
   return (
     <>
+      {hasWording(item) && <button type="button" className="lt-text quiet" aria-expanded={wording} onClick={onWording}>Wording{item.scope_text ? ' ✓' : ''}</button>}
       <button type="button" className="lt-text quiet" aria-expanded={!!row.history} onClick={row.toggleHistory}>History</button>
       <button type="button" className="lt-text quiet" onClick={() => row.setActive(!item.active)}>{item.active ? 'Remove' : 'Restore'}</button>
     </>
@@ -101,6 +103,7 @@ function RowActions({ row, item }) {
 
 function DeskRow({ item, defaults, onSave, usage }) {
   const row = usePriceItem(item, defaults, onSave);
+  const [wording, setWording] = useState(false);
   const name = item.name;
   return (
     <>
@@ -108,7 +111,7 @@ function DeskRow({ item, defaults, onSave, usage }) {
         <td className="pbl-name">
           <input className="lt-cell strong" aria-label={`Name, ${name}`} {...row.bind('name')} />
           <small>{usedText(usage, item.id)}</small>
-          <span className="pbl-actions"><RowActions row={row} item={item} /></span>
+          <span className="pbl-actions"><RowActions row={row} item={item} wording={wording} onWording={() => setWording(w => !w)} /></span>
           {row.problem && <div role="alert" className="error-text">{row.problem}</div>}
         </td>
         <td>{typeLabel(item.cost_type)}</td>
@@ -122,6 +125,7 @@ function DeskRow({ item, defaults, onSave, usage }) {
         <td className="r" title={row.price?.taxCents ? `Includes ${money(row.price.taxCents)} sales tax in cost` : undefined}><b>{row.price ? money(row.price.sellCents) : ''}</b></td>
         <td><TradeSelect label={`Trade, ${name}`} value={item.trade} onChange={v => row.save({ trade: v || null })} /></td>
       </tr>
+      {wording && <tr><td colSpan={7}><BookWording item={item} onSave={patch => onSave(item.id, patch)} /></td></tr>}
       {row.history && <tr><td colSpan={7}><PriceHistory history={row.history} /></td></tr>}
     </>
   );
@@ -130,6 +134,7 @@ function DeskRow({ item, defaults, onSave, usage }) {
 function PhoneRow({ item, defaults, onSave, usage, open, onToggle }) {
   const row = usePriceItem(item, defaults, onSave);
   const margin = item.margin_percent === null ? defaults.marginPercent : Number(item.margin_percent);
+  const [wording, setWording] = useState(false);
   return (
     <li className={`pbl-item ${open ? 'open' : ''}`}>
       <button type="button" className="pbl-summary" aria-expanded={open} onClick={onToggle}>
@@ -143,7 +148,8 @@ function PhoneRow({ item, defaults, onSave, usage, open, onToggle }) {
           <label><span className="lt-eyebrow">Name</span><input className="lt-cell" {...row.bind('name')} /></label>
           <label><span className="lt-eyebrow">Unit</span><input className="lt-cell" placeholder={unitHint(item.cost_type)} {...row.bind('unit')} /></label>
           <label><span className="lt-eyebrow">Trade</span><TradeSelect label="Trade" value={item.trade} onChange={v => row.save({ trade: v || null })} /></label>
-          <div className="pbl-foot"><span className="lt-sub">{[typeLabel(item.cost_type), usedText(usage, item.id)].filter(Boolean).join(' · ')}</span><RowActions row={row} item={item} /></div>
+          <div className="pbl-foot"><span className="lt-sub">{[typeLabel(item.cost_type), usedText(usage, item.id)].filter(Boolean).join(' · ')}</span><RowActions row={row} item={item} wording={wording} onWording={() => setWording(w => !w)} /></div>
+          {wording && <BookWording item={item} onSave={patch => onSave(item.id, patch)} />}
           <PriceHistory history={row.history} />
         </div>
       )}

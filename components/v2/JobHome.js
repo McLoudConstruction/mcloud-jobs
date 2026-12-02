@@ -1,4 +1,5 @@
 'use client';
+import { gcByChoice } from '../../lib/estimateModel';
 // The Home of a job: the next step, a place to log something, and everything
 // that has happened.
 import { useCallback, useEffect, useState } from 'react';
@@ -75,7 +76,7 @@ export function MoneySection({ job, money, tick, onOpen }) {
   useEffect(() => {
     let live = true;
     Promise.all([
-      supabase.from('estimate_scope_options').select('id, label, price, sort_order').eq('job_id', id).order('sort_order'),
+      supabase.from('estimate_scope_options').select('*').eq('job_id', id).order('sort_order'),
       supabase.from('estimate_groups').select('*').eq('job_id', id).order('sort_order'),
     ]).then(([c, g]) => { if (live) setParts({ choices: c.data || [], groups: g.data || [] }); });
     return () => { live = false; };
@@ -97,7 +98,8 @@ export function MoneySection({ job, money, tick, onOpen }) {
       </p>
       {parts.choices.map(c => <div key={c.id} className="lt-line"><span>{c.label || 'Choice'}</span><span className="lt-num">{priced(c.price)}</span></div>)}
       {extras.map(g => <div key={g.id} className="lt-line"><span>Option: {g.label || 'Unnamed'}</span><span className="lt-num lt-muted">{Number(g.price) ? `+${fmtMoney(g.price)}` : 'No price'}</span></div>)}
-      {general && <div className="lt-line"><span>{general.label || 'General conditions'}, charged once</span><span className="lt-num lt-muted">{priced(general.price)}</span></div>}
+      {general && !gcByChoice(parts.choices) && <div className="lt-line"><span>{general.label || 'General conditions'}, charged once</span><span className="lt-num lt-muted">{priced(general.price)}</span></div>}
+      {general && gcByChoice(parts.choices) && parts.choices.map(c => <div key={`gc-${c.id}`} className="lt-line"><span>{general.label || 'General conditions'}, {c.label || 'Choice'}</span><span className="lt-num lt-muted">{priced(c.gc_price)}</span></div>)}
     </section>
   );
 }

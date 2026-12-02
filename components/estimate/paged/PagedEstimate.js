@@ -180,7 +180,9 @@ function AllWork({ doc, onOpen }) {
     [doc.choices.length || doc.options.length ? 'Included in every plan' : 'What we will do', doc.baseLines, doc.materials.map(m => ({ url: m.url, caption: m.description }))],
     ...doc.choices.map(c => [`${c.tag}${c.name && c.name !== c.tag ? ` · ${c.name}` : ''}`, c.lines, []]),
     ...doc.options.map(o => [o.label, o.lines, []]),
-    ...(doc.generalConditions ? [[doc.generalConditions.label, doc.generalConditions.lines, []]] : []),
+    ...(doc.generalConditions && doc.choices.some(c => c.generalConditions)
+      ? doc.choices.map(c => [`${doc.generalConditions.label} · ${c.tag}`, c.generalConditions?.lines || [], []])
+      : doc.generalConditions ? [[doc.generalConditions.label, doc.generalConditions.lines, []]] : []),
   ].filter(([, lines, photos]) => lines.length || photos.length);
   if (!blocks.length) return <p>Details are in your Choices. Ask us anything.</p>;
   return blocks.map(([title, lines, photos], i) => (
@@ -218,7 +220,7 @@ function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go }) 
         <>
           <ul className="cp-led">
             {totals.choice && <li><span>{totals.choice.tag}{totals.choice.name && totals.choice.name !== totals.choice.tag ? ` · ${totals.choice.name}` : ''}</span><span>{money(totals.choice.price || 0)}</span></li>}
-            {totals.generalConditionsApplies && doc.generalConditions && <li><span>{doc.generalConditions.label}</span><span>{money(totals.generalConditions)}</span></li>}
+            {totals.generalConditionsApplies && totals.general && <li><span>{totals.general.label}</span><span>{money(totals.generalConditions)}</span></li>}
             {totals.selected.map(o => <li key={o.id}><span>{o.label}</span><span>{money(o.price || 0)}</span></li>)}
             {totals.needsChoice ? <li><span>Choose one of the Choices to see your total.</span><span /></li>
               : <li className="cp-total"><span>Total</span><Money value={totals.total} className="cp-mono" /></li>}
