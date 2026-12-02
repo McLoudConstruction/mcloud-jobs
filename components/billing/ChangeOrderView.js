@@ -88,7 +88,7 @@ export default function ChangeOrderView({ job, changeOrder, onChanged }) {
   return (
     <Shell
       company={data.company}
-      back={<DocBackLink fallbackHref="/customerportal/documents" className="cx-btn cx-btn-small" />}
+      back={<DocBackLink fallbackHref={job?.portal_slug ? `/customerportal/${job.portal_slug}/money` : '/customerportal/documents'} className="cx-btn cx-btn-small" />}
       actions={<button type="button" className="cx-btn cx-btn-small" onClick={() => downloadBillingPdf('changeOrder', data)}>{data.approved ? 'Save approval PDF' : 'Download PDF'}</button>}
     >
       <div className="cx-hero">

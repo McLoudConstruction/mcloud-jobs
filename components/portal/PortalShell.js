@@ -17,7 +17,7 @@ export function portalTabs(slug) {
     { key: 'now', label: 'Now', href: `/customerportal/${slug}`, Icon: NowIcon },
     { key: 'story', label: 'Story', href: '/customerportal/documents', Icon: StoryIcon },
     { key: 'selections', label: 'Selections', href: '/customerportal/selections', Icon: SelectionsIcon },
-    { key: 'money', label: 'Money', href: '/customerportal/invoices', Icon: MoneyIcon },
+    { key: 'money', label: 'Money', href: `/customerportal/${slug}/money`, Icon: MoneyIcon },
     { key: 'messages', label: 'Messages', href: '/customerportal/inbox', Icon: MessagesIcon },
   ];
 }

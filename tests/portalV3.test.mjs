@@ -95,3 +95,39 @@ test('migration 203: safe columns only, no margin or cost, staff excluded', () =
   assert.match(fn, /has_job_portal_access\(j\.id\)/);
   assert.match(sql, /feature_portal_v3 boolean not null default false/);
 });
+
+import { moneySummary } from '../lib/portalMoney.js';
+import { calculateFee } from '../lib/paymentFees.js';
+
+test('money summary totals, hides unsent draws, counts approved changes only', () => {
+  const job = { contract_price: 20000 };
+  const invoices = [
+    { id: 'a', description: 'Deposit', amount: 7000, status: 'paid' },
+    { id: 'b', description: 'Rough-in', amount: 9000, status: 'sent' },
+    { id: 'c', description: 'Final', amount: 4000, status: 'not_sent' },
+  ];
+  const changeOrders = [
+    { id: '1', amount: 1500, sent_at: 'x', approved_at: 'y', co_signatures: {} },
+    { id: '2', amount: 900, sent_at: 'x', co_signatures: {} },
+    { id: '3', amount: 400, sent_at: 'x', declined_at: 'z', co_signatures: {} },
+  ];
+  const s = moneySummary({ job, invoices, changeOrders });
+  assert.equal(s.contractTotal, 21500);
+  assert.equal(s.paid, 7000);
+  assert.equal(s.dueNow, 9000);
+  assert.equal(s.percentPaid, 33);
+  assert.equal(s.draws.length, 2);
+  assert.equal(s.waitingChanges.length, 1);
+});
+
+test('money summary handles a single invoice and no data', () => {
+  const s = moneySummary({ job: { contract_price: 1000, invoice_amount: 1000, invoice_status: 'sent' } });
+  assert.equal(s.dueNow, 1000);
+  assert.equal(s.draws[0].kind, 'single');
+  assert.equal(moneySummary({ job: {} }).percentPaid, 0);
+});
+
+test('card fees are a line item and ACH is free', () => {
+  assert.deepEqual(calculateFee(9521.09, 'card_online'), { fee: 284.67, total: 9805.76 });
+  assert.equal(calculateFee(9521.09, 'ach').fee, 0);
+});

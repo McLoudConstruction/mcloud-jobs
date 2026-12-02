@@ -68,3 +68,15 @@
   .cx-portal .pt-headline { font-size: 56px; }
 }
 @media print { .cx-portal .pt-head, .cx-portal .pt-tabs { display: none; } }
+
+/* Money */
+.cx-portal .pt-mono { font-family: 'McL Mono', monospace; font-weight: 600; white-space: nowrap; }
+.cx-portal .pt-bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 0 0 22px; }
+.cx-portal .pt-bar span { display: block; height: 100%; background: var(--ink); }
+.cx-portal .pt-h2 { font-size: 24px; border-top: 2px solid var(--ink); padding-top: 14px; margin: 26px 0 12px; }
+.cx-portal .pt-due { border-top: 1px solid var(--line); padding: 14px 0; }
+.cx-portal .pt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 19px; font-weight: 600; }
+.cx-portal .pt-ledger { list-style: none; margin: 0 0 8px; padding: 0; }
+.cx-portal .pt-ledger li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--line); padding: 12px 0; }
+.cx-portal .pt-ledger em { font-style: normal; font-size: 13px; color: var(--muted); margin-left: 8px; }
+.cx-portal .pt-ledger-total { border-bottom: 0 !important; border-top: 2px solid var(--ink); font-weight: 700; }
