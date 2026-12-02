@@ -13,6 +13,7 @@ import { cleanTitle, ctaLabel, hasDock, includedNames, paragraphs } from '../../
 import { differences, glance, hasTimeSection, optionAllowance, pagedSections } from '../../../lib/pagedEstimate';
 import { WORDMARK } from '../../../lib/brand/tokens';
 import { COMPANY_DEFAULTS, legalLine } from '../../../lib/companyProfile';
+import { ABOUT, processSteps } from '../../../lib/pdf/intro';
 import { Lines, Money, money, videoEmbed } from '../parts';
 import { FinePrint, Investment, Row, Status, isUpgrade, mediaFor, upgradeHead, upgradeTag } from '../EstimateView';
 import usePagedScroll from './usePagedScroll';
@@ -78,6 +79,31 @@ function Glance({ doc, open }) {
   );
 }
 
+// The first page: who we are and what happens from here. The same words as the
+// first page of the PDF.
+function Welcome({ doc }) {
+  return (
+    <div className="ep-inner ep-about">
+      <div className="ep-about-top">
+        <div>
+          <p className="cp-kicker">About {ABOUT.name}</p>
+          <Title level="h1">{ABOUT.headline}</Title>
+          <p className="ep-about-body">{ABOUT.body}</p>
+        </div>
+        <ul className="cp-about-points">
+          {ABOUT.points.map(([title, body]) => <li key={title}><strong>{title}</strong><span>{body}</span></li>)}
+        </ul>
+      </div>
+      <section className="cp-how ep-how" aria-label="How it works">
+        <div className="cp-head"><h3>How it works</h3><span className="cp-hint">From this estimate to finished work</span></div>
+        <ol>
+          {processSteps(doc).map(([title, body], i) => <li key={title}><span className="cp-wk" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><strong>{title}</strong><p>{body}</p></li>)}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
 function Overview({ doc, bookingSlot, afterProject, open }) {
   const { preparer, client } = doc;
   const prepared = [client.name && `Prepared for ${client.name}`, doc.projectAddress].filter(Boolean).join(' · ');
@@ -86,7 +112,7 @@ function Overview({ doc, bookingSlot, afterProject, open }) {
     <div className="ep-inner ep-over">
       <div className="ep-over-main">
         <p className="cp-kicker">{doc.proposalName ? `Your estimate · ${doc.proposalName}` : 'Your estimate'}</p>
-        <Title level="h1">{cleanTitle(doc.title)}</Title>
+        <Title level={doc.signed ? 'h1' : 'h2'}>{cleanTitle(doc.title)}</Title>
         {prepared && <p className="cp-prepared">{prepared}</p>}
         <Status doc={doc} bookingSlot={bookingSlot} />
         {afterProject}
@@ -288,7 +314,7 @@ function Time({ doc, totals, open }) {
 
 const LAST = { Approve: 'Approve your estimate', Sign: 'Sign your estimate', 'Next step': 'What happens next' };
 
-function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go, name }) {
+function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go, priceAt, name }) {
   const button = cta && cta.mode !== 'approve' && hasDock(doc, readOnly);
   const label = button ? ctaLabel(cta.mode, totals.choice) : '';
   const href = cta?.href || '#';
@@ -303,7 +329,7 @@ function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go, na
           <Title>{LAST[name] || name}</Title>
           <div className="cp-head">
             <h3>{!acting ? 'Your estimate' : name === 'Sign' ? 'You are signing for' : 'You are approving'}</h3>
-            {!readOnly && (doc.choices.length > 0 || doc.options.length > 0) && <button type="button" className="ep-link" onClick={() => go(1, true)}>Change</button>}
+            {!readOnly && (doc.choices.length > 0 || doc.options.length > 0) && <button type="button" className="ep-link" onClick={() => go(priceAt, true)}>Change</button>}
           </div>
           <ul className="cp-led">
             {totals.choice && <li><span>{totals.choice.tag}{totals.choice.name && totals.choice.name !== totals.choice.tag ? ` · ${totals.choice.name}` : ''}</span><span className="cp-mono">{money(totals.choice.price || 0)}</span></li>}
@@ -345,6 +371,7 @@ export default function PagedEstimate({
   const [initial] = useState(() => (typeof window === 'undefined' ? 0 : Math.max(0, sections.findIndex(s => `#${s.id}` === window.location.hash))));
   const { cur, acc, dragging, moved, go, step } = usePagedScroll({ count: sections.length, initial, rootRef: root, stageRef: stage, blocked: !!sheet });
   const section = sections[cur];
+  const priceAt = sections.findIndex(s => s.id === 'price');
   const close = useCallback(() => setSheet(''), []);
 
   // The page behind never scrolls while this view is open.
@@ -404,17 +431,18 @@ export default function PagedEstimate({
   const fill = i => (i === cur ? Math.max(acc, 0) : i === cur - 1 && acc < 0 ? 1 + acc : i < cur ? 1 : 0);
 
   const body = id => {
+    if (id === 'about') return <Welcome doc={doc} />;
     if (id === 'overview') return <Overview doc={doc} bookingSlot={bookingSlot} afterProject={afterProject} open={setSheet} />;
     if (id === 'price') return <Price doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} totals={totals} open={setSheet} />;
     if (id === 'included') return <Work doc={doc} picks={picks} open={setSheet} />;
     if (id === 'timeline') return <Time doc={doc} totals={totals} open={setSheet} />;
-    return <Next doc={doc} picks={picks} totals={totals} readOnly={readOnly} cta={cta} nextSteps={nextSteps} ask={ask} extra={extra} go={go} name={sections[sections.length - 1].name} />;
+    return <Next doc={doc} picks={picks} totals={totals} readOnly={readOnly} cta={cta} nextSteps={nextSteps} ask={ask} extra={extra} go={go} priceAt={priceAt} name={sections[sections.length - 1].name} />;
   };
 
   const prev = sections[cur - 1];
   const next = sections[cur + 1];
   const target = acc > 0 ? next : acc < 0 ? prev : null;
-  const showTotal = doc.priced && cur > 1 && section.id !== 'next';
+  const showTotal = doc.priced && cur > priceAt && section.id !== 'next';
   const hint = <span className="ep-hint">Scroll, swipe, or press <kbd>&rarr;</kbd> {next ? 'for the next section' : 'or use the bar above'}</span>;
   // On a phone, Back moves into More so the section names have room.
   const tools = (
@@ -427,7 +455,7 @@ export default function PagedEstimate({
 
   return (
     <div className={`cx cx-letter ep${dragging ? ' is-dragging' : ''}`} ref={root}>
-      <a className="ep-skip" href="#price" onClick={e => { e.preventDefault(); go(1, true); }}>Skip to the price</a>
+      <a className="ep-skip" href="#price" onClick={e => { e.preventDefault(); go(priceAt, true); }}>Skip to the price</a>
       <header className="ep-top">
         {back && !narrow && <div className="ep-back">{back}</div>}
         <img className="cx-wordmark ep-mark" src={WORDMARK.src} width={WORDMARK.width} height={WORDMARK.height} alt={WORDMARK.alt} />

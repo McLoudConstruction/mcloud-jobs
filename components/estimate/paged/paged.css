@@ -131,6 +131,17 @@
 .ep-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; border-top: 2px solid var(--ink); margin-top: -1px; padding-top: 10px; }
 .cx.ep .ep-strip p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 
+/* The introduction: who we are above, the steps across the bottom. The words
+   and lists are the ones the one page view uses. */
+.ep-about { display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 4vh, 44px); min-height: 100%; }
+.ep-about-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 0 clamp(36px, 5vw, 70px); align-items: center; }
+.cx.ep .ep-about .ep-title h1 { font-size: clamp(32px, 4.6vw, 62px); line-height: .98; margin: 4px 0 8px; }
+.cx.ep p.ep-about-body { margin: 6px 0 0; font-size: 16px; line-height: 1.6; max-width: 640px; }
+.ep-about .cp-about-points { margin: 0; border-top: 2px solid var(--ink); }
+.ep-how .cp-head { margin-top: 0; padding-bottom: 6px; }
+.ep-how ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 18px; }
+.cx.ep .ep-how li { display: flex; flex-direction: column; gap: 4px; border-bottom: 0; padding: 10px 0 0; }
+
 /* Differences between Choices, one column for each. */
 .ep-row { display: grid; grid-template-columns: 170px repeat(var(--cols), minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .ep-row > strong { padding: 12px 14px 12px 0; }
@@ -199,6 +210,7 @@
   .ep-cell { padding-top: 13px; padding-bottom: 13px; font-size: 16px; }
   .ep-glance dl > div { padding: 12px 0; }
   .ep-glance dd { font-size: 16px; }
+  .cx.ep p.ep-about-body { font-size: 18px; }
 }
 
 /* Bottom bar. */
@@ -222,7 +234,7 @@
 .ep-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); }
 
 @media (min-width: 900px) { .ep-scrim { align-items: center; padding: 24px; } .ep-sheet { border-radius: 14px; } }
-@media (max-width: 1199px) { .ep-progress .ep-wide { display: none; } .ep-progress .ep-short { display: inline; } .ep-top { gap: 14px; } }
+@media (max-width: 1399px) { .ep-progress .ep-wide { display: none; } .ep-progress .ep-short { display: inline; } .ep-top { gap: 14px; } }
 @media (max-width: 899px) {
   .ep-top { gap: 6px; padding-left: 12px; padding-right: 6px; }
   .ep-mark { display: none; }
@@ -230,6 +242,17 @@
   .ep-seg { font-size: 10px; letter-spacing: .02em; }
   .ep-screen { padding: 12px 18px; }
   .ep-price { display: block; }
+  .ep-about { gap: 12px; }
+  .cx.ep .ep-about .ep-title h1 { font-size: 29px; }
+  .ep-about .cp-about-points span { display: none; }
+  .ep-about-top { display: block; }
+  .cx.ep p.ep-about-body { font-size: 15px; line-height: 1.5; }
+  .ep-about .cp-about-points { margin-top: 10px; }
+  .ep-about .cp-about-points li { padding-top: 5px; padding-bottom: 5px; font-size: 15px; }
+  .ep-about .cp-about-points li::before { top: 12px; }
+  .ep-how ol { display: block; }
+  .cx.ep .ep-how li { display: grid; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .cx.ep .ep-how li p, .ep-how .cp-hint { display: none; }
   .ep-price .ep-long { display: none; }
   .ep-over { display: flex; flex-direction: column; }
   .ep-over-main { flex: 1 1 auto; justify-content: flex-start; }
@@ -242,6 +265,8 @@
   .ep-glance dd li { -webkit-line-clamp: 1; }
   .ep-glance dd small { display: none; }
   .ep-seg-name b { display: none; }
+  .ep-progress li:has(.is-cur) { flex: 2.4; }
+  .ep-seg:not(.is-cur) .ep-seg-name { visibility: hidden; }
   .ep-price .ep-title .cp-hint:not(.is-warn) { display: none; }
   .ep-bar .ep-btn { white-space: nowrap; padding: 0 14px; }
   .ep-bar-mid { flex-direction: column; align-items: center; }
@@ -267,7 +292,19 @@
   .ep-bar .ep-short { display: inline; }
 }
 
-@media (max-width: 899px) and (max-height: 739px) { .ep-glance { display: none; } }
+@media (max-width: 899px) and (max-height: 739px) {
+  .ep-glance { display: none; }
+  .ep-about .cp-about-points { display: none; }
+  .cx.ep p.ep-about-body { font-size: 14px; line-height: 1.45; }
+  .cx.ep .ep-about .ep-title h1 { font-size: 26px; }
+}
+/* A short wide screen gives the introduction less air. */
+@media (min-width: 900px) and (max-height: 699px) {
+  .ep-about { gap: 12px; }
+  .cx.ep .ep-about .ep-title h1 { font-size: 34px; }
+  .cx.ep p.ep-about-body, .cx.ep .ep-how li p { font-size: 13px; line-height: 1.45; }
+  .ep-about .cp-about-points li { padding-top: 7px; padding-bottom: 7px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ep-screen, .ep-screen:not([aria-hidden]), .ep-track i { transition: none; }

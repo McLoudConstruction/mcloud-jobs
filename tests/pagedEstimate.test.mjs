@@ -22,15 +22,16 @@ test('the quick facts carry no price', () => {
   assert.doesNotMatch(JSON.stringify(rows), /\$/);
 });
 
-test('a Choice estimate has five sections in order', () => {
+test('a Choice estimate opens with the introduction, then the rest in order', () => {
   const doc = buildEstimateDocument(fx.bathChoices());
-  assert.deepEqual(ids(pagedSections(doc, { cta: { mode: 'continue' } })), ['overview', 'price', 'included', 'timeline', 'next']);
+  assert.deepEqual(ids(pagedSections(doc, { cta: { mode: 'continue' } })), ['about', 'overview', 'price', 'included', 'timeline', 'next']);
+  assert.deepEqual(ids(pagedSections({ ...doc, signed: true })).slice(0, 2), ['overview', 'price']);
 });
 
 test('sections with nothing to show are left out', () => {
   const doc = buildEstimateDocument(fx.kitchen());
   const bare = { ...doc, choices: [], options: [], baseLines: [], materials: [], generalConditions: null, timeline: [], assumptions: [], exclusions: [], company: {} };
-  assert.deepEqual(ids(pagedSections(bare)), ['overview', 'price', 'next']);
+  assert.deepEqual(ids(pagedSections(bare)), ['about', 'overview', 'price', 'next']);
 });
 
 test('the last section only promises signing when it can happen', () => {
