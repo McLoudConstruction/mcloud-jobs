@@ -50,3 +50,18 @@ test('a signed contract prints the signature and signer', async () => {
   assert.ok(pages.flat().some(m => m.type === 'image' && m.src === png));
   assert.ok(words(pages).includes('Homeowner: Pat Example'));
 });
+
+test('long scopes and terms fill each page instead of leaving it half empty', async () => {
+  const long = 'Repair walls at the removed surround, widened doorway and fixture rough ins, then prime ready for paint.';
+  for (let n = 1; n <= 40; n += 3) {
+    for (const extra of [0, 3, 14]) {
+      const j = { ...job, scope_items: Array.from({ length: n }, () => ({ text: long })), additional_terms: Array.from({ length: extra }, () => ({ text: long })) };
+      const { pages } = await layoutContract({ job: j, company, withSignature: false });
+      pages.slice(0, -1).forEach((page, i) => {
+        const lowest = Math.max(...page.filter(m => m.type === 'text' && m.y < 705).map(m => m.y));
+        // The most that can be left is the price block, kept with its payments.
+        assert.ok(698 - lowest < 180, `scope ${n}, terms ${extra}, page ${i + 1}: ${Math.round(698 - lowest)}pt blank`);
+      });
+    }
+  }
+});
