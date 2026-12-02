@@ -96,28 +96,32 @@ export default function PublicSignPage() {
   if (preview) return <SignContract preview={preview} logoUrl={logoUrl} onSign={sign} saving={busy} error={error} backHref={`${back}${signQuery(picks)}`} />;
 
   return (
-    <Shell company={doc.company} back={<a className="cx-btn cx-btn-small" href={`${back}${signQuery(picks)}`}>Back to the estimate</a>}>
-      <div className="cx-section">
-        <h1>Confirm it is you</h1>
-        {pass && !error ? <p role="status">Opening your contract…</p> : (
-          <>
-            <p>Before you sign, we send a 6 digit code to the email your estimate went to.</p>
-            {!sentTo ? <button type="button" className="cx-btn cx-btn-primary" onClick={sendCode} disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button> : (
-              <form onSubmit={checkCode}>
-                <p role="status">We sent a code to {sentTo}. It works for 15 minutes.</p>
-                <label htmlFor="sign-code">Code</label>
-                <input id="sign-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={e => setCode(e.target.value)} style={{ maxWidth: 200, fontSize: 22, letterSpacing: 4 }} />
-                <div className="cx-row" style={{ marginTop: 12 }}>
+    <div className="cx-confirm">
+      <Shell company={doc.company} back={<a className="cx-quiet" href={`${back}${signQuery(picks)}`}>Back to the estimate</a>}>
+        <div className="cx-section">
+          <h1>Confirm it is you</h1>
+          {pass && !error ? <p role="status">Opening your contract…</p> : (
+            <>
+              {!sentTo ? (
+                <>
+                  <p>Before you sign, we send a 6 digit code to the email your estimate went to.</p>
+                  <button type="button" className="cx-btn cx-btn-primary" onClick={sendCode} disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
+                </>
+              ) : (
+                <form onSubmit={checkCode}>
+                  <p role="status">We sent a 6 digit code to {sentTo}. It works for 15 minutes.</p>
+                  <label htmlFor="sign-code">Code</label>
+                  <input id="sign-code" className="cx-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={e => setCode(e.target.value)} />
                   <button type="submit" className="cx-btn cx-btn-primary" disabled={busy || code.replace(/\D/g, '').length !== 6}>{busy ? 'Checking…' : 'Continue'}</button>
-                  <button type="button" className="cx-btn" onClick={sendCode} disabled={busy}>Send a new code</button>
-                </div>
-              </form>
-            )}
-            {error && <div className="cx-notice cx-notice-warn" role="alert">{error}</div>}
-            {pass && error && <button type="button" className="cx-btn" onClick={() => { stored.set(token, ''); setPass(''); setError(''); }}>Start over</button>}
-          </>
-        )}
-      </div>
-    </Shell>
+                  <p className="cx-again">Did not get it? <button type="button" className="cx-quiet" onClick={sendCode} disabled={busy}>Send a new code</button></p>
+                </form>
+              )}
+              {error && <div className="cx-notice cx-notice-warn" role="alert">{error}</div>}
+              {pass && error && <button type="button" className="cx-btn" onClick={() => { stored.set(token, ''); setPass(''); setError(''); }}>Start over</button>}
+            </>
+          )}
+        </div>
+      </Shell>
+    </div>
   );
 }

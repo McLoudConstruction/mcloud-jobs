@@ -151,6 +151,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
       documentUrl={`${SITE_URL}/jobs/${jobId}/proposal${proposalId ? `/${proposalId}` : ''}`}
       estimateLink={() => estimateShareUrl({ jobId, proposalId, forSend: true })}
       signOnce={signOnce}
+      clientContract={doc.clientContract}
       signerEmail={job.signer_email || job.customer_email || job.billing_email || ''}
       customerName={job.customer_contact || job.customer_name}
       jobId={jobId}

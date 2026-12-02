@@ -46,6 +46,12 @@ test('a client issued contract is not described as ours to sign', () => {
   assert.equal(steps[1][0], 'Approve the work');
 });
 
+test('signing wording follows where the customer signs', () => {
+  const doc = { choices: [{}], options: [] };
+  assert.match(processSteps({ ...doc, signFromEstimate: true })[1][1], /on your online estimate and sign/);
+  assert.match(processSteps(doc)[1][1], /in your customer portal and sign/);
+});
+
 test('rows that run onto a second page are shared evenly', () => {
   assert.deepEqual([...evenBreaks(Array(12).fill(50), 500, 500, 30)], [6]);
   assert.deepEqual([...evenBreaks(Array(21).fill(50), 500, 500)], [7, 14]);

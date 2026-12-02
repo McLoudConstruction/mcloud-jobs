@@ -8,7 +8,7 @@ import { authedFetch } from '../lib/aiFetch';
 import { jobGreeting } from '../lib/names';
 import { reviewBeforeSend } from '../lib/sendPreview';
 
-export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl, estimateLink, signOnce, signerEmail }) {
+export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl, estimateLink, signOnce, signerEmail, clientContract }) {
   const [email, setEmail] = useState(defaultEmail || '');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false); // locks both buttons after a successful send, for the life of this page visit
@@ -76,7 +76,7 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
   // invite waits until the customer has signed.
   const linked = !!estimateLink;
   const signer = (signerEmail || '').trim().toLowerCase();
-  const otherSigner = linked && signOnce && signer && email.trim() && email.trim().toLowerCase() !== signer;
+  const otherSigner = linked && !clientContract && signOnce && signer && email.trim() && email.trim().toLowerCase() !== signer;
 
   async function send(withAttachment) {
     if (sent || sending) return; // already sent this visit, or a send is already in flight — block accidental double-send
@@ -88,7 +88,7 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
       let holdPortal = false;
       if (linked) {
         const { data: on, error } = await supabase.rpc('sign_once_enabled');
-        holdPortal = !error && !!on;
+        holdPortal = !error && !!on && !clientContract;
       }
       const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url });
       const recipients = [email, ...notifyList].filter(Boolean).join(', ');
@@ -155,12 +155,12 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
         <label>Customer email</label>
         <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="customer@email.com" />
 
-        {linked && signOnce === true && (
+        {linked && !clientContract && signOnce === true && (
           <p style={{ fontSize: 12.5, color: 'var(--ink-soft)', margin: '10px 0 0' }}>
             The customer opens the estimate with no sign in and signs to approve. Their portal invite goes out at 8 a.m. the next day.
           </p>
         )}
-        {linked && signOnce === false && (
+        {linked && !clientContract && signOnce === false && (
           <p role="alert" style={{ fontSize: 12.5, color: '#a13f3f', margin: '10px 0 0' }}>
             One signature is switched off, so the customer has to sign in to approve. Turn it on in Settings, Automation.
           </p>

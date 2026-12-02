@@ -435,7 +435,7 @@ function SignOnceSettings() {
   return (
     <SectionShell
       title="One signature"
-      intro="The client reads the contract, with the Notice to Owner in it, and signs once. That approves the estimate and signs the contract. From the estimate link they confirm their email with a code first. At signing the portal invite goes out and the deposit invoice is drafted for you to send. Estimate links last 90 days."
+      intro="The client reads the contract, with the Notice to Owner in it, and signs once. That approves the estimate and signs the contract. From the estimate link they confirm their email with a code first. The portal invite goes out at 8 a.m. the day after signing, and the deposit invoice is drafted for you to send. Estimate links last 90 days."
       section={s}
     >
       <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, cursor: 'pointer' }}>
