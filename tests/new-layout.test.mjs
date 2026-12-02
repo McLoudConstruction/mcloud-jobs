@@ -120,10 +120,14 @@ test('one list with views and needs action first', () => {
   };
   const rows = buildRows(raw, { today });
   assert.deepEqual(rows.map(r => r.view), ['leads', 'waiting', 'completed', 'lost']);
-  assert.equal(filterRows(rows, 'all').length, 3);
+  // Leads are not projects.
+  assert.deepEqual(filterRows(rows, 'all').map(r => r.id), ['b', 'c']);
+  assert.deepEqual(filterRows(rows, 'leads').map(r => r.id), ['a']);
   assert.equal(sortRows(filterRows(rows, 'all'))[0].id, 'b');
   assert.equal(needsYou(rows)[0].id, 'b');
-  assert.equal(viewCounts(rows, 2).leads, 3);
+  assert.equal(viewCounts(rows).all, 2);
+  assert.equal(viewOf(job(), { walkOn: today }), 'walkthroughs');
+  assert.equal(viewOf(job({ scheduled_start_date: today })), 'approved');
   assert.equal(viewOf(job({ stage: 'inspected' })), 'estimating');
   assert.equal(leadRows([{ stage: 'contacted' }, { stage: 'contacted', job_id: 'a' }, { stage: 'lost' }]).length, 1);
 });

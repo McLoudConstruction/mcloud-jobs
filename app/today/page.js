@@ -111,7 +111,7 @@ export default function TodayPage() {
             <p>{lead.contact_name || lead.company || 'Someone'} asked about {lead.project || 'a project'}.</p>
             <small>{[lead.source && `From ${lead.source}`, lead.created_at && new Date(lead.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</small>
           </div>
-          <div className="lt-actions"><Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href={appHref('jobs', { view: 'leads', lead: lead.id })}>Open lead</Link></div>
+          <div className="lt-actions"><Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href={appHref('leads', { lead: lead.id })}>Open lead</Link></div>
         </li>
       );
     }

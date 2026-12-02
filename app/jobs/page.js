@@ -11,10 +11,10 @@ import { STAGE_ORDER, STAGE_LABELS, formattedProjectNumber } from '../../lib/con
 // Work is finished once a job reaches Completed — through invoicing and
 // payment it stays on the Completed tab rather than crowding Active.
 import JobsBoard from '../../components/v2/JobsBoard';
-import ClassicLeads from '../../components/leads/ClassicLeads';
 import { useLayout } from '../../lib/useLayout';
 import { useJobHoldOn } from '../../lib/useJobHold';
 import { appHref } from '../../lib/links';
+import { isLeadStageJob } from '../../lib/leads';
 const COMPLETED_STAGES = ['completed', 'invoiced', 'paid'];
 const ACTIVE_STAGE_ORDER = STAGE_ORDER.filter(s => !COMPLETED_STAGES.includes(s));
 const STAGES = ['all', ...ACTIVE_STAGE_ORDER];
@@ -62,7 +62,7 @@ function ClassicJobTracker() {
     };
   }, [session]);
 
-  const activeJobs = useMemo(() => jobs.filter(j => j.stage !== 'lost' && !COMPLETED_STAGES.includes(j.stage)), [jobs]);
+  const activeJobs = useMemo(() => jobs.filter(j => j.stage !== 'lost' && !COMPLETED_STAGES.includes(j.stage) && !isLeadStageJob(j)), [jobs]);
   const holdOn = useJobHoldOn(!!session);
   const [holds, setHolds] = useState({});
   useEffect(() => {
@@ -101,7 +101,7 @@ function ClassicJobTracker() {
         <div className="top-actions">
           <h2 style={{ margin: 0, color: 'var(--heading)' }}>Projects</h2>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Link href="/jobs?view=leads" className="btn">Leads</Link>
+            <Link href={appHref('leads')} className="btn">Leads</Link>
             {!isMobile && <Link href="/jobs/new" className="btn btn-primary">+ New Opportunity</Link>}
           </div>
         </div>
@@ -220,9 +220,19 @@ function ClassicJobTracker() {
 
 function Tracker() {
   const { on } = useLayout();
-  const view = useSearchParams().get('view');
-  if (on) return <JobsBoard />;
-  return view === 'leads' ? <ClassicLeads /> : <ClassicJobTracker />;
+  const params = useSearchParams();
+  const router = useRouter();
+  const view = params.get('view');
+  const oldLeadLink = ['leads', 'walkthroughs'].includes(view);
+  // Bookmarks and emails from when leads were a view on Projects.
+  useEffect(() => {
+    if (!oldLeadLink) return;
+    const keep = new URLSearchParams(params);
+    keep.delete('view');
+    router.replace(`${appHref('leads')}${keep.size ? `?${keep}` : ''}`);
+  }, [oldLeadLink, params, router]);
+  if (oldLeadLink) return null;
+  return on ? <JobsBoard /> : <ClassicJobTracker />;
 }
 
 export default function JobTrackerPage() {

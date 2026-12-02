@@ -10,6 +10,8 @@ import { appHref, jobHref } from '../../../../lib/links';
 
 const DAYS = 28; // four weeks on screen
 const ACTIVE_STAGES = ['approved', 'scheduled', 'active'];
+// A short job can be dated before it is approved. It belongs here too.
+const DATED_FILTER = `stage.in.(${ACTIVE_STAGES.join(',')}),and(stage.in.(new,inspected,proposal_delivered),scheduled_start_date.not.is.null)`;
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d); };
@@ -44,7 +46,7 @@ export default function ScheduleBoardPage() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const { data: jobs, error: jobErr } = await supabase.from('jobs').select('id, project_number, customer_name, project_address, stage').in('stage', ACTIVE_STAGES);
+    const { data: jobs, error: jobErr } = await supabase.from('jobs').select('id, project_number, customer_name, project_address, stage').or(DATED_FILTER);
     if (jobErr) { setError(jobErr.message); return; }
     const jobIds = (jobs || []).map(j => j.id);
     if (!jobIds.length) { setData({ jobs: [], phases: [], workOrders: [], companies: {}, unavailability: [], compliance: {}, blackouts: [] }); return; }

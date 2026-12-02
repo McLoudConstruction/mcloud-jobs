@@ -103,7 +103,7 @@ export default function ShellV2({ children }) {
 
   const newActions = [
     canAccessPath(role, '/jobs/new') && { key: 'job', label: 'New job', sub: 'A new lead or job', run: () => router.push(appHref('newJob')) },
-    canAccessPath(role, '/sales') && { key: 'lead', label: 'New lead', sub: 'Someone who is not a job yet', run: () => router.push(appHref('jobs', { view: 'leads', new: '1' })) },
+    canAccessPath(role, '/sales') && { key: 'lead', label: 'New lead', sub: 'Someone who is not a job yet', run: () => router.push(appHref('leads', { new: '1' })) },
     ...(canJobs ? (jobId ? [
       { key: 'walk', label: 'Start walkthrough', sub: 'Rooms, photos and priced items', run: () => router.push(`/jobs/${jobId}/walkthrough`) },
       { key: 'photo', label: 'Photo', sub: 'Add photos to this job', run: () => router.push(jobHref(jobId, 'photos')) },

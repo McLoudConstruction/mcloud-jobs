@@ -1107,7 +1107,7 @@ export default function JobDetailPage() {
         {tab === 'Schedule' && (
           <>
             {v2 && <WalkthroughBooker job={job} userId={session?.user?.id} onChanged={refreshHome} />}
-            <ScheduleCard job={job} jobId={id} onAddVisit={() => setScheduleItemOpen(true)} />
+            <ScheduleCard job={job} jobId={id} onAddVisit={() => setScheduleItemOpen(true)} onJobChanged={refreshHome} />
             <ScheduleRiskBadge jobId={id} />
             <ScheduleDelayCard jobId={id} job={job} />
             <BlackoutDatesCard jobId={id} />

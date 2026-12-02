@@ -36,6 +36,7 @@ const NAV_ITEMS = [
     label: 'Projects',
     icon: JobDashboardIcon,
     children: [
+      { href: '/jobs/leads', label: 'Leads' },
       { href: '/invoices', label: 'Invoicing' },
       { href: '/reviews', label: 'Reviews' },
       { href: '/estimating/assemblies', label: 'Assemblies' },

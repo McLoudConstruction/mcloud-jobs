@@ -9,6 +9,8 @@ import { STAGE_LABELS } from '../../../../lib/constants';
 import { appHref, jobHref } from '../../../../lib/links';
 
 const ACTIVE_STAGES = ['approved', 'scheduled', 'active'];
+// A short job can be dated before it is approved. It belongs here too.
+const DATED_FILTER = `stage.in.(${ACTIVE_STAGES.join(',')}),and(stage.in.(new,inspected,proposal_delivered),scheduled_start_date.not.is.null)`;
 const ZOOMS = [
   { key: 'week', label: 'Weeks', dayWidth: 28 },
   { key: 'month', label: 'Months', dayWidth: 12 },
@@ -51,7 +53,7 @@ export default function ProjectOverviewPage() {
     const { data: jobs, error: jobErr } = await supabase
       .from('jobs')
       .select('id, project_number, customer_name, project_address, stage')
-      .in('stage', ACTIVE_STAGES);
+      .or(DATED_FILTER);
     if (jobErr) { setError(jobErr.message); return; }
     const ids = (jobs || []).map(j => j.id);
     let phases = [];
