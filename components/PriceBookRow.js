@@ -1,6 +1,8 @@
 'use client';
 import { costTypeLabel } from '../lib/constants';
+import { useState } from 'react';
 import { usePriceItem } from '../lib/usePriceItem';
+import BookWording, { hasWording } from './BookWording';
 
 const money = cents => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const when = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -22,6 +24,7 @@ export function PriceHistory({ history }) {
 
 export default function PriceBookRow({ item, defaults, onSave }) {
   const { bind, problem, history, toggleHistory, setActive, price } = usePriceItem(item, defaults, onSave);
+  const [wording, setWording] = useState(false);
 
   const field = (key, label, extra = {}) => (
     <label className="pb-cell">
@@ -40,6 +43,7 @@ export default function PriceBookRow({ item, defaults, onSave }) {
         {field('margin_percent', 'Margin %', { inputMode: 'decimal', placeholder: String(defaults.marginPercent) })}
         <div className="pb-cell"><span>Sells for</span><div className="pb-static" title={price?.taxCents ? `Includes ${money(price.taxCents)} sales tax in cost` : undefined}>{price ? money(price.sellCents) : ''}</div></div>
         <div className="pb-actions">
+          {hasWording(item) && <button type="button" className="btn btn-sm" aria-expanded={wording} onClick={() => setWording(w => !w)}>Wording{item.scope_text ? ' ✓' : ''}</button>}
           <button type="button" className="btn btn-sm" aria-expanded={!!history} onClick={toggleHistory}>History</button>
           {item.active
             ? <button type="button" className="btn btn-sm" onClick={() => setActive(false)}>Remove</button>
@@ -47,6 +51,7 @@ export default function PriceBookRow({ item, defaults, onSave }) {
         </div>
       </div>
       {problem && <div role="alert" className="error-text">{problem}</div>}
+      {wording && <BookWording item={item} onSave={patch => onSave(item.id, patch)} />}
       <PriceHistory history={history} />
     </div>
   );

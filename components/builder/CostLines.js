@@ -90,6 +90,7 @@ function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook })
         {` · margin ${Math.round((price?.margin || 0) * 10) / 10}%${item.margin_percent !== null && item.margin_percent !== undefined ? ' (set here)' : ''}`}
         {item.qty_source?.kind === 'shower' ? ' · quantity from shower size' : ''}
         {alsoBook ? ' · changes also update the price book' : ''}
+        {item.needs_price && <span className="error-text"> · needs your cost{!locked && <> <button type="button" className="scope-line-link" onClick={() => onChange({ needs_price: false })}>No charge</button></>}</span>}
       </div>
       {open && (
         <div className="eb-drawer">

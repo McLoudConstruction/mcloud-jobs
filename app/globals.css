@@ -2974,3 +2974,25 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .wb-visit { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--panel-line); font-size: 14px; }
 .wb-links:not(:empty) { margin-top: 10px; }
 @media (max-width: 640px) { .wb .wb-form label { flex: 1 1 130px; } .wb .wb-form select, .wb .wb-form input { width: 100%; min-width: 0; } .wb .wb-form .btn { width: 100%; } }
+
+/* General conditions checklist */
+.eb-gc-days > span { display: block; }
+.eb-gc-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 120px 100px; gap: 10px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--panel-line); }
+.eb-gc-row label { margin: 0; }
+.eb-gc-row label > span { display: block; font-size: 11px; color: var(--ink-soft); }
+.eb-gc-row .eb-gc-on { display: flex; gap: 8px; align-items: center; align-self: center; }
+.eb-gc-row .eb-gc-on input { width: auto; }
+.eb-gc-row .eb-gc-on > span { font-size: 14px; color: inherit; }
+.eb-gc-note { grid-column: 1 / -1; font-size: 12px; }
+@media (max-width: 640px) {
+  .eb-gc-row { grid-template-columns: 1fr 1fr 1fr; }
+  .eb-gc-row .eb-gc-on { grid-column: 1 / -1; }
+}
+
+/* Client wording on a price book item */
+.pb-wording { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; padding: 8px 0; text-align: left; }
+.pb-wording label { margin: 0; }
+.pb-wording label > span { display: block; font-size: 11px; color: var(--ink-soft); }
+.kit-cost { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--panel-line); }
+.kit-cost > b { flex: 1; min-width: 160px; font-weight: 600; }
+.kit-cost select, .kit-cost input { width: auto; margin: 0; }

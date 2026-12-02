@@ -5,6 +5,7 @@ import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
 import PriceBookImport from '../../../components/PriceBookImport';
 import PriceBookRow from '../../../components/PriceBookRow';
+import GcRates from '../../../components/GcRates';
 import PriceBookLight from '../../../components/v2/PriceBookLight';
 import { useLayout } from '../../../lib/useLayout';
 import { askConfirm } from '../../../lib/dialogs';
@@ -135,6 +136,7 @@ export default function PriceBookPage() {
           form={form} set={set} addItem={addItem} adding={adding} error={error} limit={limit} setLimit={setLimit}
           saveItem={saveItem} reload={load} savedAt={savedAt}
         />
+        <div className="container container-wide lt"><GcRates /></div>
       </AppShell>
     );
   }
@@ -173,6 +175,8 @@ export default function PriceBookPage() {
         </form>
 
         {items && <PriceBookImport items={items} onDone={load} />}
+
+        <GcRates />
 
         <div className="card">
           <div className="pb-filters">

@@ -8,6 +8,8 @@ import CostLines, { money } from './CostLines';
 import EstimateSetupCard from '../EstimateSetupCard';
 import EstimateSendStatus from '../EstimateSendStatus';
 import CompareCard from './CompareCard';
+import GcChecklist from './GcChecklist';
+import { wordingFromBook } from '../../lib/kitCosts';
 import OutsideTracking from '../OutsideTracking';
 import { compareChoices } from '../../lib/choiceCompare';
 import { authedFetch } from '../../lib/aiFetch';
@@ -19,7 +21,7 @@ import { targetPrice, priceFollows, priceToSave } from '../../lib/estimatePrice'
 import { builderTargets, itemsFor, scopeFields, editRules, meterSteps, nextChoiceLabel, SOURCE_TABLE } from '../../lib/estimateBuilder';
 import * as db from '../../lib/estimateBuilderData';
 import { checkReadiness } from '../../lib/readiness';
-import { estimateSummary } from '../../lib/estimateModel';
+import { estimateSummary, gcByChoice } from '../../lib/estimateModel';
 import { describeTerms, effectiveTerms } from '../../lib/paymentTerms';
 import { marginStatus, COMPANY_MARGIN_PERCENT } from '../../lib/redesign/pricing';
 import { useContractMinimumSetting } from '../../lib/contractMinimum';
@@ -110,10 +112,13 @@ export default function EstimateBuilder({ jobId }) {
   // Writes a target's price and cost. A price set by hand is left alone.
   function savePrice(next, target, calc, { force = false } = {}) {
     const rules = editRules(next.job);
-    if (rules.locked) return next;
+    // The checklist sets the general conditions price itself.
+    if (rules.locked || (target.kind === 'general' && next.gc?.length)) return next;
     const table = SOURCE_TABLE[target.kind];
     const writeCost = { projected_cost: Math.round(calc.cost * 100) / 100 };
-    const allowed = force || (follows.current[target.key] && !rules.manualPrice);
+    // A part with a blank cost is not priced from what is there so far.
+    const waiting = itemsFor(target, next.items).some(i => i.needs_price);
+    const allowed = !waiting && (force || (follows.current[target.key] && !rules.manualPrice));
     // No costs means nothing to price: the saved price is not wiped.
     const price = allowed && calc.sale > 0
       ? priceToSave({ saved: target.price, calculated: calc.sale, minimum: target.kind === 'base' ? minimum : 0 })
@@ -207,12 +212,19 @@ export default function EstimateBuilder({ jobId }) {
     job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings,
     choiceId: recommended?.id || null, optionIds: options.filter(o => o.row.included).map(o => o.id),
   });
+  const byChoice = gcByChoice(data.choices);
+  const gcRow = byChoice ? data.gc?.find(r => r.choice_id === recommended?.id) : null;
   const bought = targets.filter(t => (t.kind === 'choice' ? t.id === recommended?.id : t.kind === 'option' ? t.row.included : t.kind === 'general' ? summary.generalConditionsApplies : true));
-  const cost = bought.reduce((s, t) => s + calculate(data, t).cost, 0);
+  const costOf = t => (t.kind === 'general' && byChoice ? Number(gcRow?.cost) || 0 : calculate(data, t).cost);
+  const cost = bought.reduce((s, t) => s + costOf(t), 0);
   const profit = summary.total - cost;
   const margin = summary.total > 0 ? (profit / summary.total) * 100 : null;
   const status = marginStatus(margin, Number(defaults.companyMarginPercent));
-  const readiness = checkReadiness({ job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings, taggedPhotos: photos, preparer: { photo_storage_path: photoPath } });
+  const readiness = checkReadiness({
+    job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings, taggedPhotos: photos, preparer: { photo_storage_path: photoPath },
+    unpricedCosts: data.items.filter(i => i.needs_price && !i.merged_from_group_id).length,
+    gcOpen: (data.gc || []).filter(r => r.price === null).length,
+  });
   const terms = effectiveTerms(job, settings).terms;
 
   // The preview must show what was just typed.
@@ -226,18 +238,24 @@ export default function EstimateBuilder({ jobId }) {
   const chip = t => (
     <button key={t.key} type="button" role="tab" aria-selected={t.key === target.key} className={`eb-chip ${t.key === target.key ? 'active' : ''}`} onClick={() => setActiveKey(t.key)}>
       <span>{t.label}</span>
-      <small>{Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
+      <small>{t.kind === 'general' && byChoice ? 'By Choice' : Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
     </button>
   );
 
   function changeItem(id, patch) {
     saver.queue(`job_estimate_items|${id}`, patch);
-    changeCosts(target.key, d => ({ ...d, items: d.items.map(i => (i.id === id ? { ...i, ...patch } : i)) }));
+    // The database clears the flag when a cost is typed; match it here.
+    const priced = clean(patch.unit_price) > 0;
+    changeCosts(target.key, d => ({ ...d, items: d.items.map(i => (i.id === id ? { ...i, ...patch, ...(priced && i.needs_price ? { needs_price: false } : {}) } : i)) }));
   }
   async function addLines(lines) {
     try {
       const rows = await db.addCostLines(jobId, scopeFields(target), lines);
       changeCosts(target.key, d => ({ ...d, items: [...d.items, ...rows] }));
+      // A price book item brings its customer wording with it.
+      const now = targetsOf(dataRef.current).find(t => t.key === target.key);
+      const scope = now && wordingFromBook(now.row.scope_items, lines, dataRef.current.book);
+      if (scope) editRow(now, { scope_items: scope });
       return true;
     } catch (err) {
       await notify(`Not added: ${err.message}`);
@@ -314,6 +332,7 @@ export default function EstimateBuilder({ jobId }) {
   const removeTarget = () => structural(async () => {
     if (!(await askConfirm(`Delete "${target.label}" with its scope and costs?`))) return;
     for (const i of items) saver.drop(`job_estimate_items|${i.id}`);
+    if (target.kind === 'general' && data.gc?.length) await db.clearGc(jobId);
     await db.removeRecord(SOURCE_TABLE[target.kind], target.id);
     saver.drop(`${SOURCE_TABLE[target.kind]}|${target.id}`);
     setActiveKey(null);
@@ -358,7 +377,11 @@ export default function EstimateBuilder({ jobId }) {
             </div>
           </div>
 
-          <div className="card" key={target.key}>
+          {target.kind === 'general' && data.gc !== null && (
+            <GcChecklist data={data} jobId={jobId} general={target} choices={choices} rules={rules} companyMargin={defaults.companyMarginPercent}
+              busy={busy} run={structural} />
+          )}
+          {!(target.kind === 'general' && data.gc?.length) && <div className="card" key={target.key}>
             <div className="eb-title">
               {target.kind === 'base' || target.kind === 'general' ? <h3>{target.label}</h3> : (
                 <input className="eb-name" aria-label="Name" value={target.row.label || ''} disabled={rules.locked}
@@ -383,7 +406,7 @@ export default function EstimateBuilder({ jobId }) {
                   onChange={e => editRow(target, { included: e.target.checked, default_included: e.target.checked })} /> Recommended, starts selected (the client can turn it off)</label>
               </div>
             )}
-            {target.kind === 'general' && <div className="eb-sub">Charged once, whatever else is picked.</div>}
+            {target.kind === 'general' && <div className="eb-sub">{data.gc === null ? '' : 'Or type it by hand here. '}Charged once, whatever else is picked.</div>}
             {target.kind === 'choice' && job.recommended_scope_option_id === target.id && (
               <label className="eb-note">Why we recommend it
                 <textarea rows={2} value={job.recommendation_note || ''} disabled={rules.locked}
@@ -399,8 +422,22 @@ export default function EstimateBuilder({ jobId }) {
             <CostLines items={items} prices={calc.lines} book={data.book} locked={rules.locked} ledger={light}
               onChange={changeItem} onDelete={deleteLine} onAdd={addLines}
               onSaveToBook={async item => {
-                const note = await db.saveToPriceBook(item);
-                const book = await db.loadBuilder(jobId).then(d => d.book).catch(() => null);
+                let note = await db.saveToPriceBook(item);
+                let book = await db.loadBuilder(jobId).then(d => d.book).catch(() => null);
+                // Ask once for the words the client should read with this item.
+                const kept = book && db.bookMatch(book, item);
+                if (kept && 'scope_text' in kept && !kept.scope_text) {
+                  const words = (await askText('What should the client read when this item is on an estimate? Cancel to skip.'))?.trim();
+                  if (words) {
+                    try {
+                      await db.persist(`price_book_items|${kept.id}`, { scope_text: words });
+                      book = book.map(b => (b.id === kept.id ? { ...b, scope_text: words } : b));
+                      note = 'Saved to the price book with its wording.';
+                    } catch (err) {
+                      note = `Saved, but not the wording: ${err.message}`;
+                    }
+                  }
+                }
                 if (book) commit({ ...dataRef.current, book });
                 return note;
               }} />
@@ -445,7 +482,10 @@ export default function EstimateBuilder({ jobId }) {
                 )}
               </div>
             )}
-          </div>
+          </div>}
+          {target.kind === 'general' && data.gc?.length > 0 && !rules.locked && (
+            <div className="eb-actions"><button type="button" className="btn btn-sm" onClick={removeTarget} disabled={busy}>Delete general conditions</button></div>
+          )}
         </div>
 
         <aside className="eb-side">

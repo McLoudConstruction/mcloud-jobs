@@ -24,7 +24,10 @@ export function viewedDocument(doc, selection) {
   return {
     ...rest,
     baseLines: strip(doc.baseLines),
-    choices: doc.choices.map(c => ({ ...c, lines: strip(c.lines) })),
+    choices: doc.choices.map(c => ({
+      ...c, lines: strip(c.lines),
+      ...(c.generalConditions ? { generalConditions: { ...c.generalConditions, lines: strip(c.generalConditions.lines) } } : {}),
+    })),
     options: doc.options.map(o => ({ ...o, lines: strip(o.lines) })),
     generalConditions: doc.generalConditions ? { ...doc.generalConditions, lines: strip(doc.generalConditions.lines) } : null,
     preparerName: preparer?.name || '',

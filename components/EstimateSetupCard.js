@@ -15,7 +15,8 @@ import { projectTitle, validDaysFor, validUntil, longDate, estimateSummary, init
 import { checkReadiness } from '../lib/readiness';
 import { KIT_CATEGORIES, categoryLabel, suggestCategory } from '../lib/kits';
 import { templateName } from '../lib/assemblies';
-import { applyKit, duplicateEstimate, saveAsKit, migrationHint } from '../lib/estimateActions';
+import { applyKit, loadKitCosts, duplicateEstimate, saveAsKit, migrationHint } from '../lib/estimateActions';
+import { sizesFrom, neededSizes, missingSizes } from '../lib/kitCosts';
 import { appHref } from '../lib/links';
 import { askConfirm } from '../lib/dialogs';
 
@@ -31,17 +32,20 @@ export default function EstimateSetupCard({ job, jobId, onSave, onApplied }) {
   const [revision, setRevision] = useState(0);
 
   const load = useCallback(async () => {
-    const [choices, groups, media, preparer, staff, snippets] = await Promise.all([
+    const [choices, groups, media, preparer, staff, snippets, unpriced, openGc] = await Promise.all([
       supabase.from('estimate_scope_options').select('*').eq('job_id', jobId).order('sort_order'),
       supabase.from('estimate_groups').select('*').eq('job_id', jobId).order('sort_order'),
       supabase.from('estimate_line_media').select('id', { count: 'exact', head: true }).eq('job_id', jobId).not('photo_id', 'is', null),
       supabase.rpc('get_estimate_preparer', { target_job_id: jobId }),
       supabase.from('staff_users').select('id, full_name, email, status').order('full_name'),
       supabase.from('estimate_snippets').select('*').eq('active', true).order('sort_order'),
+      supabase.from('job_estimate_items').select('id', { count: 'exact', head: true }).eq('job_id', jobId).eq('needs_price', true).is('merged_from_group_id', null),
+      supabase.from('estimate_gc').select('id', { count: 'exact', head: true }).eq('job_id', jobId).is('price', null),
     ]);
     setData({
       choices: choices.data || [], groups: groups.data || [], taggedPhotos: media.count || 0,
       preparer: preparer.data?.[0] || null, staff: (staff.data || []).filter(s => s.status === 'active'), snippets: snippets.data || [],
+      unpricedCosts: unpriced.count || 0, gcOpen: openGc.count || 0,
     });
   }, [jobId]);
 
@@ -58,7 +62,7 @@ export default function EstimateSetupCard({ job, jobId, onSave, onApplied }) {
   const picks = sortedChoices(job, choices);
   const selection = initialSelection({ job, choices, groups });
   const summary = estimateSummary({ job, choices, groups, settings, contractPrice: job.contract_price, choiceId: selection.choiceId, optionIds: selection.optionIds });
-  const readiness = checkReadiness({ job, choices, groups, settings, contractPrice: job.contract_price, taggedPhotos: data.taggedPhotos, preparer });
+  const readiness = checkReadiness({ job, choices, groups, settings, contractPrice: job.contract_price, taggedPhotos: data.taggedPhotos, preparer, unpricedCosts: data.unpricedCosts, gcOpen: data.gcOpen });
 
   async function save(patch) {
     setError('');
@@ -254,6 +258,8 @@ function KitDialog({ job, jobId, onClose, onDone }) {
   const [kits, setKits] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [sizing, setSizing] = useState(null); // { kit, lines }
+  const [typed, setTyped] = useState({ roomLengthFt: '', roomWidthFt: '', showerWidthIn: '', showerDepthIn: '', wallHeightFt: '8' });
   const suggested = suggestCategory(job);
 
   useEffect(() => {
@@ -263,15 +269,44 @@ function KitDialog({ job, jobId, onClose, onDone }) {
     });
   }, []);
 
-  async function apply(kit) {
+  async function apply(kit, sizes) {
     setBusy(kit.id); setError('');
     try {
-      const plan = await applyKit(jobId, kit);
-      await onDone([`Applied "${kit.label}".`, ...plan.skipped].join(' '));
+      if (!sizes) {
+        const lines = await loadKitCosts(kit.id);
+        if (neededSizes(lines).length) { setSizing({ kit, lines }); setBusy(''); return; }
+      }
+      const plan = await applyKit(jobId, kit, sizes || {});
+      const waiting = plan.waiting ? `${plan.waiting} cost line${plan.waiting === 1 ? ' needs' : 's need'} your cost before there is a price.` : '';
+      await onDone([`Applied "${kit.label}".`, waiting, ...plan.skipped].filter(Boolean).join(' '));
     } catch (err) {
       setError(migrationHint(err));
       setBusy('');
     }
+  }
+
+  if (sizing) {
+    const sizes = sizesFrom(typed);
+    const missing = missingSizes(sizing.lines, sizes);
+    const box = (key, label) => (
+      <div><label htmlFor={`kit-${key}`}>{label}</label><input id={`kit-${key}`} inputMode="decimal" value={typed[key]} onChange={e => setTyped(t => ({ ...t, [key]: e.target.value }))} /></div>
+    );
+    return (
+      <PopupModal open onClose={busy ? () => {} : onClose} maxWidth={560}>
+        <h3 style={{ marginTop: 0 }}>Sizes for {sizing.kit.label}</h3>
+        <div className="scope-line-grid">
+          {box('roomLengthFt', 'Room length, ft')}{box('roomWidthFt', 'Room width, ft')}
+          {box('showerWidthIn', 'Shower width, in')}{box('showerDepthIn', 'Shower depth, in')}
+          {box('wallHeightFt', 'Tiled wall height, ft')}
+        </div>
+        <div className="pick-intro">Floor {sizes.floor_sf} sq ft · Shower floor {sizes.shower_floor_sf} sq ft · Shower walls {sizes.wall_sf} sq ft</div>
+        {error && <div className="error-text" style={{ marginBottom: 10 }}>{error}</div>}
+        <div className="section-actions">
+          <button type="button" className="btn btn-sm btn-primary" disabled={!!busy || missing.length > 0} onClick={() => apply(sizing.kit, sizes)}>{busy ? 'Applying…' : 'Apply kit'}</button>
+          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setSizing(null)}>Back</button>
+        </div>
+      </PopupModal>
+    );
   }
 
   const sorted = [...(kits || [])].sort((a, b) => (b.category === suggested) - (a.category === suggested));

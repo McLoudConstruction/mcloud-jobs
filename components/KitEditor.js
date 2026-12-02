@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import ScopeLines from './ScopeLines';
 import PaymentTermsEditor from './PaymentTermsEditor';
+import KitCostLines from './KitCostLines';
 import { withLineIds, linesForSave } from '../lib/scopeItems';
 import { normalizeTerms } from '../lib/paymentTerms';
 import { CHANGE_TYPES } from '../lib/changeTypes';
@@ -96,6 +97,9 @@ export default function KitEditor({ kit, rows, onChanged, onError }) {
 
       <Pack title="Choices (customer picks one)" noun="Choice" list={choices} setList={setChoices} withRecommended />
       <Pack title="Options (any combination)" noun="Option" list={options} setList={setOptions} />
+
+      <h4 style={{ margin: '16px 0 6px' }}>Costs, private</h4>
+      <KitCostLines kitId={kit.id} choices={choices.filter(c => c.label?.trim())} options={options.filter(o => o.label?.trim())} />
 
       <h4 style={{ margin: '16px 0 6px' }}>General conditions (charged once)</h4>
       {gc ? (
