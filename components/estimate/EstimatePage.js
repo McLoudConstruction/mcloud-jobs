@@ -32,6 +32,7 @@ import BookCall from './BookCall';
 import SignerCard from './SignerCard';
 import useSignOnce from './useSignOnce';
 import { SITE_URL } from '../../lib/brand/email';
+import { estimateShareUrl } from '../../lib/estimateLinkClient';
 import { useSignedInComments } from './useComments';
 import { notify } from '../../lib/dialogs';
 
@@ -77,6 +78,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
     return (
       <Shell>
         <p className="cx-center" role={estimate.error ? 'alert' : 'status'}>{estimate.error || 'Opening your estimate…'}</p>
+        {estimate.error && !isAdmin && <p className="cx-center">The sign in on this device may not include this project. Open the link in our newest estimate email, or contact us.</p>}
       </Shell>
     );
   }
@@ -147,12 +149,15 @@ export default function EstimatePage({ jobId, proposalId = null }) {
       docLabel={label}
       docType="proposal"
       documentUrl={`${SITE_URL}/jobs/${jobId}/proposal${proposalId ? `/${proposalId}` : ''}`}
+      estimateLink={() => estimateShareUrl({ jobId, proposalId, forSend: true })}
+      signOnce={signOnce}
+      signerEmail={job.signer_email || job.customer_email || job.billing_email || ''}
       customerName={job.customer_contact || job.customer_name}
       jobId={jobId}
       projectType={job.project_type}
       pdfFilename={estimatePdfName(doc)}
       buildAttachment={() => estimatePdfBase64(doc)}
-      defaultEmail={(signOnce && job.signer_email) || job.billing_email || job.customer_email || ''}
+      defaultEmail={signOnce ? job.signer_email || job.customer_email || job.billing_email || '' : job.billing_email || job.customer_email || ''}
       onSendSuccess={recordSent}
     />
   );

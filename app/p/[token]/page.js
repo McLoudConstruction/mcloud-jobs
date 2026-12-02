@@ -119,7 +119,9 @@ function Signed({ data }) {
       {checking ? <p className="cx-center" role="status">Opening your project…</p> : (
         <div className="cx-section">
           <h1>This project is under contract</h1>
-          {data.family ? <p>The estimate you were sent is now closed.</p> : (
+          {data.family ? <p>The estimate you were sent is now closed.</p> : data.inviteWhen ? (
+            <p>Thank you for signing. Your project portal invitation will arrive by email at {data.inviteWhen}.</p>
+          ) : (
             <>
               <p>Your documents, schedule and updates are in your project portal. Sign in with the email we sent your estimate to and you will land on this project.</p>
               <a className="cx-btn cx-btn-primary" href={signInHref(path)}>Sign in to your project</a>

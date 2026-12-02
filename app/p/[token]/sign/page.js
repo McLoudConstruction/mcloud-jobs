@@ -82,6 +82,7 @@ export default function PublicSignPage() {
         <div className="cx-section">
           <h1>Your contract is signed</h1>
           <p>Thank you. Your scope and price are locked in.</p>
+          {done.invite === 'scheduled' && <p>Your project portal invitation will arrive by email at {done.inviteWhen}. Open it to set up your sign in and see your documents.</p>}
           {done.invite === 'sent' && <p>We emailed you an invitation to your project portal. Open it to set up your sign in and see your documents.</p>}
           {done.invite === 'active' && <p>Your documents are in your project portal.</p>}
           {done.invite === 'failed' && <p>We will email your portal invitation shortly.</p>}

@@ -10,6 +10,8 @@ import { syncConnectionEmail } from '../../../../lib/integrations/emailSync';
 import { workdayOnOrAfter } from '../../../../lib/scheduleDates';
 import { reviewUrl } from '../../../../lib/reviews';
 import { isAllowedCron } from '../../../../lib/cronAuth';
+import { sendDueInvites } from '../../../../lib/portalInviteQueue';
+import { reminderEstimateLink } from '../../../../lib/estimateLink';
 import { jobGreeting } from '../../../../lib/names';
 import { heldJobIds, remindHolds } from '../../../../lib/holdRun';
 import { usesSchedule, planFollowup } from '../../../../lib/followupRun';
@@ -74,6 +76,13 @@ export async function GET(request) {
   const supabase = getAdminClient();
   const today = new Date();
   const results = { followups_sent: 0, reminders_sent: 0, proposal_followups_sent: 0, expiring_reminders_sent: 0, change_order_reminders_sent: 0, selection_reminders_sent: 0, skipped_opted_out: 0, errors: [] };
+
+  // Portal invites waiting for this morning go first. Needs migration 208.
+  try {
+    results.portal_invites = await sendDueInvites(supabase, today);
+  } catch (err) {
+    results.errors.push(`Portal invites failed: ${err.message}`);
+  }
 
   async function isOptedOut(email) {
     if (!email) return false;
@@ -204,7 +213,8 @@ export async function GET(request) {
 
       try {
         const nextCount = (job.proposal_followups_sent_count || 0) + 1;
-        const { subject, html, text } = buildProposalFollowupEmail({ customerName: jobGreeting(job), jobType: job.job_type, followupNumber: nextCount });
+        const estimateUrl = await reminderEstimateLink(supabase, { job, settings: appSettings, siteUrl: SITE_URL });
+        const { subject, html, text } = buildProposalFollowupEmail({ customerName: jobGreeting(job), jobType: job.job_type, followupNumber: nextCount, estimateUrl });
         await sendMail({ to: recipient, subject, html, text, category: 'proposal_followup', jobId: job.id, jobNumber: job.project_number });
         await supabase.from('jobs').update({
           proposal_followups_sent_count: nextCount,
@@ -253,7 +263,8 @@ export async function GET(request) {
           .upsert({ job_id: job.id, sent_on: plan.sentOn, days: plan.days, updated_at: new Date().toISOString() }, { onConflict: 'job_id' });
         if (claimError) { results.errors.push(`Job ${job.id}: ${claimError.message}`); continue; }
         try {
-          const { subject, html, text } = buildProposalFollowupEmail({ customerName: jobGreeting(job), jobType: job.job_type, followupNumber: plan.days.length, validUntilLabel: longDate(plan.validThrough) });
+          const estimateUrl = await reminderEstimateLink(supabase, { job, settings: appSettings, siteUrl: SITE_URL });
+          const { subject, html, text } = buildProposalFollowupEmail({ estimateUrl, customerName: jobGreeting(job), jobType: job.job_type, followupNumber: plan.days.length, validUntilLabel: longDate(plan.validThrough) });
           await sendMail({ to: recipient, subject, html, text, category: 'proposal_followup', jobId: job.id, jobNumber: job.project_number });
           results.scheduled_followups_sent++;
           // This message already gives the valid until date, so the separate
@@ -310,9 +321,10 @@ export async function GET(request) {
       const { error: claimError } = await supabase.from('jobs').update({ estimate_expiry_reminded_for: until }).eq('id', job.id);
       if (claimError) { results.errors.push(`Job ${job.id}: ${claimError.message}`); continue; }
       try {
+        const link = await reminderEstimateLink(supabase, { job, settings: appSettings, siteUrl: SITE_URL });
         const { subject, html, text } = buildEstimateExpiringEmail({
           customerName: jobGreeting(job), jobType: job.job_type,
-          validUntilLabel: longDate(until), estimateUrl: `${SITE_URL}/jobs/${job.id}/proposal`,
+          validUntilLabel: longDate(until), estimateUrl: link || undefined,
         });
         await sendMail({ to: recipient, subject, html, text, category: 'estimate_expiring', jobId: job.id, jobNumber: job.project_number });
         results.expiring_reminders_sent++;

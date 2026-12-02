@@ -8,7 +8,7 @@ import { authedFetch } from '../lib/aiFetch';
 import { jobGreeting } from '../lib/names';
 import { reviewBeforeSend } from '../lib/sendPreview';
 
-export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl }) {
+export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl, estimateLink, signOnce, signerEmail }) {
   const [email, setEmail] = useState(defaultEmail || '');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false); // locks both buttons after a successful send, for the life of this page visit
@@ -72,13 +72,25 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
     }
   }
 
+  // An estimate goes out as a no login link. With one signature on, the portal
+  // invite waits until the customer has signed.
+  const linked = !!estimateLink;
+  const signer = (signerEmail || '').trim().toLowerCase();
+  const otherSigner = linked && signOnce && signer && email.trim() && email.trim().toLowerCase() !== signer;
+
   async function send(withAttachment) {
     if (sent || sending) return; // already sent this visit, or a send is already in flight — block accidental double-send
     setSending(true);
     setResult(null);
     try {
       const { data: job } = jobId ? await supabase.from('jobs').select('*').eq('id', jobId).maybeSingle() : { data: null };
-      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url: documentUrl });
+      const url = linked ? await estimateLink() : documentUrl;
+      let holdPortal = false;
+      if (linked) {
+        const { data: on, error } = await supabase.rpc('sign_once_enabled');
+        holdPortal = !error && !!on;
+      }
+      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url });
       const recipients = [email, ...notifyList].filter(Boolean).join(', ');
       // Nothing is changed until Send is pressed on the preview.
       const go = await reviewBeforeSend({ jobId, to: recipients, subject, html, note: withAttachment ? `With the PDF attached: ${pdfFilename}` : '' });
@@ -86,15 +98,17 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
 
       const { data: { session } } = await supabase.auth.getSession();
 
-      setResult({ ok: true, message: 'Granting portal access…' });
-      await ensurePortalAccess(email);
-      // Commercial jobs default to NOT auto-inviting — that stays a
-      // manual step from the Portal Access card (often there's a
-      // property manager or multiple stakeholders to sort out first).
-      // Residential still gets the invite automatically here, same as
-      // before.
-      if (projectType !== 'commercial') {
-        await ensureActivationInvite(email, session?.access_token);
+      if (!holdPortal) {
+        setResult({ ok: true, message: 'Granting portal access…' });
+        await ensurePortalAccess(email);
+        // Commercial jobs default to NOT auto-inviting — that stays a
+        // manual step from the Portal Access card (often there's a
+        // property manager or multiple stakeholders to sort out first).
+        // Residential still gets the invite automatically here, same as
+        // before.
+        if (projectType !== 'commercial') {
+          await ensureActivationInvite(email, session?.access_token);
+        }
       }
 
       let attachmentBase64 = null;
@@ -118,7 +132,8 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
       if (!res.ok) throw new Error(data.error || 'Failed to send.');
       const recipientCount = 1 + notifyList.length;
       const recipientNote = recipientCount > 1 ? ` and ${notifyList.length} other contact${notifyList.length === 1 ? '' : 's'} on the notification list` : '';
-      setResult({ ok: true, message: withAttachment ? `Sent to ${email}${recipientNote}, with the PDF attached.` : `Sent to ${email}${recipientNote} — they'll find it waiting in the Customer Portal.` });
+      const where = linked ? ' with a link to the estimate.' : ` — they'll find it waiting in the Customer Portal.`;
+      setResult({ ok: true, message: withAttachment ? `Sent to ${email}${recipientNote}, with the PDF attached.` : `Sent to ${email}${recipientNote}${where}` });
       setSent(true);
       if (onSendSuccess) onSendSuccess();
     } catch (err) {
@@ -140,6 +155,22 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
         <label>Customer email</label>
         <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="customer@email.com" />
 
+        {linked && signOnce === true && (
+          <p style={{ fontSize: 12.5, color: 'var(--ink-soft)', margin: '10px 0 0' }}>
+            The customer opens the estimate with no sign in and signs to approve. Their portal invite goes out at 8 a.m. the next day.
+          </p>
+        )}
+        {linked && signOnce === false && (
+          <p role="alert" style={{ fontSize: 12.5, color: '#a13f3f', margin: '10px 0 0' }}>
+            One signature is switched off, so the customer has to sign in to approve. Turn it on in Settings, Automation.
+          </p>
+        )}
+        {otherSigner && (
+          <p role="alert" style={{ fontSize: 12.5, color: '#a13f3f', margin: '10px 0 0' }}>
+            The signing code goes to {signer}, not to this address. To change who signs, use the signer box under the estimate.
+          </p>
+        )}
+
         {result && (
           <div style={{ fontSize: 12.5, marginTop: 10, color: result.ok ? '#3a6b45' : '#a13f3f' }}>
             {result.message}
@@ -154,7 +185,7 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
           <button className="btn btn-primary btn-sm" onClick={() => send(false)} disabled={sending || sent || !email.trim()}>
-            {sent ? '✓ Sent' : sending ? 'Working…' : 'Send to Customer Portal (email notification only)'}
+            {sent ? '✓ Sent' : sending ? 'Working…' : linked ? 'Email the estimate link' : 'Send to Customer Portal (email notification only)'}
           </button>
           <button className="btn btn-sm" onClick={() => send(true)} disabled={sending || sent || !email.trim()}>
             {sent ? '✓ Sent' : sending ? 'Working…' : 'Email with PDF Attached'}

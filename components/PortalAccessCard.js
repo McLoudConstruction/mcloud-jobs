@@ -18,6 +18,36 @@ export default function PortalAccessCard({ job, jobId, onLinkProperty }) {
   const [contactResults, setContactResults] = useState([]);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState('');
+  const [queued, setQueued] = useState([]);
+
+  // Invites waiting for the morning after signing. Empty before migration 208.
+  const loadQueued = useCallback(async () => {
+    const { data } = await supabase.from('portal_invite_queue').select('*').eq('job_id', jobId).is('sent_at', null).is('cancelled_at', null);
+    setQueued(data || []);
+  }, [jobId]);
+  useEffect(() => { loadQueued(); }, [loadQueued]);
+
+  async function sendQueued(row) {
+    setSaving(true);
+    setResult('');
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch('/api/portal/create-invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: session?.access_token, email: row.email, customerName: row.name || job.customer_name, jobId }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) setResult(body.error || 'The invite did not send.');
+    else {
+      const now = new Date().toISOString();
+      const { error } = await supabase.from('portal_invite_queue').update({ sent_at: now }).eq('id', row.id);
+      if (!job.portal_invited_at) await supabase.from('jobs').update({ portal_invited_at: now }).eq('id', jobId);
+      setResult(error ? `The invite sent, but the list did not update: ${error.message}` : body.alreadyActivated ? `${row.email} already has a portal account.` : `Invite sent to ${row.email}.`);
+      await loadQueued();
+      await loadAccess();
+    }
+    setSaving(false);
+  }
 
   const loadAccess = useCallback(async () => {
     const { data } = await supabase.from('job_portal_access').select('*').eq('job_id', jobId);
@@ -179,6 +209,13 @@ export default function PortalAccessCard({ job, jobId, onLinkProperty }) {
           ? `Last viewed the portal on ${new Date(job.portal_last_viewed_at).toLocaleString('en-US')}.`
           : (job.portal_invited_at ? 'Has not viewed the portal yet.' : '')}
       </div>
+
+      {queued.map(row => (
+        <div key={row.id} style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, marginBottom: 14 }}>
+          <span>Invite to <b>{row.email}</b> goes out {new Date(row.send_at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.{row.last_error ? ` Last try failed: ${row.last_error}` : ''}</span>
+          <button className="btn btn-sm" onClick={() => sendQueued(row)} disabled={saving}>Send now</button>
+        </div>
+      ))}
 
       <div style={{ marginBottom: 14 }}>
         <label>Linked property</label>

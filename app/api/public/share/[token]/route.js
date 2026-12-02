@@ -3,6 +3,7 @@ import { loadEstimate } from '../../../../../lib/estimateLoad';
 import { isSigned } from '../../../../../lib/estimateModel';
 import { companyProfile } from '../../../../../lib/companyProfile';
 import { canSignOnce } from '../../../../../lib/signOnce';
+import { pendingInviteLabel } from '../../../../../lib/portalInviteQueue';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,7 +103,7 @@ export async function GET(_request, { params }) {
     // Once the contract is signed the project lives in the signed in portal,
     // so the link only says where to go.
     if (isSigned(job)) {
-      return Response.json({ kind: 'signed', jobId: job.id, expiresAt, family: link.kind === 'family', company: await companyFor(admin) });
+      return Response.json({ kind: 'signed', jobId: job.id, expiresAt, family: link.kind === 'family', inviteWhen: await pendingInviteLabel(admin, job.id), company: await companyFor(admin) });
     }
 
     // Materials shown on the document: description + photo only, no prices.

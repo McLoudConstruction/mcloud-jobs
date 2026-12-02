@@ -48,7 +48,7 @@ export async function POST(request) {
     const { user, error: authError } = await requireStaff(request);
     if (authError) return authError;
 
-    const { kind, jobId, proposalId = null, folder = null, revoke = false, renew = false } = await request.json();
+    const { kind, jobId, proposalId = null, folder = null, revoke = false, renew = false, forSend = false } = await request.json();
     if (!['proposal', 'photo_folder'].includes(kind) || !jobId) {
       return Response.json({ error: 'Missing or invalid fields.' }, { status: 400 });
     }
@@ -73,6 +73,15 @@ export async function POST(request) {
       ).order('created_at', { ascending: false }).limit(1);
       if (error) throw new Error(error.message);
       if (existing?.[0]) {
+        // A link going out in an email gets a full life from today.
+        if (forSend && kind === 'proposal') {
+          const fresh = estimateLinkExpiry({}).toISOString();
+          if (fresh > new Date(existing[0].expires_at).toISOString()) {
+            const { error: extendError } = await admin.from('share_links').update({ expires_at: fresh }).eq('id', existing[0].id);
+            if (extendError) throw new Error(extendError.message);
+            existing[0].expires_at = fresh;
+          }
+        }
         return Response.json({ url: linkUrl(request, existing[0]), expiresAt: existing[0].expires_at });
       }
     }

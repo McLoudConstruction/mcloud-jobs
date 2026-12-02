@@ -2,7 +2,7 @@ import { getAdminClient } from '../../../../../../lib/supabaseAdmin';
 import { readShareLink } from '../../../../../../lib/shareAccess';
 import { sendMail } from '../../../../../../lib/sendMail';
 import { logCommunication } from '../../../../../../lib/logCommunication';
-import { issuePortalInvite } from '../../../../../../lib/portalInvite';
+import { queuePortalInvite } from '../../../../../../lib/portalInviteQueue';
 import { newCode, newPass, hashFor, codeEmail } from '../../../../../../lib/signCode';
 import { isId, maskEmail } from '../../../../../../lib/signOnce';
 
@@ -84,16 +84,13 @@ export async function POST(request, { params }) {
     if (error) return fromDatabase(error);
 
     // The signature is saved. A failed invite must not look like a failed signing.
-    let invite = { success: false };
+    let invite = { invite: 'failed' };
     try {
-      invite = await issuePortalInvite({ email: data.signer_email, customerName: data.signer_name, jobId: data.job_id });
+      invite = await queuePortalInvite(admin, { email: data.signer_email, name: data.signer_name, jobId: data.job_id });
     } catch (err) { console.error('sign route invite:', err.message); }
-    if (!invite.success) {
-      await admin.from('notifications').insert({ job_id: data.job_id, message: 'The contract was signed, but the portal invite did not send. Send it from the contact.' }).then(() => {}, () => {});
-    }
     return Response.json({
       ok: true, jobId: data.job_id, total: data.total, depositDue: !!data.deposit_invoice_id,
-      invite: invite.alreadyActivated ? 'active' : invite.success ? 'sent' : 'failed',
+      invite: invite.invite, inviteWhen: invite.when || null,
     });
   } catch (err) {
     console.error('sign route:', err.message);

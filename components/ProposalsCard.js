@@ -7,6 +7,7 @@ import ScopeLines from './ScopeLines';
 import { withLineIds, linesForSave } from '../lib/scopeItems';
 import { STANDARD_ASSUMPTIONS_RESIDENTIAL, STANDARD_ASSUMPTIONS_COMMERCIAL } from '../lib/constants';
 import { askConfirm, askText, notify } from '../lib/dialogs';
+import { estimateShareUrl } from '../lib/estimateLinkClient';
 
 function standardTermsFor(type) {
   return (type === 'commercial' ? STANDARD_ASSUMPTIONS_COMMERCIAL : STANDARD_ASSUMPTIONS_RESIDENTIAL)
@@ -80,7 +81,8 @@ export default function ProposalsCard({ job, jobId, onSave }) {
   }
 
   async function copyLink(p) {
-    const url = `${window.location.origin}/jobs/${jobId}/proposal/${p.id}`;
+    let url;
+    try { url = await estimateShareUrl({ jobId, proposalId: p.id }); } catch (err) { notify(err.message); return; }
     try {
       await navigator.clipboard.writeText(url);
       notify('Link copied: ' + url);
