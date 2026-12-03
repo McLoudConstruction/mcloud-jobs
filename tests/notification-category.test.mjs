@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { categorizeNotification, NOTIFICATION_LABELS } from '../lib/notificationCategory.js';
+import { categorizeNotification, summarizeNotification, NOTIFICATION_LABELS } from '../lib/notificationCategory.js';
 
 const CASES = [
   ['Customer Message', 'Pat sent a message on Job #MC1 about "Tile": the contract was submitted?'],
@@ -66,4 +66,25 @@ for (const [label, message] of CASES) {
 test('every label has a case', () => {
   const covered = new Set(CASES.map(c => c[0]));
   assert.deepEqual(NOTIFICATION_LABELS.filter(l => !covered.has(l)), []);
+});
+
+const SUMMARY_CASES = [
+  ['Company 123 requested a schedule event for Dec 04: Discuss open invoices', 'Company 123', 'Dec 04: Discuss open invoices'],
+  ['She Hauled It, LLC submitted their subcontractor application — review it under Subcontractors.', 'She Hauled It, LLC', ''],
+  ['Website chat needs a person: Sam Lee, Needs a visit.. Call (555) 555-0100 or email s@x.com.', 'Sam Lee', 'Needs a visit'],
+  ['Website chat needs a person: Sam Lee. Call (555) 555-0100.', 'Sam Lee', ''],
+  ['New website consultation request from Sam (Acme) — residential project. Reply to s@x.com.', 'Sam (Acme)', 'residential project'],
+  ['Company 123 uploaded a General Liability certificate for review.', 'Company 123', 'General Liability certificate'],
+  ['Company 123 marked themselves unavailable Dec 1 – Dec 3', 'Company 123', 'Dec 1 – Dec 3'],
+  ['Company 123: General Liability certificate expired Aug 31, 2026.', 'Company 123', 'General Liability certificate expired Aug 31, 2026'],
+  ['Something nobody has written a rule for', '', 'Something nobody has written a rule for'],
+];
+
+for (const [message, who, detail] of SUMMARY_CASES) {
+  test(`summary: ${message.slice(0, 50)}`, () => assert.deepEqual(summarizeNotification(message), { who, detail }));
+}
+
+test('summary: a booked consultation names the person and the day', () => {
+  const s = summarizeNotification('Consultation booked by the website chat: Sam, Friday, December 4 at 9:00. Residential project. 1 Main St.');
+  assert.deepEqual(s, { who: 'Sam', detail: 'Friday, December 4 at 9:00' });
 });

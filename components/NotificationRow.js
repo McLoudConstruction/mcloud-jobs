@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { categorizeNotification } from '../lib/notificationCategory';
+import { categorizeNotification, summarizeNotification } from '../lib/notificationCategory';
 import { companyPlace } from '../lib/names';
 
 function fmtDate(v) {
@@ -19,6 +19,8 @@ export default function NotificationRow({ notification: n, onMarkRead, onDismiss
   const category = categorizeNotification(n.message);
   const jobNumber = n.jobs?.project_number;
   const customerName = n.jobs?.customer_name;
+  // With no job to name it, the closed row says who it's from and what about.
+  const summary = jobNumber || customerName ? null : summarizeNotification(n.message);
   const isRead = n.read || n.dismissed;
 
   return (
@@ -28,6 +30,8 @@ export default function NotificationRow({ notification: n, onMarkRead, onDismiss
         <span className="notif-row-meta">
           {jobNumber && <span className="notif-row-job">#{jobNumber}</span>}
           {customerName && <span className="notif-row-customer">{[customerName, companyPlace(n.jobs)].filter(Boolean).join(' · ')}</span>}
+          {summary?.who && <span className="notif-row-customer">{summary.who}</span>}
+          {summary?.detail && <span className="notif-row-summary">{summary.detail}</span>}
         </span>
         <span className="notif-row-date">{fmtDate(n.created_at)}</span>
         <span className={`notif-row-chevron ${expanded ? 'open' : ''}`} aria-hidden="true">›</span>
@@ -60,6 +64,7 @@ export default function NotificationRow({ notification: n, onMarkRead, onDismiss
         .notif-row-meta{ flex: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; overflow: hidden; }
         .notif-row-job{ flex-shrink: 0; font-size: 11.5px; color: var(--ink-soft); }
         .notif-row-customer{ font-size: 12.5px; font-weight: 600; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .notif-row-summary{ flex: 1 1 0; min-width: 0; font-size: 11.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .notif-row-date{ flex-shrink: 0; font-size: 10.5px; color: var(--ink-soft); }
         .notif-row-chevron{ flex-shrink: 0; font-size: 16px; color: var(--ink-soft); transition: transform 0.15s; }
         .notif-row-chevron.open{ transform: rotate(90deg); }
