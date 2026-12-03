@@ -14,7 +14,7 @@ export default function NotificationsPage() {
   const loadNotifications = useCallback(async () => {
     const { data } = await supabase
       .from('notifications')
-      .select('*, jobs(project_number, customer_name)')
+      .select('*, jobs(project_number, customer_name, project_type, project_address, property_name)')
       .order('created_at', { ascending: false });
     if (data) setNotifications(data);
   }, []);

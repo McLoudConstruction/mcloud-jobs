@@ -6,6 +6,7 @@ import AppShell from '../../../components/AppShell';
 import { flattenJobFinancials } from '../../../lib/jobFinancials';
 import { jobHref } from '../../../lib/links';
 import { agingLabel } from '../../../lib/format';
+import { companyPlace } from '../../../lib/names';
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—';
@@ -34,7 +35,7 @@ export default function ReceivablePage() {
   const loadAll = useCallback(async () => {
     const [{ data: j }, { data: inv }] = await Promise.all([
       supabase.from('jobs').select('*, job_financials!inner(contract_price, invoice_amount, invoice_status)').eq('job_financials.invoice_status', 'sent'),
-      supabase.from('invoices').select('*, jobs(project_number, customer_name)').eq('status', 'sent'),
+      supabase.from('invoices').select('*, jobs(project_number, customer_name, project_type, project_address, property_name)').eq('status', 'sent'),
     ]);
     if (j) setJobs(flattenJobFinancials(j));
     if (inv) setDraws(inv);
@@ -83,7 +84,7 @@ export default function ReceivablePage() {
                 <div key={d.id} className="data-mobile-row" onClick={() => window.location.href = jobHref(d.job_id, 'draws')} style={{ cursor: 'pointer' }}>
                   <span className="data-mobile-row-text">
                     <span className="data-mobile-row-title">{d.jobs?.customer_name || 'Unnamed'}</span>
-                    <span className="data-mobile-row-sub">{d.jobs ? `#${d.jobs.project_number}` : '—'} · {d.description || 'Draw'} · {agingLabel(daysAgo(d.invoiced_at))}</span>
+                    <span className="data-mobile-row-sub">{d.jobs ? `#${d.jobs.project_number}` : '—'}{companyPlace(d.jobs) ? ` · ${companyPlace(d.jobs)}` : ''} · {d.description || 'Draw'} · {agingLabel(daysAgo(d.invoiced_at))}</span>
                   </span>
                   <span className="data-mobile-row-amount">{fmtMoney(d.amount)}</span>
                 </div>
@@ -106,7 +107,7 @@ export default function ReceivablePage() {
                   {sortedDraws.map(d => (
                     <tr key={d.id} onClick={() => window.location.href = jobHref(d.job_id, 'draws')}>
                       <td>{d.jobs ? `#${d.jobs.project_number}` : '—'}</td>
-                      <td>{d.jobs?.customer_name || 'Unnamed'}</td>
+                      <td>{d.jobs?.customer_name || 'Unnamed'}{companyPlace(d.jobs) && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{companyPlace(d.jobs)}</div>}</td>
                       <td>{d.description || 'Draw'}</td>
                       <td>{fmtMoney(d.amount)}</td>
                       <td>{agingLabel(daysAgo(d.invoiced_at))}</td>
@@ -127,7 +128,7 @@ export default function ReceivablePage() {
                 <div key={j.id} className="data-mobile-row" onClick={() => window.location.href = jobHref(j.id, 'finalInvoice')} style={{ cursor: 'pointer' }}>
                   <span className="data-mobile-row-text">
                     <span className="data-mobile-row-title">{j.customer_name || 'Unnamed'}</span>
-                    <span className="data-mobile-row-sub">#{j.project_number} · {agingLabel(daysAgo(j.invoiced_at))}</span>
+                    <span className="data-mobile-row-sub">#{j.project_number}{companyPlace(j) ? ` · ${companyPlace(j)}` : ''} · {agingLabel(daysAgo(j.invoiced_at))}</span>
                   </span>
                   <span className="data-mobile-row-amount">{fmtMoney(j.invoice_amount)}</span>
                 </div>
@@ -149,7 +150,7 @@ export default function ReceivablePage() {
                   {sortedJobs.map(j => (
                     <tr key={j.id} onClick={() => window.location.href = jobHref(j.id, 'finalInvoice')}>
                       <td>#{j.project_number}</td>
-                      <td>{j.customer_name || 'Unnamed'}</td>
+                      <td>{j.customer_name || 'Unnamed'}{companyPlace(j) && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{companyPlace(j)}</div>}</td>
                       <td>{fmtMoney(j.invoice_amount)}</td>
                       <td>{agingLabel(daysAgo(j.invoiced_at))}</td>
                     </tr>

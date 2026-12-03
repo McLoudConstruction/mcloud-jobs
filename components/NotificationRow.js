@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { categorizeNotification } from '../lib/notificationCategory';
+import { companyPlace } from '../lib/names';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -26,7 +27,7 @@ export default function NotificationRow({ notification: n, onMarkRead, onDismiss
         <span className="notif-row-tag">{category}</span>
         <span className="notif-row-meta">
           {jobNumber && <span className="notif-row-job">#{jobNumber}</span>}
-          {customerName && <span className="notif-row-customer">{customerName}</span>}
+          {customerName && <span className="notif-row-customer">{[customerName, companyPlace(n.jobs)].filter(Boolean).join(' · ')}</span>}
         </span>
         <span className="notif-row-date">{fmtDate(n.created_at)}</span>
         <span className={`notif-row-chevron ${expanded ? 'open' : ''}`} aria-hidden="true">›</span>

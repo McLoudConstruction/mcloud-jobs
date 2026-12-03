@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabaseClient';
 import { STAGE_LABELS } from '../lib/constants';
+import { companyPlace } from '../lib/names';
 
 // "Jump to job" box in the top bar. Type a project number, customer name or
 // street and go straight to that job. Press "/" anywhere (outside a text
@@ -54,7 +55,7 @@ export default function JobJumpSearch() {
     const t = setTimeout(async () => {
       const { data } = await supabase
         .from('jobs')
-        .select('id, project_number, customer_name, project_address, stage')
+        .select('id, project_number, customer_name, project_address, property_name, project_type, stage')
         .or(`project_number.ilike.%${term}%,customer_name.ilike.%${term}%,project_address.ilike.%${term}%`)
         .order('created_at', { ascending: false })
         .limit(8);
@@ -127,7 +128,7 @@ export default function JobJumpSearch() {
                 <b>{j.project_number ? `#${j.project_number}` : 'No number'}</b> {j.customer_name || 'Unnamed customer'}
               </span>
               <span className="jump-search-sub">
-                {j.project_address || 'No address'}{j.stage && STAGE_LABELS[j.stage] ? ` · ${STAGE_LABELS[j.stage]}` : ''}
+                {j.project_address || companyPlace(j) || 'No address'}{j.stage && STAGE_LABELS[j.stage] ? ` · ${STAGE_LABELS[j.stage]}` : ''}
               </span>
             </button>
           ))}

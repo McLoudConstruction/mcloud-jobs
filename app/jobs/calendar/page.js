@@ -14,6 +14,7 @@ import { appHref, jobHref } from '../../../lib/links';
 import { askConfirm, notify } from '../../../lib/dialogs';
 import { eventDetails, leadAddress } from '../../../lib/eventDetails';
 import { timeText } from '../../../lib/quickSchedule';
+import { companyPlace } from '../../../lib/names';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MINI_DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -358,7 +359,7 @@ export default function JobCalendarPage() {
 
   useEffect(() => {
     if (!session) return;
-    const load = () => supabase.from('jobs').select('id, project_number, customer_name, stage, scheduled_start_date, scheduled_end_date')
+    const load = () => supabase.from('jobs').select('id, project_number, customer_name, project_type, project_address, property_name, stage, scheduled_start_date, scheduled_end_date')
       .not('scheduled_start_date', 'is', null)
       .then(({ data }) => { if (data) setJobs(data); });
     load();
@@ -738,6 +739,7 @@ export default function JobCalendarPage() {
             <div className="job-main">
               <span className="job-number">{formattedProjectNumber(job)}</span>
               <span className="job-customer">{job.customer_name || 'Unnamed'}</span>
+              {companyPlace(job) && <span className="job-address">{companyPlace(job)}</span>}
               {timedPhases.filter(t => t.job_id === job.id && parseDateOnly(t.start_date) <= date && parseDateOnly(t.end_date) >= date).map((t, i) => (
                 <span key={i} className="job-address">{timeText(t.start_time)} · {t.label}</span>
               ))}
@@ -1323,6 +1325,7 @@ export default function JobCalendarPage() {
           <div>
             <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{formattedProjectNumber(previewJob)}</div>
             <h3 style={{ margin: '4px 0 10px' }}>{previewJob.customer_name || 'Unnamed'}</h3>
+            {companyPlace(previewJob) && <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', margin: '-6px 0 10px' }}>{companyPlace(previewJob)}</div>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
               <span className={`badge badge-${previewJob.stage}`}>{STAGE_LABELS[previewJob.stage]}</span>
             </div>

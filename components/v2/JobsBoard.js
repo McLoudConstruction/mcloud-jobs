@@ -12,6 +12,7 @@ import { VIEWS, filterRows, sortRows, viewCounts, isLeadRow } from '../../lib/jo
 import JobRows, { rowLabel } from './JobRows';
 import { appHref, jobHref } from '../../lib/links';
 import { fmtMoney } from '../../lib/format';
+import { companyPlace } from '../../lib/names';
 
 const BOARD_VIEWS = ['estimating', 'waiting', 'approved', 'progress', 'closing'];
 
@@ -119,7 +120,8 @@ export default function JobsBoard() {
                   {list.map(row => (
                     <Link key={row.id} href={jobHref(row.id)} className="v2-card">
                       <b>{row.job.customer_name || 'Unnamed customer'}</b>
-                      <small>{row.job.job_type || row.job.project_address}</small>
+                      {companyPlace(row.job) && <small>{companyPlace(row.job)}</small>}
+                      <small>{row.job.job_type || (companyPlace(row.job) ? '' : row.job.project_address)}</small>
                       {row.value > 0 && <small className="v2-mono">{fmtMoney(row.value)}</small>}
                       {row.step?.needsYou && <span className={`v2-pill ${row.step.tone}`}>{row.step.status}</span>}
                     </Link>

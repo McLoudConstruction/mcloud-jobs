@@ -12,6 +12,7 @@ import MoneyLight from '../../components/v2/MoneyLight';
 import SectionHead from '../../components/v2/SectionHead';
 import { useLayout } from '../../lib/useLayout';
 import { moneyOverview } from '../../lib/moneyOverview';
+import { companyPlace } from '../../lib/names';
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—';
@@ -50,7 +51,7 @@ export default function FinancialDashboardPage() {
       supabase.from('work_orders').select('*, jobs(project_number, customer_name), companies(company_name)'),
       supabase.from('business_expenses').select('*'),
       supabase.from('receipts').select('*, jobs(project_number)'),
-      supabase.from('invoices').select('*, jobs(project_number, customer_name)'),
+      supabase.from('invoices').select('*, jobs(project_number, customer_name, project_type, project_address, property_name)'),
     ]);
     if (j) setJobs(flattenJobFinancials(await attachCosts('job', j)));
     if (jc) setJobCosts(jc);
@@ -116,7 +117,7 @@ export default function FinancialDashboardPage() {
           <div className="card" role="region">
             <h3>Cash Collected This Year</h3>
             {jobs.filter(j => !jobsWithDraws.has(j.id) && j.invoice_status === 'paid' && j.invoiced_at && new Date(j.invoiced_at).getFullYear() === now.getFullYear()).map(j => (
-              <DrillRow key={j.id} href={jobHref(j.id, 'finalInvoice')} label={`#${j.project_number} · ${j.customer_name || 'Unnamed'}`} value={fmtMoney(j.invoice_amount)} />
+              <DrillRow key={j.id} href={jobHref(j.id, 'finalInvoice')} label={[`#${j.project_number}`, j.customer_name || 'Unnamed', companyPlace(j)].filter(Boolean).join(' · ')} value={fmtMoney(j.invoice_amount)} />
             ))}
             {draws.filter(d => d.status === 'paid' && d.paid_at && new Date(d.paid_at).getFullYear() === now.getFullYear()).map(d => (
               <DrillRow key={d.id} href={d.job_id ? jobHref(d.job_id, 'draws') : undefined} label={`${d.jobs ? `#${d.jobs.project_number}` : ''} · ${d.description || 'Draw'}`} value={fmtMoney(d.amount)} />
@@ -128,7 +129,7 @@ export default function FinancialDashboardPage() {
           <div className="card" role="region">
             <h3>Jobs Approved This Year</h3>
             {jobs.filter(j => j.approved_at && new Date(j.approved_at).getFullYear() === now.getFullYear()).map(j => (
-              <DrillRow key={j.id} href={jobHref(j.id, 'jobFinancials')} label={`#${j.project_number} · ${j.customer_name || 'Unnamed'}`} value={fmtMoney(j.contract_price)} />
+              <DrillRow key={j.id} href={jobHref(j.id, 'jobFinancials')} label={[`#${j.project_number}`, j.customer_name || 'Unnamed', companyPlace(j)].filter(Boolean).join(' · ')} value={fmtMoney(j.contract_price)} />
             ))}
           </div>
         )}
@@ -179,10 +180,10 @@ export default function FinancialDashboardPage() {
           <div className="card" role="region">
             <h3>Open Receivables</h3>
             {jobs.filter(j => !jobsWithDraws.has(j.id) && j.invoice_status === 'sent').map(j => (
-              <DrillRow key={j.id} href={jobHref(j.id, 'finalInvoice')} label={`#${j.project_number} · ${j.customer_name || 'Unnamed'}`} value={fmtMoney(j.invoice_amount)} />
+              <DrillRow key={j.id} href={jobHref(j.id, 'finalInvoice')} label={[`#${j.project_number}`, j.customer_name || 'Unnamed', companyPlace(j)].filter(Boolean).join(' · ')} value={fmtMoney(j.invoice_amount)} />
             ))}
             {draws.filter(d => d.status === 'sent').map(d => (
-              <DrillRow key={d.id} href={d.job_id ? jobHref(d.job_id, 'draws') : undefined} label={`${d.jobs ? `#${d.jobs.project_number}` : ''} · ${d.description || 'Draw'} (${d.jobs?.customer_name || ''})`} value={fmtMoney(d.amount)} />
+              <DrillRow key={d.id} href={d.job_id ? jobHref(d.job_id, 'draws') : undefined} label={`${d.jobs ? `#${d.jobs.project_number}` : ''} · ${d.description || 'Draw'} (${[d.jobs?.customer_name, companyPlace(d.jobs)].filter(Boolean).join(' · ')})`} value={fmtMoney(d.amount)} />
             ))}
           </div>
         )}
@@ -268,6 +269,7 @@ export default function FinancialDashboardPage() {
                       {j.marginPercent != null ? `${j.marginPercent.toFixed(1)}%` : '—'}
                     </span>
                   </div>
+                  {companyPlace(j) && <div className="fin-job-row-sub">{companyPlace(j)}</div>}
                   <div className="fin-job-row-sub">Contract {fmtMoney(j.contract_price)} · Cost {fmtMoney(j.total)} · Margin {fmtMoney(j.margin)}</div>
                 </Link>
               ))}
@@ -282,7 +284,7 @@ export default function FinancialDashboardPage() {
               exportSheetName="Job Financials"
               columns={[
                 { key: 'project_number', label: 'Project #', defaultWidth: 100, exportValue: j => j.project_number, render: j => `#${j.project_number}` },
-                { key: 'customer_name', label: 'Customer', defaultWidth: 170, render: j => j.customer_name || 'Unnamed' },
+                { key: 'customer_name', label: 'Customer', defaultWidth: 170, render: j => <>{j.customer_name || 'Unnamed'}{companyPlace(j) && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{companyPlace(j)}</div>}</> },
                 { key: 'contract_price', label: 'Contract Price', defaultWidth: 130, filterable: false, exportValue: j => j.contract_price, render: j => fmtMoney(j.contract_price) },
                 { key: 'projected_cost', label: 'Projected Cost', defaultWidth: 130, filterable: false, exportValue: j => j.projected_cost, render: j => fmtMoney(j.projected_cost) },
                 { key: 'projectedMargin', label: 'Projected Margin', defaultWidth: 140, filterable: false, exportValue: j => j.projectedMargin, render: j => <span style={{ color: j.projectedMargin != null && j.projectedMargin < 0 ? '#a13f3f' : undefined }}>{fmtMoney(j.projectedMargin)}</span> },

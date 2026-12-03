@@ -9,6 +9,7 @@ import { completedRows, warrantyChange, FINISHING_STAGES } from '../../../lib/co
 import { isoDay, longDate } from '../../../lib/estimateModel';
 import { appHref, jobHref } from '../../../lib/links';
 import { allRows } from '../../../lib/estimateBuilderData';
+import { companyPlace } from '../../../lib/names';
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data || []; };
 
@@ -81,7 +82,7 @@ export default function CompletedPage() {
                       <tr key={row.job.id}>
                         <td data-label="Project"><Link href={jobHref(row.job.id)} style={{ textDecoration: 'underline' }}>{formattedProjectNumber(row.job)}</Link></td>
                         <td data-label="Customer">{row.job.customer_name || 'Unnamed customer'}</td>
-                        <td data-label="Address">{row.job.project_address || ''}</td>
+                        <td data-label="Address">{row.job.project_address || companyPlace(row.job)}</td>
                         <td data-label="Finished">{row.finishedOn ? longDate(row.finishedOn) : 'Not recorded'}</td>
                         <td data-label="Warranty ends">
                           {row.warranty?.status === 'void' ? 'Void' : (
@@ -106,7 +107,7 @@ export default function CompletedPage() {
                       {waiting.filter(matches).map(row => (
                         <tr key={row.job.id}>
                           <td data-label="Project"><Link href={jobHref(row.job.id, 'closeoutOverview')} style={{ textDecoration: 'underline' }}>{formattedProjectNumber(row.job)}</Link></td>
-                          <td data-label="Customer">{row.job.customer_name || 'Unnamed customer'}</td>
+                          <td data-label="Customer">{row.job.customer_name || 'Unnamed customer'}{companyPlace(row.job) && <div className="eb-sub">{companyPlace(row.job)}</div>}</td>
                           <td data-label="Waiting on">{row.missing.join(' and ')}</td>
                         </tr>
                       ))}

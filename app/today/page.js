@@ -23,6 +23,7 @@ import { appHref, jobHref } from '../../lib/links';
 import { eventDetails } from '../../lib/eventDetails';
 import { fmtMoney } from '../../lib/format';
 import { projectNumber } from '../../lib/constants';
+import { companyPlace } from '../../lib/names';
 
 const SHOWN = 5;
 const DAYS = 3;
@@ -96,7 +97,7 @@ export default function TodayPage() {
   // Everything put off, soonest first.
   const putOff = [
     ...(rows || []).flatMap(row => row.later.map(l => ({
-      id: `${row.id}-${l.key}`, until: l.until, text: l.step.sentence, who: row.job.customer_name || 'Open job', href: jobHref(row.id),
+      id: `${row.id}-${l.key}`, until: l.until, text: l.step.sentence, who: [row.job.customer_name, companyPlace(row.job)].filter(Boolean).join(' · ') || 'Open job', href: jobHref(row.id),
       back: () => unsnooze(row.id, l.key),
     }))),
     ...putOffInquiries(leadRows(data?.opportunities), today).map(o => ({
@@ -148,7 +149,7 @@ export default function TodayPage() {
           <p>{row.step.sentence}</p>
           <small>
             <Link href={jobHref(row.id)}>{[row.job.customer_name, projectNumber(row.job) && `#${projectNumber(row.job)}`].filter(Boolean).join(' · ') || 'Open job'}</Link>
-            {row.job.project_address ? ` · ${row.job.project_address}` : ''}
+            {row.job.project_address || companyPlace(row.job) ? ` · ${row.job.project_address || companyPlace(row.job)}` : ''}
           </small>
         </div>
         <div className="lt-actions">

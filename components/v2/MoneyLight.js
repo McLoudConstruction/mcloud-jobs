@@ -8,6 +8,7 @@ import { moneyLede, wholeDollars, plural } from '../../lib/ledes';
 import { projectNumber } from '../../lib/constants';
 import Lede from './Lede';
 import SectionHead from './SectionHead';
+import { companyPlace } from '../../lib/names';
 
 const SHOWN = 6;
 const percent = v => `${v.toFixed(1)}%`;
@@ -79,7 +80,7 @@ export default function MoneyLight({ ready, money, drillDown, setDrillDown, deta
               <tbody>
                 {rows.map(j => (
                   <tr key={j.id}>
-                    <td><Link href={jobHref(j.id, 'jobFinancials')}><span className="lt-rowtitle">{j.customer_name || 'Unnamed'}</span><span className="lt-sub">#{projectNumber(j)}</span></Link></td>
+                    <td><Link href={jobHref(j.id, 'jobFinancials')}><span className="lt-rowtitle">{j.customer_name || 'Unnamed'}</span><span className="lt-sub">#{projectNumber(j)}{companyPlace(j) ? ` · ${companyPlace(j)}` : ''}</span></Link></td>
                     <td className="r" data-label="Contract">{j.price === null ? <span className="lt-muted">not priced</span> : j.won ? wholeDollars(j.price) : <span className="lt-muted">{wholeDollars(j.price)} est.</span>}</td>
                     <td className="r" data-label="Billed">{wholeDollars(j.billed)}</td>
                     <td className="r" data-label="Collected">{wholeDollars(j.collected)}</td>

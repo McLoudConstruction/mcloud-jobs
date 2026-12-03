@@ -18,6 +18,7 @@ import { STAGE_ORDER, STAGE_LABELS, phaseForStage, formattedProjectNumber } from
 import { flattenJobFinancials, isChangeOrderAccepted } from '../../lib/jobFinancials';
 import { appHref } from '../../lib/links';
 import { authedFetch } from '../../lib/aiFetch';
+import { companyPlace } from '../../lib/names';
 
 function fmtMoney(n) {
   if (!n) return '$0';
@@ -444,7 +445,7 @@ export default function DashboardPage() {
                         <span className={`overdue-dot ${job.daysUntilClose < 0 ? 'late' : 'soon'}`} aria-hidden="true" />
                         <span className="overdue-mobile-row-text">
                           <span className="overdue-mobile-row-name">{job.customer_name || 'Unnamed customer'}</span>
-                          <span className="overdue-mobile-row-sub">{formattedProjectNumber(job)} · Close {job.expected_close_date}</span>
+                          <span className="overdue-mobile-row-sub">{formattedProjectNumber(job)}{companyPlace(job) ? ` · ${companyPlace(job)}` : ''} · Close {job.expected_close_date}</span>
                         </span>
                       </Link>
                     ))}
@@ -455,6 +456,7 @@ export default function DashboardPage() {
                     <div className="job-main">
                       <span className="job-number">{formattedProjectNumber(job)}</span>
                       <span className="job-customer">{job.customer_name || 'Unnamed customer'}</span>
+                      {companyPlace(job) && <span className="job-address">{companyPlace(job)}</span>}
                       <span className="job-address">Expected close: {job.expected_close_date}</span>
                     </div>
                     <span className={`badge badge-${job.stage}`}>{STAGE_LABELS[job.stage]}</span>
