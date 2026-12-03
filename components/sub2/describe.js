@@ -18,7 +18,7 @@ export function describe(item, { lang, t, tOr, jobs }) {
   const wo = item.workOrder;
   switch (item.type) {
     case 'docFix':
-      return { red: true, kind: t('doDocFix'), title: tOr(`doc_${item.doc.doc_type}`, t('doc_other')), meta: tOr(`dst_${item.doc.status}`, item.doc.status), button: t('doDocFixGo'), href: '/sub-portal/settings#docs' };
+      return { red: true, kind: t('doDocFix'), title: tOr(`doc_${item.doc.doc_type}`, t('doc_other')), meta: tOr(`dst_${item.doc.status}`, item.doc.status), button: t(item.doc.doc_type === 'agreement' ? 'readSign' : 'doDocFixGo'), href: '/sub-portal/settings#docs' };
     case 'docExpiring':
       return { kind: t('doDocSoon'), title: tOr(`doc_${item.doc.doc_type}`, t('doc_other')), meta: item.date ? t('expiresOn', { date: fmtDay(lang, item.date) }) : '', button: t('doDocSoonGo'), href: '/sub-portal/settings#docs' };
     case 'newTime': {

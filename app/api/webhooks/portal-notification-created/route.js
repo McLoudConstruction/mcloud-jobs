@@ -13,6 +13,7 @@ const SUB_PORTAL_URL = 'https://jobs.mcloudconstruction.com/sub-portal';
 // previous behaviour (the generic "you have a new message" email).
 const ALERT_CATEGORIES = {
   subcontractor: {
+    compliance_missing: { headline: 'Documents still needed', ctaLabel: 'Finish my documents', path: '/settings' },
     compliance_expiring: { headline: 'Document expiring soon', ctaLabel: 'Upload renewed document', path: '/settings' },
     compliance_expired: { headline: 'Document expired', ctaLabel: 'Upload current document', path: '/settings' },
     compliance_reviewed: { headline: 'Compliance document reviewed', ctaLabel: 'View my documents', path: '/settings' },

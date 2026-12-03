@@ -167,7 +167,7 @@ export default function SubComplianceSection({ company }) {
             {r.renewal_pending && <div style={{ fontSize: 11.5, color: '#2f4858', marginTop: 2 }}>Your renewal is waiting for review.</div>}
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               {doc && <button className="btn btn-sm" onClick={() => view(doc)}>View</button>}
-              {r.status !== 'pending' && (
+              {r.status !== 'pending' && r.doc_type !== 'agreement' && (
                 <button className="btn btn-sm" onClick={() => start(r.doc_type)}>
                   {['ok', 'expiring', 'expired', 'insufficient'].includes(r.status) ? 'Upload renewal' : 'Upload'}
                 </button>

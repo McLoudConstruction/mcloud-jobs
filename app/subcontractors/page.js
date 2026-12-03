@@ -17,13 +17,15 @@ import ComplianceVaultPanel from '../../components/ComplianceVaultPanel';
 import AdminDeleteButton from '../../components/AdminDeleteButton';
 import { COMPLIANCE_OVERALL } from '../../lib/compliance';
 import { formatPhone, SERVICES_OFFERED } from '../../lib/constants';
-import { buildSubInviteEmail, buildSubApplicationApprovedEmail, buildSubApplicationDeclinedEmail } from '../../lib/emailTemplates';
+import { buildSubInviteEmail, buildSubApplicationDeclinedEmail } from '../../lib/emailTemplates';
 import { useCustomColumns, updateCustomFieldValue } from '../../lib/customColumns';
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { syncCompanyContact } from '../../lib/contactSync';
 import { authedFetch } from '../../lib/aiFetch';
 import { notify } from '../../lib/dialogs';
 import { reviewBeforeSend } from '../../lib/sendPreview';
+import { buildSubWelcomeEmail } from '../../lib/subOnboardingEmails';
+import { requestSubDocuments } from '../../components/SubOnboardingPanel';
 import LoadingScreen from '../../components/LoadingScreen';
 
 const DECLINE_REASONS = [
@@ -418,7 +420,9 @@ export default function SubcontractorsPage() {
 
   async function approveApplication(app) {
     const to = app.contact_email || app.invited_email;
-    if (to && (await reviewBeforeSend({ to, ...buildSubApplicationApprovedEmail({ companyName: app.company_name }), okLabel: 'Approve and send' })) === false) return;
+    const asks = ['w9', 'coi_gl', 'coi_wc', 'coi_auto', 'agreement', ...(app.has_license === false ? [] : ['license'])];
+    const preview = buildSubWelcomeEmail({ companyName: app.company_name, items: asks, hasAgent: Boolean(app.insurance_agent_email) });
+    if (to && (await reviewBeforeSend({ to, ...preview, okLabel: 'Approve and send' })) === false) return;
     setApproving(true);
     try {
       const { data: company, error } = await supabase.from('companies').insert({
@@ -430,6 +434,8 @@ export default function SubcontractorsPage() {
         w9_storage_path: app.w9_storage_path,
         coi_storage_path: app.coi_storage_path,
         coi_expires_at: app.coi_expires_at,
+        agent_name: app.insurance_agent_name,
+        agent_email: app.insurance_agent_email,
         services_offered: app.services_offered,
       }).select().single();
       if (error) throw error;
@@ -445,13 +451,14 @@ export default function SubcontractorsPage() {
       }).eq('id', app.id);
       if (statusError) throw statusError;
 
-      const toEmail = app.contact_email || app.invited_email;
-      if (toEmail) {
-        const { subject, html, text } = buildSubApplicationApprovedEmail({ companyName: app.company_name });
-        authedFetch('/api/send-email', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to: toEmail, subject, html, text, category: 'subcontractor_application_approved', sentBy: session?.user?.email || null }),
-        }).catch(() => {});
+      try {
+        const result = await requestSubDocuments({
+          companyId: company.id, needsLicense: app.has_license !== false,
+          agentName: app.insurance_agent_name, agentEmail: app.insurance_agent_email,
+        });
+        if (result.failed.length) notify(`Approved, but an email did not send: ${result.failed.join('; ')}`);
+      } catch (err) {
+        notify(`Approved, but the documents were not requested: ${err.message} Open the subcontractor and press Request documents.`);
       }
 
       setReviewingApp(null);
@@ -807,8 +814,13 @@ export default function SubcontractorsPage() {
                   <div className="sub-review-value">{(reviewingApp.services_offered || []).join(', ') || '—'}</div>
                 </div>
                 <div className="sub-review-field">
-                  <div className="sub-review-label">COI Expires</div>
-                  <div className="sub-review-value">{reviewingApp.coi_expires_at || '—'}</div>
+                  <div className="sub-review-label">Insurance Agent</div>
+                  <div className="sub-review-value">{reviewingApp.insurance_agent_name || 'Not given'}</div>
+                  <div className="sub-review-subvalue">{reviewingApp.insurance_agent_email}</div>
+                </div>
+                <div className="sub-review-field">
+                  <div className="sub-review-label">Trade License</div>
+                  <div className="sub-review-value">{reviewingApp.has_license === false ? 'Says they hold none' : 'Will be requested'}</div>
                 </div>
                 {reviewingApp.notes && (
                   <div className="sub-review-field" style={{ gridColumn: '1 / -1' }}>

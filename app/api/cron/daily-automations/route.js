@@ -21,6 +21,7 @@ import { isSentOutside } from '../../../../lib/outsideContract';
 import { selectionReminderDue } from '../../../../lib/selectionReminders';
 import { isReminderDue, shouldAlertStaff } from '../../../../lib/changeOrderReminders';
 import { signedMoney } from '../../../../lib/billing';
+import { runSubOnboarding } from '../../../../lib/subOnboardingRun';
 
 export const maxDuration = 60;
 
@@ -414,6 +415,14 @@ export async function GET(request) {
     results.compliance_reminders_sent = remindersSent || 0;
   } catch (err) {
     results.errors.push(`Compliance reminders failed: ${err.message}`);
+  }
+
+  // ── New subcontractor paperwork (migration 218): reminds the sub and their
+  // insurance agent on day 3, 7 and 14, then tells the office it has stalled.
+  try {
+    await runSubOnboarding(supabase, sendMail, results);
+  } catch (err) {
+    results.errors.push(`Subcontractor onboarding follow ups failed: ${err.message}`);
   }
 
   // ── Customer review requests (migration 138). Creates a scheduled request

@@ -9,7 +9,7 @@ import SubVersion from '../../../components/sub2/SubVersion';
 const EMPTY_FORM = {
   companyName: '', contactName: '', contactPhone: '', contactEmail: '',
   street: '', unit: '', city: '', state: '', zip: '',
-  servicesOffered: [], notes: '', coiExpiresAt: '',
+  servicesOffered: [], notes: '', agentName: '', agentEmail: '', hasLicense: true,
 };
 
 
@@ -181,8 +181,21 @@ function SubcontractorApplyPage() {
 
           <div className="mcw-tick-rule" />
           <div className="mcw-section-label">Documentation</div>
-          <label>COI expiration date *</label>
-          <input type="date" value={form.coiExpiresAt} onChange={e => update('coiExpiresAt', e.target.value)} required />
+          <p>If you give us your insurance agent, we ask them for your certificates directly.</p>
+          <div className="mcw-two-col">
+            <div>
+              <label>Insurance agent name</label>
+              <input value={form.agentName} onChange={e => update('agentName', e.target.value)} />
+            </div>
+            <div>
+              <label>Insurance agent email</label>
+              <input type="email" value={form.agentEmail} onChange={e => update('agentEmail', e.target.value)} />
+            </div>
+          </div>
+          <label className="mcw-checkbox">
+            <input type="checkbox" checked={form.hasLicense} onChange={e => update('hasLicense', e.target.checked)} />
+            We hold a trade license
+          </label>
 
           <div className="mcw-tick-rule" />
           <label>Anything else we should know?</label>

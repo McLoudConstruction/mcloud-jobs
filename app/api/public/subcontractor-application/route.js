@@ -72,16 +72,17 @@ export async function POST(request) {
     const state = (body.state || '').trim();
     const zip = (body.zip || '').trim();
     const servicesOffered = Array.isArray(body.servicesOffered) ? body.servicesOffered : [];
-    const coiExpiresAt = body.coiExpiresAt || '';
+    const agentName = String(body.agentName || '').trim().slice(0, 200);
+    const agentEmail = String(body.agentEmail || '').trim().toLowerCase().slice(0, 200);
+    if (agentEmail && !/^\S+@\S+\.\S+$/.test(agentEmail)) {
+      return Response.json({ error: 'Check your insurance agent\'s email address.' }, { status: 400 });
+    }
 
     if (!companyName || !contactName || !contactPhone || !contactEmail || !street || !city || !state || !zip) {
       return Response.json({ error: 'All fields are required except "Unit / suite" and "Anything else we should know?".' }, { status: 400 });
     }
     if (servicesOffered.length === 0) {
       return Response.json({ error: 'Please select at least one service offered.' }, { status: 400 });
-    }
-    if (!coiExpiresAt) {
-      return Response.json({ error: 'COI expiration date is required.' }, { status: 400 });
     }
     // W9/COI are no longer collected at application time — they're
     // gathered separately after review (see the admin-side "Upload W9" /
@@ -134,7 +135,9 @@ export async function POST(request) {
       ...(w9StoragePath ? { w9_storage_path: w9StoragePath } : {}),
       ...(coiStoragePath ? { coi_storage_path: coiStoragePath } : {}),
       ...(photoStoragePaths.length > 0 ? { photo_storage_paths: photoStoragePaths } : {}),
-      coi_expires_at: body.coiExpiresAt || null,
+      insurance_agent_name: agentName || null,
+      insurance_agent_email: agentEmail || null,
+      has_license: typeof body.hasLicense === 'boolean' ? body.hasLicense : null,
       submitted_at: new Date().toISOString(),
     }).eq('id', existing.id);
 

@@ -33,7 +33,9 @@ export default function SubcontractorApplyChrome({ children }) {
           background: var(--mcw-ink); color: var(--mcw-paper); display: flex; align-items: center;
           justify-content: space-between; padding: 14px 24px 22px; position: sticky; top: 0; z-index: 10;
         }
-        .mcw-logo{ width: auto; }
+        .mcw-logo{ width: auto; max-width: 55vw; object-fit: contain; object-position: left center; }
+        .mcw-header{ gap: 12px; }
+        .mcw-header-link{ min-width: 0; overflow-wrap: anywhere; }
         .mcw-header-link{
           font-family: var(--mcw-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em;
           color: rgba(237,231,218,0.65); text-decoration: none;

@@ -8,8 +8,8 @@ import { useLang } from './lang';
 import { serviceName } from '../../lib/sub/i18n';
 import { SERVICES_OFFERED } from '../../lib/constants';
 
-const EMPTY = { companyName: '', contactName: '', contactPhone: '', contactEmail: '', street: '', unit: '', city: '', state: '', zip: '', servicesOffered: [], notes: '', coiExpiresAt: '' };
-const NEEDED = ['companyName', 'contactName', 'contactPhone', 'contactEmail', 'street', 'city', 'state', 'zip', 'coiExpiresAt'];
+const EMPTY = { companyName: '', contactName: '', contactPhone: '', contactEmail: '', street: '', unit: '', city: '', state: '', zip: '', servicesOffered: [], notes: '', agentName: '', agentEmail: '', hasLicense: true };
+const NEEDED = ['companyName', 'contactName', 'contactPhone', 'contactEmail', 'street', 'city', 'state', 'zip'];
 
 export function ApplyScreen() {
   const words = useLang();
@@ -100,7 +100,9 @@ export function ApplyScreen() {
               ))}
             </div>
             <div className="sb-h2"><h2>{t('documentation')}</h2></div>
-            {field('coiExpiresAt', { type: 'date' })}
+            <p className="sb-muted sb-small">{t('agentHelp')}</p>
+            <div className="sb-two">{field('agentName')}{field('agentEmail', { type: 'email' })}</div>
+            <label className="sb-check"><input type="checkbox" checked={form.hasLicense} onChange={e => set('hasLicense', e.target.checked)} />{t('holdLicense')}</label>
             <label htmlFor="ap-notes">{t('anythingElse')}</label>
             <textarea id="ap-notes" value={form.notes} onChange={e => set('notes', e.target.value)} />
             {error && <p className="sb-error" role="alert">{error}</p>}
@@ -112,7 +114,7 @@ export function ApplyScreen() {
   );
 }
 
-const LABELS = { companyName: 'companyName', contactName: 'contactName', contactPhone: 'contactPhone', contactEmail: 'contactEmail', street: 'street', unit: 'unit', city: 'city', state: 'state', zip: 'zip', coiExpiresAt: 'coiDate' };
+const LABELS = { companyName: 'companyName', contactName: 'contactName', contactPhone: 'contactPhone', contactEmail: 'contactEmail', street: 'street', unit: 'unit', city: 'city', state: 'state', zip: 'zip', agentName: 'agentName', agentEmail: 'agentEmail' };
 
 export function ApplyStartScreen() {
   const words = useLang();

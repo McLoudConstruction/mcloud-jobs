@@ -3,7 +3,8 @@
 // An upload goes to the office to review before it replaces what is on file.
 import { useCallback, useEffect, useState } from 'react';
 import { useSub } from './SubShell';
-import { Section, Rows, Row, Dialog, FileButton } from './ui';
+import { Section, Rows, Row, Dialog, FileButton, useConfirm } from './ui';
+import Agreement from './Agreement';
 import { fileProblem } from './Invoice';
 import { COMPLIANCE_DOC_TYPES, DOC_TYPE_BY_KEY, COMPLIANCE_FILE_ACCEPT, checkComplianceFile, safeFileName, openStorageDoc } from '../../lib/compliance';
 import { fmtDayFull } from '../../lib/sub/i18n';
@@ -76,6 +77,14 @@ export default function Docs() {
   const [type, setType] = useState(null);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [confirm, confirmNode] = useConfirm(t);
+
+  async function waiveLicense() {
+    if (!(await confirm(t('noLicenseAsk'), t('noLicense')))) return;
+    const { error: err } = await supabase.rpc('waive_sub_license', { target_company_id: company.id });
+    if (err) { setError(err.message); return; }
+    reload();
+  }
 
   const load = useCallback(async () => {
     const { data, error: err } = await supabase.from('sub_compliance_docs').select('*').eq('company_id', company.id).order('created_at', { ascending: false });
@@ -100,6 +109,14 @@ export default function Docs() {
       {sent && <p className="sb-ok" role="status">{t('docSent')}</p>}
       <ul className="sb-rows">
         {required.map(r => {
+          if (r.doc_type === 'agreement') {
+            return (
+              <li key={r.doc_type} style={{ paddingBottom: 12 }}>
+                <Row title={t('doc_agreement')} state={tOr(`dst_${r.status}`, r.status)} tone={tone(r.status)} />
+                <Agreement signed={r.status === 'ok'} onSigned={() => { setSent(false); reload(); }} />
+              </li>
+            );
+          }
           const doc = docs.find(d => d.id === r.doc_id);
           const turned = docs.find(d => d.doc_type === r.doc_type && d.status === 'rejected');
           return (
@@ -110,6 +127,7 @@ export default function Docs() {
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {r.status !== 'pending' && <button type="button" className={`sb-btn small${['ok', 'expiring'].includes(r.status) ? '' : ' primary'}`} onClick={() => { setSent(false); setType(r.doc_type); }}>{t(['ok', 'expiring', 'expired', 'insufficient'].includes(r.status) ? 'renew' : 'upload')}</button>}
                 {doc && <button type="button" className="sb-btn small" onClick={() => view(doc)}>{t('view')}</button>}
+                {r.doc_type === 'license' && r.status === 'missing' && (company.compliance_extra_types || []).includes('license') && <button type="button" className="sb-btn small" onClick={waiveLicense}>{t('noLicense')}</button>}
               </div>
             </li>
           );
@@ -126,6 +144,7 @@ export default function Docs() {
         </>
       )}
       {error && <p className="sb-error" role="alert">{error}</p>}
+      {confirmNode}
       {type && <Upload type={type} onClose={() => setType(null)} onDone={() => { setType(null); setSent(true); load(); reload(); }} />}
     </Section>
   );

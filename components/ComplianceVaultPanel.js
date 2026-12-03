@@ -7,6 +7,7 @@ import {
   COMPLIANCE_FILE_ACCEPT, checkComplianceFile,
 } from '../lib/compliance';
 import { askText } from '../lib/dialogs';
+import { AgreementRow, RequestDocuments } from './SubOnboardingPanel';
 
 const BUCKET = 'subcontractor-docs';
 const EMPTY_UPLOAD = { doc_type: 'coi_gl', file: null, expires_at: '', carrier: '', policy_number: '', coverage_amount: '' };
@@ -186,7 +187,10 @@ export default function ComplianceVaultPanel({ companyId, onChanged, onViewDoc }
       )}
       {overall === 'exempt' && <div style={{ color: 'var(--ink-soft)', marginBottom: 8 }}>This company is exempt from compliance tracking.</div>}
 
+      {overall !== 'exempt' && <RequestDocuments companyId={companyId} onDone={changed} />}
+
       {(summary?.required || []).map(r => {
+        if (r.doc_type === 'agreement') return <AgreementRow key={r.doc_type} companyId={companyId} status={r.status} />;
         const doc = docs.find(d => d.id === r.doc_id);
         return (
           <div key={r.doc_type} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>

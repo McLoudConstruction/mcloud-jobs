@@ -114,6 +114,21 @@ function ComplianceSettings() {
   );
 }
 
+function AgreementSettings() {
+  const s = useSection(['sub_agreement_text']);
+  const v = s.values || {};
+  return (
+    <SectionShell
+      title="Subcontractor agreement"
+      intro="What new subcontractors read and sign in their portal. Start each section with ## and its title. Saving a change makes a new version, and everyone asked to sign must sign again. Signed copies keep the wording that was signed."
+      section={s}
+    >
+      <label htmlFor="subAgreement">Agreement text</label>
+      <textarea id="subAgreement" rows={18} value={v.sub_agreement_text ?? ''} onChange={e => s.set('sub_agreement_text', e.target.value)} />
+    </SectionShell>
+  );
+}
+
 const WAIVER_FIELDS = ['company_legal_name', 'default_retainage_percent', 'waiver_enforcement', 'waiver_auto_unconditional', 'waiver_due_days'];
 
 function WaiverSettings() {
@@ -510,6 +525,7 @@ export default function FeatureSettingsPanels() {
       <JobHoldSettings />
       <ContractMinimumSettings />
       <ComplianceSettings />
+      <AgreementSettings />
       <WaiverSettings />
       <WarrantySettings />
       <ReviewSettings />
