@@ -1,7 +1,7 @@
 'use client';
 // The new layout: a sidebar of places on a computer, a bottom bar on a phone,
 // search everywhere and one New button.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
@@ -50,12 +50,23 @@ export default function ShellV2({ children }) {
   const { fullName, email, role, photoPath } = useStaffAuth();
   const unread = useUnread();
   const [command, setCommand] = useState(null); // null closed, else the starting text
-  const [newOpen, setNewOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false); // the sheet over the phone's plus button
+  const [dropOpen, setDropOpen] = useState(false); // the dropdown under New on a computer
+  const dropRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => startPhotoQueueWatchers(), []);
-  useEffect(() => { setMenuOpen(false); setNewOpen(false); setCommand(null); }, [pathname]);
+  useEffect(() => { setMenuOpen(false); setNewOpen(false); setDropOpen(false); setCommand(null); }, [pathname]);
+
+  useEffect(() => {
+    if (!dropOpen) return undefined;
+    const outside = e => { if (!dropRef.current?.contains(e.target)) setDropOpen(false); };
+    const escape = e => { if (e.key === 'Escape') { setDropOpen(false); dropRef.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [dropOpen]);
 
   useEffect(() => {
     const typing = el => el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
@@ -104,15 +115,15 @@ export default function ShellV2({ children }) {
   const newActions = [
     canAccessPath(role, '/jobs/new') && { key: 'job', label: 'New job', sub: 'A new lead or job', run: () => router.push(appHref('newJob')) },
     canAccessPath(role, '/sales') && { key: 'lead', label: 'New lead', sub: 'Someone who is not a job yet', run: () => router.push(appHref('leads', { new: '1' })) },
+    // Everything about a job lives inside that job. A receipt is the one thing
+    // that can start from anywhere, since it is often in hand before the job is open.
     ...(canJobs ? (jobId ? [
       { key: 'walk', label: 'Start walkthrough', sub: 'Rooms, photos and priced items', run: () => router.push(`/jobs/${jobId}/walkthrough`) },
       { key: 'photo', label: 'Photo', sub: 'Add photos to this job', run: () => router.push(jobHref(jobId, 'photos')) },
       { key: 'log', label: 'Daily log', sub: 'Staff only note for today', run: () => router.push(jobHref(jobId, 'internalUpdates')) },
-      { key: 'receipt', label: 'Receipt or cost', sub: 'Add a job cost', run: () => router.push(jobHref(jobId, 'jobCosts')) },
+      { key: 'receipt', label: 'Receipt or cost', sub: 'Add a cost to this job', run: () => router.push(jobHref(jobId, 'jobCosts')) },
     ] : [
-      { key: 'photo', label: 'Photo', sub: 'Pick the job first', run: () => setCommand('photo ') },
-      { key: 'log', label: 'Daily log', sub: 'Pick the job first', run: () => setCommand('daily log ') },
-      { key: 'receipt', label: 'Receipt or cost', sub: 'Pick the job first', run: () => setCommand('receipt ') },
+      { key: 'receipt', label: 'Receipt or cost', sub: 'Pick the job it belongs to', run: () => setCommand('receipt ') },
     ]) : []),
   ].filter(Boolean);
 
@@ -156,7 +167,20 @@ export default function ShellV2({ children }) {
             <SearchIcon width="18" height="18" /><span>Search or do anything</span><kbd>Ctrl K</kbd>
           </button>
           <Link href="/notifications" className="v2-icon-btn v2-desk" aria-label={unread ? `Alerts, ${unread} unread` : 'Alerts'}><BellIcon />{unread > 0 && <i />}</Link>
-          {newActions.length > 0 && <button type="button" className="v2-btn v2-primary v2-desk" onClick={() => setNewOpen(true)}><PlusIcon width="16" height="16" /> New</button>}
+          {newActions.length > 0 && (
+            <div className="v2-new v2-desk" ref={dropRef}>
+              <button type="button" className="v2-btn v2-primary" aria-expanded={dropOpen} aria-controls="v2-new-menu" onClick={() => setDropOpen(o => !o)}><PlusIcon width="16" height="16" /> New</button>
+              {dropOpen && (
+                <div id="v2-new-menu" className="v2-menu v2-new-menu">
+                  {newActions.map(a => (
+                    <button key={a.key} type="button" className="v2-sheet-row" onClick={() => { setDropOpen(false); a.run(); }}>
+                      <b>{a.label}</b><small>{a.sub}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <button type="button" className="v2-avatar-btn v2-phone" aria-label="More places and your account" onClick={() => setMenuOpen(true)}>{avatar(40)}</button>
         </header>
 
