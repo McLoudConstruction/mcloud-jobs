@@ -10,6 +10,7 @@ import DocBackLink from '../../../../../components/DocBackLink';
 import { jobHref } from '../../../../../lib/links';
 import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
 import { authedFetch } from '../../../../../lib/aiFetch';
+import { buildWorkOrderAttachedEmail } from '../../../../../lib/emailTemplates';
 import { notify } from '../../../../../lib/dialogs';
 import { reviewBeforeSend } from '../../../../../lib/sendPreview';
 import LoadingScreen from '../../../../../components/LoadingScreen';
@@ -74,14 +75,8 @@ export default function WorkOrderDocumentPage() {
     setSendResult(null);
     try {
       const attachmentBase64 = await generatePdfBase64('doc-preview', docFilename('Work-Order', company?.company_name || job.customer_name));
-      const subject = `Work Order from McLoud Construction`; // the [Project #] tag is appended on send
-      const html = `<div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #1C1B19; line-height: 1.6;">
-        <p>Hi${company?.contact_name ? ' ' + company.contact_name.trim() : ''},</p>
-        <p>Attached is a work order from McLoud Construction for project #${job.project_number} (${job.project_address || ''}).</p>
-        <p>Please reach out with any questions.</p>
-        <p>Kind Regards,<br>Stachys — McLoud Construction</p>
-      </div>`;
-      const text = `Attached is a work order from McLoud Construction for project #${job.project_number} (${job.project_address || ''}). Please reach out with any questions.\n\nKind Regards,\nStachys — McLoud Construction`;
+      // The [Project #] tag is added to the subject on send.
+      const { subject, html, text } = buildWorkOrderAttachedEmail({ contactName: company?.contact_name, projectNumber: job.project_number, projectAddress: job.project_address });
 
       const go = await reviewBeforeSend({ jobId: id, to: sendEmail, subject, html, note: 'With the work order PDF attached.' });
       if (go === false) return;
