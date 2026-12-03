@@ -3,6 +3,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { categorizeNotification, summarizeNotification } from '../lib/notificationCategory';
 import { companyPlace } from '../lib/names';
+import { notificationAction } from '../lib/notificationActions';
+import ScheduleRequestReview from './ScheduleRequestReview';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -16,6 +18,10 @@ function fmtDate(v) {
 // not two different takes on the same data.
 export default function NotificationRow({ notification: n, onMarkRead, onDismiss }) {
   const [expanded, setExpanded] = useState(false);
+  const [reviewing, setReviewing] = useState(null);
+  const action = notificationAction(n);
+  // Opening an alert's page, or answering it, counts as having read it.
+  const seen = () => { if (!n.read && !n.dismissed) return onMarkRead?.(n.id); return undefined; };
   const category = categorizeNotification(n.message);
   const jobNumber = n.jobs?.project_number;
   const customerName = n.jobs?.customer_name;
@@ -40,12 +46,16 @@ export default function NotificationRow({ notification: n, onMarkRead, onDismiss
         <div className="notif-row-details">
           <p>{n.message}{n.dismissed ? ' — Dismissed' : ''}</p>
           <div className="notif-row-actions">
-            {n.job_id && <Link href={`/jobs/${n.job_id}`} className="btn btn-sm">View job</Link>}
+            {action?.review && <button type="button" className="btn btn-primary btn-sm" onClick={() => setReviewing(action.review)}>{action.label}</button>}
+            {action?.href && <Link href={action.href} className="btn btn-primary btn-sm" onClick={seen}>{action.label}</Link>}
+            {n.job_id && action?.label !== 'View job' && <Link href={`/jobs/${n.job_id}`} className="btn btn-sm">View job</Link>}
             {!n.read && !n.dismissed && onMarkRead && <button type="button" className="btn btn-sm" onClick={() => onMarkRead(n.id)}>Mark read</button>}
             {!n.dismissed && onDismiss && <button type="button" className="btn btn-sm" onClick={() => onDismiss(n.id)}>Dismiss</button>}
           </div>
         </div>
       )}
+
+      {reviewing && <ScheduleRequestReview requestId={reviewing} onClose={() => setReviewing(null)} onAnswered={seen} />}
 
       <style jsx>{`
         .notif-row{ border-bottom: 1px solid var(--line); }

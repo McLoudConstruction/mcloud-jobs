@@ -46,6 +46,8 @@ const CASES = [
   ['Bid Received', 'Company 123 submitted a proposal for "Roof" (Job #MC1).'],
   ['Bid Passed', 'Company 123 passed on "Roof".'],
   ['Bid Reconsidered', 'Company 123 is looking again at "Roof".'],
+  ['Time Accepted', 'Company 123 accepted the suggested time of Fri, Dec 4 at 9:00 AM: invoices'],
+  ['Time Declined', 'Company 123 turned down the suggested time of Fri, Dec 4'],
   ['Schedule Request', 'Company 123 requested a schedule event for Dec 04: Discuss open invoices'],
   ['Sub Unavailable', 'Company 123 marked themselves unavailable Dec 1 – Dec 3'],
   ['Change Order Overdue', 'A required change order on Job #MC1 is still not approved after 3 reminders. Consider calling the customer.'],

@@ -1,5 +1,5 @@
 // Turns a thing waiting on the sub into the words and link that show it.
-import { fmtDay } from '../../lib/sub/i18n';
+import { fmtDay, fmtTime } from '../../lib/sub/i18n';
 import { daysFrom } from '../../lib/sub/logic';
 import { fmtMoney } from '../../lib/format';
 import { jobName, jobLine } from './names';
@@ -21,6 +21,10 @@ export function describe(item, { lang, t, tOr, jobs }) {
       return { red: true, kind: t('doDocFix'), title: tOr(`doc_${item.doc.doc_type}`, t('doc_other')), meta: tOr(`dst_${item.doc.status}`, item.doc.status), button: t('doDocFixGo'), href: '/sub-portal/settings#docs' };
     case 'docExpiring':
       return { kind: t('doDocSoon'), title: tOr(`doc_${item.doc.doc_type}`, t('doc_other')), meta: item.date ? t('expiresOn', { date: fmtDay(lang, item.date) }) : '', button: t('doDocSoonGo'), href: '/sub-portal/settings#docs' };
+    case 'newTime': {
+      const r = item.request;
+      return { kind: t('doNewTime'), title: [fmtDay(lang, r.suggested_date), r.suggested_time ? fmtTime(lang, r.suggested_time) : ''].filter(Boolean).join(', '), meta: join(tOr(`event_${r.event_type}`, t('event_other')), r.description), button: t('doNewTimeGo'), href: '/sub-portal/calendar' };
+    }
     case 'signOrder':
       return { kind: t('doSignOrder'), title: jobName(jobs[wo.job_id], t), meta: join(wo.description, dueText(lang, t, item.date)), money: fmtMoney(wo.amount), button: t('doSignOrderGo'), href: `/sub-portal/work-orders/${wo.id}` };
     case 'bid':

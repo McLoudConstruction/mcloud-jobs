@@ -9,6 +9,7 @@ import PopupModal from '../../../components/PopupModal';
 import MobileFab from '../../../components/MobileFab';
 import NewEventModal from '../../../components/NewEventModal';
 import { setTodoDone, deleteTodo } from '../../../lib/salesTodos';
+import ScheduleRequestReview from '../../../components/ScheduleRequestReview';
 import { STAGE_LABELS, EVENT_TYPE_LABELS, formattedProjectNumber, subPortalJobHeading } from '../../../lib/constants';
 import { appHref, jobHref } from '../../../lib/links';
 import { askConfirm, notify } from '../../../lib/dialogs';
@@ -244,7 +245,9 @@ function CalendarSidebar({
                   {r.requested_time ? ` · ${formatEventTime(r.requested_time)}` : ''}
                 </div>
                 {r.description && <div className="cal-sub-request-desc">{r.description}</div>}
+                {r.status === 'suggested' && <div className="cal-sub-request-meta">Waiting on their answer to {parseDateOnly(r.suggested_date)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{r.suggested_time ? ` · ${formatEventTime(r.suggested_time)}` : ''}</div>}
                 <div className="cal-sub-request-actions">
+                  <button type="button" className="btn btn-sm" onClick={() => setReviewingRequest(r.id)}>Review</button>
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
@@ -288,6 +291,7 @@ export default function JobCalendarPage() {
   const [staffById, setStaffById] = useState({});
   const [scheduleRequests, setScheduleRequests] = useState([]);
   const [resolvingRequestId, setResolvingRequestId] = useState(null);
+  const [reviewingRequest, setReviewingRequest] = useState(null);
   const [showNewEvent, setShowNewEvent] = useState(false);
   // 'meeting' for a plain New Event; 'consultation' when opened from the
   // Schedule Consultation button, which presets the type and popup title.
@@ -483,7 +487,7 @@ export default function JobCalendarPage() {
     const { data } = await supabase
       .from('schedule_requests')
       .select('*, companies(company_name), jobs(project_number, customer_name, stage, project_address)')
-      .eq('status', 'pending')
+      .in('status', ['pending', 'suggested'])
       .order('requested_date', { ascending: true });
     if (data) setScheduleRequests(data);
   }, []);
@@ -1481,6 +1485,7 @@ export default function JobCalendarPage() {
         .tg-now-line{ position: absolute; left: 0; right: 0; border-top: 2px solid #e0453c; z-index: 2; }
         .tg-now-dot{ position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: #e0453c; }
       `}</style>
+      {reviewingRequest && <ScheduleRequestReview requestId={reviewingRequest} onClose={() => setReviewingRequest(null)} onAnswered={() => { loadScheduleRequests(); loadScheduleEvents(); }} />}
     </AppShell>
   );
 }

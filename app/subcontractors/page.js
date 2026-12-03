@@ -336,6 +336,19 @@ export default function SubcontractorsPage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadApplications]);
 
+  // An alert's "Review application" button lands here with the company's name.
+  const openedFromLink = useRef(false);
+  useEffect(() => {
+    if (openedFromLink.current || !applications.length) return;
+    const wanted = new URLSearchParams(window.location.search).get('applicant');
+    if (!wanted) return;
+    openedFromLink.current = true;
+    const same = applications.filter(a => (a.company_name || '').trim().toLowerCase() === wanted.trim().toLowerCase());
+    const waiting = same.find(a => a.status === 'submitted');
+    if (waiting) setReviewingApp(waiting);
+    else notify(same.length ? `${wanted}'s application has already been reviewed.` : `No application from ${wanted} was found.`);
+  }, [applications]);
+
   useEffect(() => {
     setDeclineMode(false);
     setDeclineReason('');

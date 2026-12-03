@@ -37,8 +37,8 @@ function Week() {
 
 function OwnerToday() {
   const sub = useSub();
-  const { t, lang, role, workOrders, rfps, waivers, punch, summary, unread } = sub;
-  const items = todoList({ role, today: new Date(), workOrders, rfps, waivers, punch, summary, unread });
+  const { t, lang, role, workOrders, rfps, waivers, punch, requests, summary, unread } = sub;
+  const items = todoList({ role, today: new Date(), workOrders, rfps, waivers, punch, requests, summary, unread });
   const [first, ...rest] = items;
   const lead = first ? describe(first, sub) : null;
   const docs = docState(summary);

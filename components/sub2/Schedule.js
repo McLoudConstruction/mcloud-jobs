@@ -73,6 +73,34 @@ function RequestDialog({ defaultDate, onClose }) {
   );
 }
 
+// The office's other time, waiting for a yes or no.
+function Suggestion({ request }) {
+  const { t, lang, reload } = useSub();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const when = [fmtDayFull(lang, request.suggested_date), request.suggested_time ? fmtTime(lang, request.suggested_time) : null].filter(Boolean).join(', ');
+
+  async function answer(accept) {
+    setBusy(true);
+    setError('');
+    const { error: err } = await supabase.rpc('answer_schedule_suggestion', { target_request_id: request.id, accept });
+    setBusy(false);
+    if (err) { setError(err.message); return; }
+    reload();
+  }
+
+  return (
+    <>
+      <p><strong>{t('suggestedTime', { when })}</strong></p>
+      <div className="sb-actions">
+        <button type="button" className="sb-btn primary" disabled={busy} onClick={() => answer(true)}>{t('acceptTime')}</button>
+        <button type="button" className="sb-btn" disabled={busy} onClick={() => answer(false)}>{t('declineTime')}</button>
+      </div>
+      {error && <p className="sb-error" role="alert">{error}</p>}
+    </>
+  );
+}
+
 function Away() {
   const { t, lang, role, company, away, reload } = useSub();
   const today = isoDay(new Date());
@@ -181,10 +209,13 @@ function Schedule() {
 
       {requests.length > 0 && (
         <Section title={t('myRequests')}>
-          <Rows items={requests.slice(0, 10).map(r => (
+          <Rows items={[...requests].sort((a, b) => (b.status === 'suggested') - (a.status === 'suggested')).slice(0, 10).map(r => (
             <li key={r.id}><Row title={[tOr(`event_${r.event_type}`, t('event_other')), r.description].filter(Boolean).join(': ')}
               meta={[fmtDayFull(lang, r.requested_date), r.requested_time ? fmtTime(lang, r.requested_time) : null, !r.job_id ? t('noProjectOption') : jobs[r.job_id] ? jobLine(jobs[r.job_id], t) : null].filter(Boolean).join(' · ')}
-              state={tOr(`req_${r.status}`, r.status)} tone={r.status === 'approved' ? 'green' : r.status === 'declined' ? 'red' : 'amber'} /></li>
+              state={tOr(`req_${r.status}`, r.status)} tone={r.status === 'approved' ? 'green' : r.status === 'declined' ? 'red' : 'amber'} />
+              {r.staff_note && <p className="sb-pre sb-muted sb-small">{r.staff_note}</p>}
+              {r.status === 'suggested' && <Suggestion request={r} />}
+            </li>
           ))} />
         </Section>
       )}
