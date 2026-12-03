@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabaseClient';
+import { COMPLETION_LABEL } from '../lib/billingPlan';
 
 // Rounds to the cent and drops trailing zeros in a way that's safe to
 // put back into a text input (unlike toLocaleString, which would add
@@ -28,6 +29,12 @@ export default function InvoiceCard({ job, onSave, jobId }) {
   // existed always showed $0 billed here, ignoring every draw already
   // sent or paid.
   const [drawsBilled, setDrawsBilled] = useState(0);
+  const [completionInvoice, setCompletionInvoice] = useState(false);
+  useEffect(() => {
+    if (!jobId) return;
+    supabase.from('invoices').select('id').eq('job_id', jobId).ilike('description', `%${COMPLETION_LABEL}%`).limit(1)
+      .then(({ data }) => setCompletionInvoice(!!data?.length));
+  }, [jobId]);
   useEffect(() => {
     if (!jobId) return;
     let mounted = true;
@@ -74,6 +81,9 @@ export default function InvoiceCard({ job, onSave, jobId }) {
   return (
     <div className="card">
       <h3>Invoice</h3>
+      {completionInvoice && (
+        <div style={{ fontSize: 12.5, color: '#8a6d1d', marginBottom: 10 }}>This job bills once at completion. Send that invoice from Money, Invoices, so it is not billed twice.</div>
+      )}
       <div className="two-col">
         <div>
           <label>Invoice amount ($)</label>

@@ -10,7 +10,7 @@ import { defaultWorkLocationForPhase } from '../lib/tradeWeather';
 import { SERVICES_OFFERED, SCHEDULE_PHASE_TYPES, PROJECT_COORDINATION_TYPE } from '../lib/constants';
 import { authedFetch } from '../lib/aiFetch';
 import { askConfirm } from '../lib/dialogs';
-import { quickPhase, phaseSpan, jobDatePatch } from '../lib/quickSchedule';
+import { quickPhase, phaseSpan, jobDatePatch, crewFields, timeText, crewError } from '../lib/quickSchedule';
 
 const WORK_LOCATION_OPTIONS = [
   { value: 'indoor', label: 'Indoor' },
@@ -131,6 +131,21 @@ function WeatherStatusLine({ phase, flag, noRule, checkedThrough }) {
   return null;
 }
 
+// Subs who list the chosen trade come first.
+function SubSelect({ subs, trade, value, onChange }) {
+  const does = s => (s.services_offered || []).includes(trade);
+  const matching = trade ? subs.filter(does) : [];
+  const others = subs.filter(s => !matching.includes(s));
+  const option = s => <option key={s.id} value={s.id}>{s.company_name}</option>;
+  return (
+    <select value={value} onChange={e => onChange(e.target.value)}>
+      <option value="">None</option>
+      {matching.length > 0 && <optgroup label={trade}>{matching.map(option)}</optgroup>}
+      {matching.length > 0 ? <optgroup label="Other subs">{others.map(option)}</optgroup> : others.map(option)}
+    </select>
+  );
+}
+
 export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
   const [phases, setPhases] = useState([]);
   const [scopeActions, setScopeActions] = useState([]);
@@ -153,6 +168,19 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
   const [quickStart, setQuickStart] = useState(job?.scheduled_start_date || '');
   const [quickDays, setQuickDays] = useState(1);
   const [quickWeekends, setQuickWeekends] = useState(false);
+  const [quickTrade, setQuickTrade] = useState('');
+  const [quickSub, setQuickSub] = useState('');
+  const [quickTime, setQuickTime] = useState('');
+  const [quickWhere, setQuickWhere] = useState(job?.work_location || 'indoor');
+  const [subs, setSubs] = useState([]);
+  const [editTrade, setEditTrade] = useState('');
+  const [editSub, setEditSub] = useState('');
+  const [editTime, setEditTime] = useState('');
+  useEffect(() => {
+    supabase.from('companies').select('id, company_name, services_offered').eq('company_type', 'Subcontractor').order('company_name')
+      .then(({ data, error: subsError }) => { if (subsError) setError(`Subcontractors did not load: ${subsError.message}`); setSubs(data || []); });
+  }, []);
+  const subName = id => subs.find(s => s.id === id)?.company_name || '';
   const [booking, setBooking] = useState(false);
   const [addingPhase, setAddingPhase] = useState(false);
   const [newPhase, setNewPhase] = useState({ label: '', trade: '', start_date: '', duration_days: 1, preferred_start_day: '', allow_weekend_work: false, work_location: 'indoor' });
@@ -228,9 +256,9 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
     e.preventDefault();
     if (!quickStart) { setError('Pick a date.'); return; }
     setBooking(true); setError('');
-    const row = quickPhase({ jobId, label: job?.job_type, start: quickStart, days: quickDays, weekends: quickWeekends, workLocation: job?.work_location });
+    const row = quickPhase({ jobId, label: job?.job_type, start: quickStart, days: quickDays, weekends: quickWeekends, workLocation: quickWhere, trade: quickTrade, companyId: quickSub, time: quickTime });
     const { error: insertError } = await supabase.from('job_phases').insert(row);
-    if (insertError) { setError(`Not scheduled: ${insertError.message}`); setBooking(false); return; }
+    if (insertError) { setError(`Not scheduled: ${crewError(insertError.message)}`); setBooking(false); return; }
     const { error: jobError } = await supabase.from('jobs').update(jobDatePatch(job, phaseSpan([row]))).eq('id', jobId);
     if (jobError) setError(`The schedule item was saved, but the job dates were not: ${jobError.message}`);
     setBooking(false);
@@ -314,6 +342,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
         ...p, duration_days: manual.duration_days, source: 'manual', needs_review: true,
         preferred_start_day: manual.preferred_start_day, allow_weekend_work: manual.allow_weekend_work,
         work_location: manual.work_location || p.work_location,
+        ...crewFields({ companyId: manual.company_id, time: manual.start_time }),
       };
     });
 
@@ -474,6 +503,9 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
     setEditAllowWeekend(!!p.allow_weekend_work);
     setEditWorkLocation(p.work_location || 'indoor');
     setEditDependsOn(p.depends_on || '');
+    setEditTrade(p.trade || '');
+    setEditSub(p.company_id || '');
+    setEditTime(String(p.start_time || '').slice(0, 5));
   }
 
   // After a phase's finish moves, offer the phases after it as a
@@ -524,7 +556,11 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
       start
     )[0];
 
-    await supabase.from('job_phases').update({
+    const { error: saveError } = await supabase.from('job_phases').update({
+      trade: editTrade || null,
+      // Cleared values are written only where the column already holds one.
+      ...(editSub || phase.company_id ? { company_id: editSub || null } : {}),
+      ...(editTime || phase.start_time ? { start_time: editTime || null } : {}),
       duration_days: recomputed.duration_days,
       start_date: recomputed.start_date,
       end_date: recomputed.end_date,
@@ -535,7 +571,9 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
       source: 'manual',
       needs_review: false,
     }).eq('id', phase.id);
+    if (saveError) { setError(`Not saved: ${crewError(saveError.message)}`); return; }
 
+    setError('');
     setEditingId(null);
     await loadPhases();
     await syncJobDates();
@@ -606,8 +644,9 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
       source: 'manual',
       needs_review: false,
       sort_order: insertedSortOrder,
+      ...crewFields({ companyId: newPhase.company_id, time: newPhase.start_time }),
     });
-    if (insertError) { setError(insertError.message); return; }
+    if (insertError) { setError(crewError(insertError.message)); return; }
 
     await persistPhaseRows(shiftedExisting);
 
@@ -683,7 +722,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
       <input type="text" value={newPhase.label} onChange={e => setNewPhase({ ...newPhase, label: e.target.value })} placeholder="e.g. Fence repair" />
 
       <label style={{ marginTop: 12 }}>Type</label>
-      <select value={newPhase.trade} onChange={e => setNewPhase({ ...newPhase, trade: e.target.value })}>
+      <select value={newPhase.trade} onChange={e => setNewPhase({ ...newPhase, trade: e.target.value, work_location: defaultWorkLocationForPhase({ trade: e.target.value || null }, job?.work_location) })}>
         <option value="">No specific trade</option>
         <optgroup label="Trades">
           {SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}
@@ -695,6 +734,17 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
           {SCHEDULE_PHASE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
         </optgroup>
       </select>
+
+      <div className="two-col" style={{ marginTop: 12 }}>
+        <div>
+          <label>Subcontractor (optional)</label>
+          <SubSelect subs={subs} trade={newPhase.trade} value={newPhase.company_id || ''} onChange={v => setNewPhase({ ...newPhase, company_id: v })} />
+        </div>
+        <div>
+          <label>Time (optional)</label>
+          <input type="time" step={900} value={newPhase.start_time || ''} onChange={e => setNewPhase({ ...newPhase, start_time: e.target.value })} />
+        </div>
+      </div>
 
       <div className="two-col" style={{ marginTop: 12 }}>
         <div>
@@ -762,6 +812,32 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
                 <button type="button" className="btn btn-sm" onClick={takeOffCalendar}>Take off calendar</button>
               </div>
             )}
+            <div className="two-col" style={{ marginTop: 10 }}>
+              <div>
+                <label>Trade</label>
+                <select value={quickTrade} onChange={e => { setQuickTrade(e.target.value); setQuickWhere(defaultWorkLocationForPhase({ trade: e.target.value || null }, job?.work_location)); }}>
+                  <option value="">No specific trade</option>
+                  {SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label>Subcontractor (optional)</label>
+                <SubSelect subs={subs} trade={quickTrade} value={quickSub} onChange={setQuickSub} />
+              </div>
+            </div>
+            <div className="two-col" style={{ marginTop: 10 }}>
+              <div>
+                <label>Work location</label>
+                <select value={quickWhere} onChange={e => setQuickWhere(e.target.value)}>
+                  {WORK_LOCATION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+                {quickWhere !== 'indoor' && <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 4 }}>{quickTrade ? 'Weather is checked once scheduled.' : 'Pick a trade to check the weather.'}</div>}
+              </div>
+              <div>
+                <label>Time (optional)</label>
+                <input type="time" step={900} value={quickTime} onChange={e => setQuickTime(e.target.value)} />
+              </div>
+            </div>
             <div className="two-col" style={{ marginTop: 10 }}>
               <div>
                 <label>Date</label>
@@ -922,8 +998,25 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
                       <input type="number" min="1" value={editDuration} onChange={e => setEditDuration(e.target.value)} style={{ width: 56 }} />
                       <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>days</span>
                     </div>
+                    <div className="two-col" style={{ marginTop: 8 }}>
+                      <div>
+                        <label>Trade</label>
+                        <select value={editTrade} onChange={e => { setEditTrade(e.target.value); setEditWorkLocation(defaultWorkLocationForPhase({ trade: e.target.value || null }, job?.work_location)); }}>
+                          <option value="">No specific trade</option>
+                          {[...SERVICES_OFFERED, ...SCHEDULE_PHASE_TYPES].map(t => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label>Subcontractor (optional)</label>
+                        <SubSelect subs={subs} trade={editTrade} value={editSub} onChange={setEditSub} />
+                      </div>
+                      <div>
+                        <label>Time (optional)</label>
+                        <input type="time" step={900} value={editTime} onChange={e => setEditTime(e.target.value)} />
+                      </div>
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ display: 'flex', gap: 10 }}>
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-soft)' }}>
                           Preferred start day
                           <select value={editPreferredStartDay} onChange={e => setEditPreferredStartDay(e.target.value)} style={{ fontSize: 12, padding: '2px 4px' }}>
@@ -967,7 +1060,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
                         {p.preferred_start_day && <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}> · starts {dayLabel(p.preferred_start_day)}</span>}
                         {p.allow_weekend_work && <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}> · weekend OK</span>}
                         {p.work_location && <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}> · {p.work_location === 'outdoor' ? 'Outdoor' : p.work_location === 'mixed' ? 'Mixed' : 'Indoor'}</span>}
-                        <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{p.duration_days} days</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{[`${p.duration_days} day${p.duration_days === 1 ? '' : 's'}`, timeText(p.start_time), subName(p.company_id)].filter(Boolean).join(' · ')}</div>
                       </div>
                     </div>
                     <div>{fmtDate(p.start_date)}</div>

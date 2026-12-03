@@ -13,6 +13,7 @@ import { STAGE_LABELS, EVENT_TYPE_LABELS, formattedProjectNumber, subPortalJobHe
 import { appHref, jobHref } from '../../../lib/links';
 import { askConfirm, notify } from '../../../lib/dialogs';
 import { eventDetails, leadAddress } from '../../../lib/eventDetails';
+import { timeText } from '../../../lib/quickSchedule';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MINI_DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -527,6 +528,19 @@ export default function JobCalendarPage() {
     return eventDetails(ev, linked.jobs[ev.job_id], linked.leads[ev.opportunity_id]);
   }
 
+  // Schedule items given a start time, shown on that job's row for the day.
+  const [timedPhases, setTimedPhases] = useState([]);
+  useEffect(() => {
+    if (!session) return undefined;
+    // Errors until migration 213 adds start_time, which just means no times.
+    const load = () => supabase.from('job_phases').select('job_id, label, start_date, end_date, start_time')
+      .eq('status', 'published').not('start_time', 'is', null).order('start_time')
+      .then(({ data }) => setTimedPhases(data || []));
+    load();
+    const channel = supabase.channel('calendar-timed-phases').on('postgres_changes', { event: '*', schema: 'public', table: 'job_phases' }, load).subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [session]);
+
   const weeks = useMemo(() => buildWeeks(monthDate), [monthDate]);
 
   // Personal calendar events (Google/Microsoft) synced in via
@@ -724,6 +738,9 @@ export default function JobCalendarPage() {
             <div className="job-main">
               <span className="job-number">{formattedProjectNumber(job)}</span>
               <span className="job-customer">{job.customer_name || 'Unnamed'}</span>
+              {timedPhases.filter(t => t.job_id === job.id && parseDateOnly(t.start_date) <= date && parseDateOnly(t.end_date) >= date).map((t, i) => (
+                <span key={i} className="job-address">{timeText(t.start_time)} · {t.label}</span>
+              ))}
             </div>
             <span className={`badge badge-${job.stage}`}>{STAGE_LABELS[job.stage]}</span>
           </div>

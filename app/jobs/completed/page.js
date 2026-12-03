@@ -21,12 +21,13 @@ export default function CompletedPage() {
 
   const load = useCallback(async () => {
     try {
-      const [jobs, punchItems, warranties] = await Promise.all([
+      const [jobs, punchItems, warranties, invoices] = await Promise.all([
         allRows(() => supabase.from('jobs').select('*').in('stage', FINISHING_STAGES).order('id')),
         allRows(() => supabase.from('punch_items').select('job_id, kind, status').eq('kind', 'punch').order('id')),
         supabase.from('warranties').select('*').then(must),
+        allRows(() => supabase.from('invoices').select('id, job_id, status, description').order('id')),
       ]);
-      setData({ jobs, punchItems, warranties });
+      setData({ jobs, punchItems, warranties, invoices });
       setError('');
     } catch (err) {
       setError(err.message);
