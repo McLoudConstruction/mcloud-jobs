@@ -237,7 +237,7 @@ function CalendarSidebar({
             {scheduleRequests.map(r => (
               <div key={r.id} className="cal-sub-request">
                 <div className="cal-sub-request-company">{r.companies?.company_name || 'Unknown company'}</div>
-                <div className="cal-sub-request-job">{r.jobs ? subPortalJobHeading(r.jobs) : ''}</div>
+                <div className="cal-sub-request-job">{r.jobs ? subPortalJobHeading(r.jobs) : 'General (not tied to a project)'}</div>
                 <div className="cal-sub-request-meta">
                   {EVENT_TYPE_LABELS[r.event_type] || r.event_type} · {parseDateOnly(r.requested_date)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                   {r.requested_time ? ` · ${formatEventTime(r.requested_time)}` : ''}

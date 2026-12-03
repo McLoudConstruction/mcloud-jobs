@@ -9,6 +9,9 @@ import { fmtDay, fmtDayLong, fmtDayFull, fmtTime } from '../../lib/sub/i18n';
 import { SUB_EVENT_TYPE_LABELS, SUB_UNRESTRICTED_EVENT_TYPES } from '../../lib/constants';
 import { supabase } from '../../lib/supabaseClient';
 
+const NO_PROJECT = 'none';
+const GENERAL_TYPES = ['meeting', 'other'];
+
 function RequestDialog({ defaultDate, onClose }) {
   const { t, tOr, company, jobs, workOrders, reload } = useSub();
   const [form, setForm] = useState({ type: 'meeting', job: '', what: '', date: defaultDate, time: '' });
@@ -16,7 +19,13 @@ function RequestDialog({ defaultDate, onClose }) {
   const [error, setError] = useState('');
   const awarded = new Set(workOrders.filter(w => ['accepted', 'completed', 'invoiced', 'paid'].includes(w.status)).map(w => w.job_id));
   const choices = Object.values(jobs).filter(j => SUB_UNRESTRICTED_EVENT_TYPES.includes(form.type) || awarded.has(j.id));
-  const job = choices.some(j => j.id === form.job) ? form.job : choices.length === 1 ? choices[0].id : '';
+  // A meeting or "other" request does not have to be about a project.
+  const general = GENERAL_TYPES.includes(form.type);
+  const job = general && form.job === NO_PROJECT ? NO_PROJECT
+    : choices.some(j => j.id === form.job) ? form.job
+    : choices.length === 1 && !general ? choices[0].id
+    : general && !choices.length ? NO_PROJECT : '';
+  const canSend = general || choices.length > 0;
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   async function send(e) {
@@ -25,7 +34,7 @@ function RequestDialog({ defaultDate, onClose }) {
     setBusy(true);
     setError('');
     const { error: err } = await supabase.rpc('request_schedule_event', {
-      target_company_id: company.id, target_job_id: job, event_type_in: form.type,
+      target_company_id: company.id, target_job_id: job === NO_PROJECT ? null : job, event_type_in: form.type,
       description_in: form.what.trim() || null, requested_date_in: form.date, requested_time_in: form.time || null,
     });
     setBusy(false);
@@ -44,7 +53,8 @@ function RequestDialog({ defaultDate, onClose }) {
         </select>
         <label htmlFor="rqJob">{t('project')}</label>
         <select id="rqJob" value={job} onChange={e => set('job', e.target.value)}>
-          <option value="" disabled>{choices.length ? t('pickProject') : t('noProjects')}</option>
+          <option value="" disabled>{canSend ? t('pickProject') : t('noProjects')}</option>
+          {general && <option value={NO_PROJECT}>{t('noProjectOption')}</option>}
           {choices.map(j => <option key={j.id} value={j.id}>{jobLine(j, t)}</option>)}
         </select>
         <label htmlFor="rqWhat">{t('whatFor')}</label>
@@ -55,7 +65,7 @@ function RequestDialog({ defaultDate, onClose }) {
         </div>
         {error && <p className="sb-error" role="alert">{error}</p>}
         <div className="sb-actions">
-          <button type="submit" className="sb-btn primary" disabled={busy || !choices.length}>{busy ? t('sending') : t('sendRequest')}</button>
+          <button type="submit" className="sb-btn primary" disabled={busy || !canSend}>{busy ? t('sending') : t('sendRequest')}</button>
           <button type="button" className="sb-btn" onClick={onClose}>{t('cancel')}</button>
         </div>
       </form>
@@ -173,7 +183,7 @@ function Schedule() {
         <Section title={t('myRequests')}>
           <Rows items={requests.slice(0, 10).map(r => (
             <li key={r.id}><Row title={[tOr(`event_${r.event_type}`, t('event_other')), r.description].filter(Boolean).join(': ')}
-              meta={[fmtDayFull(lang, r.requested_date), r.requested_time ? fmtTime(lang, r.requested_time) : null, jobs[r.job_id] ? jobLine(jobs[r.job_id], t) : null].filter(Boolean).join(' · ')}
+              meta={[fmtDayFull(lang, r.requested_date), r.requested_time ? fmtTime(lang, r.requested_time) : null, !r.job_id ? t('noProjectOption') : jobs[r.job_id] ? jobLine(jobs[r.job_id], t) : null].filter(Boolean).join(' · ')}
               state={tOr(`req_${r.status}`, r.status)} tone={r.status === 'approved' ? 'green' : r.status === 'declined' ? 'red' : 'amber'} /></li>
           ))} />
         </Section>
