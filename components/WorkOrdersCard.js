@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
-import { WORK_ORDER_STATUS_LABELS } from '../lib/constants';
+import { WORK_ORDER_STATUS_LABELS, workOrderTitle } from '../lib/constants';
 import { buildNewWorkOrderEmail } from '../lib/emailTemplates';
 import WorkOrderPhotosPanel from './WorkOrderPhotosPanel';
 import { COMPLIANCE_OVERALL, complianceGapText } from '../lib/compliance';
@@ -19,14 +19,7 @@ function formatAction(a) {
 
 const EMPTY_FORM = { company_id: '', trade: '', description: '', sub_notes: '', amount: '' };
 
-// Suggested title until someone types their own.
-function suggestTitle(trade, address) {
-  const street = String(address || '').split(',')[0].trim();
-  const work = trade && trade !== 'Other' ? trade : 'Work';
-  return street ? `${work} at ${street}` : trade && trade !== 'Other' ? `${trade} work` : '';
-}
-
-export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress, autoOpen }) {
+export default function WorkOrdersCard({ jobId, scopeItems = [], job, projectAddress, autoOpen }) {
   const [workOrders, setWorkOrders] = useState([]);
   const [subcontractors, setSubcontractors] = useState([]);
   const [tradeActions, setTradeActions] = useState([]);
@@ -127,7 +120,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
 
   const usingTradeActions = tradeActions.length > 0;
   const availableItems = usingTradeActions ? tradeActions.map(formatAction) : scopeItems;
-  const title = titleEdited ? form.description : suggestTitle(form.trade, projectAddress);
+  const title = titleEdited ? form.description : workOrderTitle(job);
   const tradeOptions = [...new Set(tradeActions.map(a => a.trade).filter(Boolean)), 'Other'];
 
   // Selection is tracked by index, not by the item's text — two rows can
@@ -312,7 +305,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
           )}
 
           <label style={{ marginTop: 8 }}>Work order title</label>
-          <input value={title} onChange={e => { setTitleEdited(true); update('description', e.target.value); }} placeholder="Plumbing: hall bathroom" required />
+          <input value={title} onChange={e => { setTitleEdited(true); update('description', e.target.value); }} placeholder="Last name · Job type" required />
           <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 4 }}>
             Short name used in lists and job costs. The sub sees it, and so can the client once the work is accepted.
           </div>

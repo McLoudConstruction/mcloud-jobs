@@ -1001,7 +1001,7 @@ export default function JobDetailPage() {
         )}
 
         {tab === 'Plan' && section === 'work_orders' && (
-          <WorkOrdersCard autoOpen={autoOpen === 'workOrders'} jobId={id} scopeItems={(job.scope_items || []).map(s => s.text || '').filter(Boolean)} projectAddress={job.project_address} />
+          <WorkOrdersCard autoOpen={autoOpen === 'workOrders'} jobId={id} job={job} scopeItems={(job.scope_items || []).map(s => s.text || '').filter(Boolean)} projectAddress={job.project_address} />
         )}
 
         {/* ------------------------------ BUILD ----------------------------- */}

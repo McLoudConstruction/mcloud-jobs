@@ -5,7 +5,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
 import MobileFab from '../../../components/MobileFab';
-import { WORK_ORDER_STATUS_LABELS, FIELD_PROGRESS_LABELS } from '../../../lib/constants';
+import { WORK_ORDER_STATUS_LABELS, FIELD_PROGRESS_LABELS, workOrderTitle } from '../../../lib/constants';
 import { fmtMoney } from '../../../lib/format';
 
 const ACTIVE_JOB_STAGES = ['approved', 'scheduled', 'active'];
@@ -62,7 +62,7 @@ export default function WorkOrdersHubPage() {
     if (services.length === 0) { setEligibleJobs([]); return; }
 
     setLoadingEligible(true);
-    const { data: jobs } = await supabase.from('jobs').select('id, project_number, customer_name, project_address, stage').in('stage', ACTIVE_JOB_STAGES);
+    const { data: jobs } = await supabase.from('jobs').select('id, project_number, customer_name, company_name, job_type, project_address, stage').in('stage', ACTIVE_JOB_STAGES);
     const results = [];
     for (const job of jobs || []) {
       const { data: actions } = await supabase.from('job_scope_actions').select('*').eq('job_id', job.id).in('trade', services);
@@ -89,7 +89,7 @@ export default function WorkOrdersHubPage() {
     const rows = toCreate.map(r => ({
       job_id: r.job.id,
       company_id: createSubId,
-      description: `Work for ${r.job.project_address || 'project #' + r.job.project_number}`,
+      description: workOrderTitle(r.job) || `Work for ${r.job.project_address || 'project #' + r.job.project_number}`,
       amount: parseFloat(r.amount) || 0,
       status: 'draft',
       included_scope_items: r.actions.map(formatAction),
