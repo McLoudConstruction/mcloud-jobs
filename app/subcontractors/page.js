@@ -18,6 +18,7 @@ import AdminDeleteButton from '../../components/AdminDeleteButton';
 import { COMPLIANCE_OVERALL } from '../../lib/compliance';
 import { formatPhone, SERVICES_OFFERED } from '../../lib/constants';
 import { buildSubInviteEmail, buildSubApplicationDeclinedEmail } from '../../lib/emailTemplates';
+import { POLICY_NAMES, exemptPolicies, exemptDocTypes } from '../../lib/insurancePolicies';
 import { useCustomColumns, updateCustomFieldValue } from '../../lib/customColumns';
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { syncCompanyContact } from '../../lib/contactSync';
@@ -420,7 +421,7 @@ export default function SubcontractorsPage() {
 
   async function approveApplication(app) {
     const to = app.contact_email || app.invited_email;
-    const asks = ['w9', 'coi_gl', 'coi_wc', 'coi_auto', 'agreement', ...(app.has_license === false ? [] : ['license'])];
+    const asks = ['w9', 'coi_gl', 'coi_wc', 'coi_auto', 'agreement', ...(app.has_license === false ? [] : ['license'])].filter(k => !exemptDocTypes(app.insurance_policies).includes(k));
     const preview = buildSubWelcomeEmail({ companyName: app.company_name, items: asks, hasAgent: Boolean(app.insurance_agent_email) });
     if (to && (await reviewBeforeSend({ to, ...preview, okLabel: 'Approve and send' })) === false) return;
     setApproving(true);
@@ -436,6 +437,7 @@ export default function SubcontractorsPage() {
         coi_expires_at: app.coi_expires_at,
         agent_name: app.insurance_agent_name,
         agent_email: app.insurance_agent_email,
+        insurance_policies: app.insurance_policies || [],
         services_offered: app.services_offered,
       }).select().single();
       if (error) throw error;
@@ -813,15 +815,36 @@ export default function SubcontractorsPage() {
                   <div className="sub-review-label">Services Offered</div>
                   <div className="sub-review-value">{(reviewingApp.services_offered || []).join(', ') || '—'}</div>
                 </div>
-                <div className="sub-review-field">
-                  <div className="sub-review-label">Insurance Agent</div>
-                  <div className="sub-review-value">{reviewingApp.insurance_agent_name || 'Not given'}</div>
-                  <div className="sub-review-subvalue">{reviewingApp.insurance_agent_email}</div>
-                </div>
+                {!reviewingApp.insurance_policies?.length && (
+                  <div className="sub-review-field">
+                    <div className="sub-review-label">Insurance Agent</div>
+                    <div className="sub-review-value">{reviewingApp.insurance_agent_name || 'Not given'}</div>
+                    <div className="sub-review-subvalue">{[reviewingApp.insurance_agent_email, reviewingApp.insurance_agent_phone && formatPhone(reviewingApp.insurance_agent_phone)].filter(Boolean).join(' · ')}</div>
+                  </div>
+                )}
                 <div className="sub-review-field">
                   <div className="sub-review-label">Trade License</div>
                   <div className="sub-review-value">{reviewingApp.has_license === false ? 'Says they hold none' : 'Will be requested'}</div>
                 </div>
+                {exemptPolicies(reviewingApp.insurance_policies).length > 0 && (
+                  <div className="sub-review-field" style={{ gridColumn: '1 / -1', borderLeft: '3px solid #b7791f', paddingLeft: 10 }}>
+                    <div className="sub-review-label">Follow up: says exempt</div>
+                    {exemptPolicies(reviewingApp.insurance_policies).map(p => <div key={p.type} className="sub-review-value">{POLICY_NAMES[p.type]}{p.exempt_reason ? `: ${p.exempt_reason}` : ''}</div>)}
+                    <div className="sub-review-subvalue">Ask for proof, such as the state exemption or rejection form. We will not email anyone for these certificates, and they stay required until you change this company&apos;s requirements.</div>
+                  </div>
+                )}
+                {reviewingApp.insurance_policies?.some(p => p.carried) && (
+                  <div className="sub-review-field" style={{ gridColumn: '1 / -1' }}>
+                    <div className="sub-review-label">Policies</div>
+                    {reviewingApp.insurance_policies.filter(p => p.carried).map((p, i) => (
+                      <div key={i} style={{ marginBottom: 8 }}>
+                        <div className="sub-review-value">{p.description || POLICY_NAMES[p.type]}: {p.carrier}, {p.policy_number}{p.same_policy_as ? ` (same policy as ${POLICY_NAMES[p.same_policy_as].toLowerCase()})` : ''}</div>
+                        <div className="sub-review-subvalue">Effective {p.effective_date}, expires {p.expiry_date}</div>
+                        <div className="sub-review-subvalue">{[p.agent_name, p.agency, p.agent_email, p.agent_phone && formatPhone(p.agent_phone)].filter(Boolean).join(' · ')}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {reviewingApp.notes && (
                   <div className="sub-review-field" style={{ gridColumn: '1 / -1' }}>
                     <div className="sub-review-label">Notes</div>

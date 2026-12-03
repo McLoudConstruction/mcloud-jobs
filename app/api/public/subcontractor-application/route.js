@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { sendMail } from '../../../../lib/sendMail';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { buildSubApplicationReceivedEmail } from '../../../../lib/emailTemplates';
+import { normalizePolicies, exemptPolicies, POLICY_NAMES } from '../../../../lib/insurancePolicies';
 
 function serviceClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -72,10 +73,15 @@ export async function POST(request) {
     const state = (body.state || '').trim();
     const zip = (body.zip || '').trim();
     const servicesOffered = Array.isArray(body.servicesOffered) ? body.servicesOffered : [];
-    const agentName = String(body.agentName || '').trim().slice(0, 200);
-    const agentEmail = String(body.agentEmail || '').trim().toLowerCase().slice(0, 200);
-    if (agentEmail && !/^\S+@\S+\.\S+$/.test(agentEmail)) {
-      return Response.json({ error: 'Check your insurance agent\'s email address.' }, { status: 400 });
+    const insurance = normalizePolicies(body.insurancePolicies);
+    if (insurance.error) return Response.json({ error: insurance.error }, { status: 400 });
+    // The general liability agent is the company's main one. The earlier form
+    // sends no policies, only that agent.
+    const gl = insurance.policies.find(p => p.type === 'gl');
+    const agentName = String(gl?.agent_name || body.agentName || '').trim().slice(0, 200);
+    const agentEmail = String(gl?.agent_email || body.agentEmail || '').trim().toLowerCase().slice(0, 200);
+    if (!agentName || !/^\S+@\S+\.\S+$/.test(agentEmail)) {
+      return Response.json({ error: 'Add your insurance agent\'s name and email address.' }, { status: 400 });
     }
 
     if (!companyName || !contactName || !contactPhone || !contactEmail || !street || !city || !state || !zip) {
@@ -135,17 +141,20 @@ export async function POST(request) {
       ...(w9StoragePath ? { w9_storage_path: w9StoragePath } : {}),
       ...(coiStoragePath ? { coi_storage_path: coiStoragePath } : {}),
       ...(photoStoragePaths.length > 0 ? { photo_storage_paths: photoStoragePaths } : {}),
-      insurance_agent_name: agentName || null,
-      insurance_agent_email: agentEmail || null,
+      insurance_agent_name: agentName,
+      insurance_agent_email: agentEmail,
+      insurance_agent_phone: gl?.agent_phone || null,
+      insurance_policies: insurance.policies,
       has_license: typeof body.hasLicense === 'boolean' ? body.hasLicense : null,
       submitted_at: new Date().toISOString(),
     }).eq('id', existing.id);
 
     if (updateError) return Response.json({ error: updateError.message }, { status: 500 });
 
+    const exempt = exemptPolicies(insurance.policies).map(p => POLICY_NAMES[p.type].toLowerCase()).join(' and ');
     await supabase.from('notifications').insert({
       job_id: null,
-      message: `${companyName} submitted their subcontractor application — review it under Subcontractors.`,
+      message: `${companyName} submitted their subcontractor application. Review it under Subcontractors.${exempt ? ` They say they are exempt from ${exempt}, so follow up.` : ''}`,
     });
 
     // Confirms receipt to the applicant right away — separate from

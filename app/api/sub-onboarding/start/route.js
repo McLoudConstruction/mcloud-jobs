@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import { blockNonStaff } from '../../../../lib/staffGuard';
 import { sendMail } from '../../../../lib/sendMail';
 import { logCommunication } from '../../../../lib/logCommunication';
-import { owedItems, AGENT_TYPES } from '../../../../lib/subOnboarding';
+import { owedItems } from '../../../../lib/subOnboarding';
+import { certificateRequests, exemptDocTypes } from '../../../../lib/insurancePolicies';
 import { buildSubWelcomeEmail, buildCoiAgentEmail, agentUploadUrl } from '../../../../lib/subOnboardingEmails';
 
 // Opens a subcontractor's portal and asks them, and their insurance agent, for
@@ -22,7 +23,10 @@ export async function POST(request) {
     });
     if (error) return Response.json({ error: error.message }, { status: 400 });
 
-    const items = owedItems(started.summary);
+    const { data: company, error: companyError } = await asCaller.from('companies').select('company_name, agent_name, agent_email, insurance_policies').eq('id', companyId).single();
+    if (companyError) return Response.json({ error: companyError.message }, { status: 400 });
+    const items = owedItems(started.summary, exemptDocTypes(company.insurance_policies));
+    const agents = certificateRequests(company, items);
     const sent = [];
     const failed = [];
     async function send(to, email, category) {
@@ -35,9 +39,9 @@ export async function POST(request) {
         failed.push(`${to}: ${err.message}`);
       }
     }
-    if (items.length) await send(started.email, buildSubWelcomeEmail({ companyName: started.company_name, items, hasAgent: Boolean(started.agent_email) }), 'subcontractor_application_approved');
-    if (started.agent_email && items.some(k => AGENT_TYPES.includes(k))) {
-      await send(started.agent_email, buildCoiAgentEmail({ subName: started.company_name, agentName: started.agent_name, items, uploadUrl: agentUploadUrl(started.token) }), 'coi_agent_request');
+    if (items.length) await send(started.email, buildSubWelcomeEmail({ companyName: started.company_name, items, hasAgent: agents.length > 0 }), 'subcontractor_application_approved');
+    for (const agent of agents) {
+      await send(agent.email, buildCoiAgentEmail({ subName: company.company_name, agentName: agent.name, items: agent.items, uploadUrl: agentUploadUrl(started.token) }), 'coi_agent_request');
     }
     return Response.json({ sent, failed, items });
   } catch (err) {

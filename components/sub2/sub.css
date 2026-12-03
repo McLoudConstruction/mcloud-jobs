@@ -178,3 +178,50 @@
 .cx-sub .sb-door::after { content: '\203A'; font-size: 30px; color: var(--tan-ui); }
 .cx-sub .sb-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 16px; }
 .cx-sub .sb-check { display: flex; gap: 12px; align-items: center; min-height: 46px; font-weight: 400; margin: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+
+/* Signed out header and footer: wordmark up top, Block M at the foot */
+.cx-sub.sb-out .pt-head-row { max-width: 1100px; }
+.cx-sub .sb-wordmark { height: 40px; width: auto; display: block; }
+.cx-sub .sb-portal-name { color: var(--muted); font-size: 13px; border-left: 1px solid var(--line); padding-left: 12px; line-height: 1.3; }
+.cx-sub.sb-out .pt-head-row .sb-head-btn { margin-left: auto; }
+.cx-sub .sb-out-main.sb-out-foot { padding-top: 0; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: none; }
+.cx-sub .sb-out-foot .pt-mark { width: 34px; height: auto; }
+
+/* The application: wider and tighter than the rest of the portal */
+.cx-sub.sb-apply .sb-out-main.wide, .cx-sub.sb-apply .pt-head-row { max-width: 1100px; }
+.cx-sub.sb-apply .sb-out-main { font-size: 15px; padding-top: 4px; }
+.cx-sub.sb-apply .sb-out-main p { margin: 6px 0; }
+.cx-sub.sb-apply .sb-title { font-size: clamp(28px, 6vw, 36px); margin: 4px 0; }
+.cx-sub.sb-apply .sb-h2 { padding-top: 10px; margin: 18px 0 0; }
+.cx-sub.sb-apply .sb-h2 h2 { font-size: 20px; }
+.cx-sub.sb-apply .sb-small { font-size: 13.5px; }
+.cx-sub.sb-apply label { font-size: 13px; margin: 8px 0 3px; }
+.cx-sub.sb-apply input:not([type='checkbox']):not([type='radio']):not([type='file']), .cx-sub.sb-apply select, .cx-sub.sb-apply textarea { min-height: 38px; font-size: 14.5px; padding: 6px 10px; border-width: 1px; }
+.cx-sub.sb-apply textarea { min-height: 64px; }
+.cx-sub.sb-apply input[type='checkbox'] { width: 17px; height: 17px; }
+.cx-sub.sb-apply .sb-checks { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.cx-sub.sb-apply .sb-check { min-height: 34px; gap: 9px; font-size: 14px; margin: 0; }
+.cx-sub.sb-apply .sb-check.plain { border-bottom: 0; }
+.cx-sub.sb-apply .sb-btn { min-height: 40px; padding: 8px 18px; font-size: 14.5px; border-width: 1px; }
+.cx-sub.sb-apply .sb-head-btn { min-height: 36px; border-width: 1px; font-size: 13px; }
+.cx-sub .sb-three, .cx-sub .sb-street { display: grid; gap: 0 12px; }
+@media (min-width: 600px) { .cx-sub .sb-three { grid-template-columns: 1fr 1fr; } .cx-sub .sb-street { grid-template-columns: 3fr 1fr; } }
+@media (min-width: 860px) { .cx-sub .sb-three { grid-template-columns: repeat(3, 1fr); } }
+.cx-sub .sb-policies { margin: 14px 0 6px; border-top: 1px solid var(--line); }
+.cx-sub .sb-policy { border-bottom: 1px solid var(--line); }
+.cx-sub .sb-policy-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 6px 0; background: none; border: 0; cursor: pointer; text-align: left; font: 600 14.5px 'McL Body', system-ui, sans-serif; color: var(--ink); }
+.cx-sub .sb-policy-head small { margin-left: auto; font: 500 11px 'McL Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+.cx-sub .sb-policy-head i { font: 600 18px/1 'McL Mono', monospace; font-style: normal; color: var(--tan-ui); width: 14px; text-align: center; }
+.cx-sub .sb-policy-body { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px 12px; margin-bottom: 10px; }
+.cx-sub.sb-apply .sb-policy-body .sb-link { min-height: 32px; font-size: 13.5px; margin-top: 6px; }
+.cx-sub.sb-apply select.sb-policy-add { max-width: 280px; margin-top: 10px; }
+@media (max-width: 599px) {
+  .cx-sub.sb-apply input:not([type='checkbox']):not([type='radio']):not([type='file']), .cx-sub.sb-apply select, .cx-sub.sb-apply textarea { font-size: 16px; min-height: 42px; }
+  .cx-sub .sb-wordmark { height: 34px; }
+}
+/* Phone: services stay two across so the page is not one long list. */
+@media (max-width: 600px) {
+  .cx-sub.sb-apply .sb-checks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+}
+/* "Same as" sits on its own line above the fields it fills in. */
+.cx-sub.sb-apply .sb-policy-same { max-width: 420px; }

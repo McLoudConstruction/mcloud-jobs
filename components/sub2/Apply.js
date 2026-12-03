@@ -4,11 +4,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import OutShell from './OutShell';
+import PolicyList from './PolicyList';
+import { startingRows, formProblem, answeredPolicies } from '../../lib/insurancePolicies';
 import { useLang } from './lang';
 import { serviceName } from '../../lib/sub/i18n';
 import { SERVICES_OFFERED } from '../../lib/constants';
 
-const EMPTY = { companyName: '', contactName: '', contactPhone: '', contactEmail: '', street: '', unit: '', city: '', state: '', zip: '', servicesOffered: [], notes: '', agentName: '', agentEmail: '', hasLicense: true };
+const EMPTY = { companyName: '', contactName: '', contactPhone: '', contactEmail: '', street: '', unit: '', city: '', state: '', zip: '', servicesOffered: [], notes: '', hasLicense: true };
 const NEEDED = ['companyName', 'contactName', 'contactPhone', 'contactEmail', 'street', 'city', 'state', 'zip'];
 
 export function ApplyScreen() {
@@ -17,6 +19,8 @@ export function ApplyScreen() {
   const { token } = useParams();
   const [status, setStatus] = useState('loading');
   const [form, setForm] = useState(EMPTY);
+  const [rows, setRows] = useState(startingRows);
+  const [openRow, setOpenRow] = useState('gl');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,10 +50,19 @@ export function ApplyScreen() {
     }
     if (!/^\S+@\S+\.\S+$/.test(form.contactEmail.trim())) { setError(`${t('contactEmail')}: ${t('required')}`); document.getElementById('ap-contactEmail')?.focus(); return; }
     if (!form.servicesOffered.length) { setError(t('needService')); return; }
+    const bad = formProblem(rows);
+    if (bad) {
+      const what = bad.problem === 'answer' ? t('polAnswer') : `${t(FIELD_WORDS[bad.field])}: ${t(bad.problem === 'order' ? 'polOrder' : 'required')}`;
+      setError(`${t(`pol_${bad.row.type}`)}. ${what}`);
+      setOpenRow(bad.row.id);
+      setTimeout(() => document.getElementById(`pol-${bad.row.id}-${bad.field}`)?.focus(), 50);
+      return;
+    }
+    const insurancePolicies = answeredPolicies(rows);
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/public/subcontractor-application', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...form }) });
+      const res = await fetch('/api/public/subcontractor-application', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...form, insurancePolicies }) });
       const data = await res.json();
       if (res.status === 409) { setStatus('already'); return; }
       if (!res.ok) throw new Error(data.error);
@@ -71,7 +84,7 @@ export function ApplyScreen() {
   const message = (title, text) => <><h1 className="sb-title">{t(title)}</h1><p>{t(text)}</p></>;
 
   return (
-    <OutShell words={words} wide>
+    <OutShell words={words} wide className="sb-apply">
       {status === 'loading' && <p className="sb-muted" role="status">{t('loading')}</p>}
       {status === 'invalid' && message('appBadTitle', 'appBad')}
       {status === 'already' && message('appAlreadyTitle', 'appAlready')}
@@ -83,13 +96,11 @@ export function ApplyScreen() {
           <p>{t('applySub')}</p>
           <form onSubmit={submit} noValidate>
             <div className="sb-h2"><h2>{t('applyCompany')}</h2></div>
-            {field('companyName', { autoComplete: 'organization' })}
-            <div className="sb-two">{field('contactName', { autoComplete: 'name' })}{field('contactPhone', { type: 'tel', autoComplete: 'tel' })}</div>
-            {field('contactEmail', { type: 'email', autoComplete: 'email' })}
+            <div className="sb-two">{field('companyName', { autoComplete: 'organization' })}{field('contactName', { autoComplete: 'name' })}</div>
+            <div className="sb-two">{field('contactPhone', { type: 'tel', autoComplete: 'tel' })}{field('contactEmail', { type: 'email', autoComplete: 'email' })}</div>
             <div className="sb-h2"><h2>{t('companyAddress')}</h2></div>
-            {field('street', { autoComplete: 'address-line1' })}
-            <div className="sb-two">{field('unit', { autoComplete: 'address-line2' })}{field('city', { autoComplete: 'address-level2' })}</div>
-            <div className="sb-two">{field('state', { autoComplete: 'address-level1' })}{field('zip', { autoComplete: 'postal-code', inputMode: 'numeric' })}</div>
+            <div className="sb-street">{field('street', { autoComplete: 'address-line1' })}{field('unit', { autoComplete: 'address-line2' })}</div>
+            <div className="sb-three">{field('city', { autoComplete: 'address-level2' })}{field('state', { autoComplete: 'address-level1' })}{field('zip', { autoComplete: 'postal-code', inputMode: 'numeric' })}</div>
             <div className="sb-h2"><h2>{t('services')} *</h2></div>
             <div className="sb-checks">
               {SERVICES_OFFERED.map(s => (
@@ -101,12 +112,12 @@ export function ApplyScreen() {
             </div>
             <div className="sb-h2"><h2>{t('documentation')}</h2></div>
             <p className="sb-muted sb-small">{t('agentHelp')}</p>
-            <div className="sb-two">{field('agentName')}{field('agentEmail', { type: 'email' })}</div>
+            <PolicyList t={t} rows={rows} onChange={setRows} open={openRow} onOpen={setOpenRow} />
             <label className="sb-check"><input type="checkbox" checked={form.hasLicense} onChange={e => set('hasLicense', e.target.checked)} />{t('holdLicense')}</label>
             <label htmlFor="ap-notes">{t('anythingElse')}</label>
             <textarea id="ap-notes" value={form.notes} onChange={e => set('notes', e.target.value)} />
             {error && <p className="sb-error" role="alert">{error}</p>}
-            <div className="sb-actions"><button type="submit" className="sb-btn primary big" disabled={busy}>{busy ? t('sending') : t('submitApp')}</button></div>
+            <div className="sb-actions"><button type="submit" className="sb-btn primary" disabled={busy}>{busy ? t('sending') : t('submitApp')}</button></div>
           </form>
         </>
       )}
@@ -114,7 +125,8 @@ export function ApplyScreen() {
   );
 }
 
-const LABELS = { companyName: 'companyName', contactName: 'contactName', contactPhone: 'contactPhone', contactEmail: 'contactEmail', street: 'street', unit: 'unit', city: 'city', state: 'state', zip: 'zip', agentName: 'agentName', agentEmail: 'agentEmail' };
+const LABELS = { companyName: 'companyName', contactName: 'contactName', contactPhone: 'contactPhone', contactEmail: 'contactEmail', street: 'street', unit: 'unit', city: 'city', state: 'state', zip: 'zip' };
+const FIELD_WORDS = { exempt_code: 'polExemptWhy', exempt_note: 'polExplain', policy_number: 'policy', carrier: 'carrier', agent_name: 'agentName', agent_phone: 'agentPhone', agent_email: 'agentEmail', issue_date: 'polIssued', effective_date: 'polEffective', expiry_date: 'polExpiry' };
 
 export function ApplyStartScreen() {
   const words = useLang();

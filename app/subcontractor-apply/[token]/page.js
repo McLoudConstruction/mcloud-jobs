@@ -181,15 +181,15 @@ function SubcontractorApplyPage() {
 
           <div className="mcw-tick-rule" />
           <div className="mcw-section-label">Documentation</div>
-          <p>If you give us your insurance agent, we ask them for your certificates directly.</p>
+          <p>We ask your insurance agent for your certificates directly.</p>
           <div className="mcw-two-col">
             <div>
-              <label>Insurance agent name</label>
-              <input value={form.agentName} onChange={e => update('agentName', e.target.value)} />
+              <label>Insurance agent name *</label>
+              <input value={form.agentName} onChange={e => update('agentName', e.target.value)} required />
             </div>
             <div>
-              <label>Insurance agent email</label>
-              <input type="email" value={form.agentEmail} onChange={e => update('agentEmail', e.target.value)} />
+              <label>Insurance agent email *</label>
+              <input type="email" value={form.agentEmail} onChange={e => update('agentEmail', e.target.value)} required />
             </div>
           </div>
           <label className="mcw-checkbox">
