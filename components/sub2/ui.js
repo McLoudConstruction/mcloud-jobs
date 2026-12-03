@@ -115,7 +115,7 @@ export function Icon({ name }) {
     pay: <><rect x="3" y="6" width="18" height="12" rx="1.5" /><circle cx="12" cy="12" r="2.6" /><path d="M6 9v6M18 9v6" /></>,
     messages: <path d="M4 5h16v11H9l-5 4V5z" />,
     bell: <path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0" />,
-    company: <path d="M4 20V6l8-3 8 3v14M4 20h16M9 20v-5h6v5M8 9h2M14 9h2" />,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="M10.3 3h3.4l.5 2.5 1.6.9 2.4-.8 1.7 3-1.9 1.7v1.9l1.9 1.7-1.7 3-2.4-.8-1.6.9-.5 2.5h-3.4l-.5-2.5-1.6-.9-2.4.8-1.7-3 1.9-1.7v-1.9L4.1 8.6l1.7-3 2.4.8 1.6-.9z" /></>,
   };
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }

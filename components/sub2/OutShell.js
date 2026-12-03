@@ -3,8 +3,7 @@
 import '../estimate/estimate.css';
 import '../portal/portal.css';
 import './sub.css';
-import { OFFICE_PHONE, OFFICE_TEL } from '../../lib/portalCopy';
-import { Mark } from './SubShell';
+import { SubFoot } from './SubShell';
 import { WORDMARK } from '../../lib/brand/tokens';
 
 export default function OutShell({ words, wide, className = '', children }) {
@@ -19,7 +18,7 @@ export default function OutShell({ words, wide, className = '', children }) {
         </div>
       </header>
       <main className={`sb-out-main${wide ? ' wide' : ''}`}>{children}</main>
-      <footer className="cx-foot"><div className="sb-out-main wide sb-out-foot"><Mark /><a href={OFFICE_TEL}>{t('callOffice')} {OFFICE_PHONE}</a></div></footer>
+      <SubFoot t={t} />
     </div>
   );
 }
