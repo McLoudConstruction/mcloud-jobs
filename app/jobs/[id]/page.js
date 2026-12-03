@@ -54,7 +54,6 @@ import { hasClientContract } from '../../../lib/outsideContract';
 import { buildRows } from '../../../lib/jobBoard';
 import { stageLabel, displayStage } from '../../../lib/redesign/stages';
 import ScheduleCard from '../../../components/ScheduleCard';
-import WalkthroughBooker from '../../../components/WalkthroughBooker';
 import NewEventModal from '../../../components/NewEventModal';
 import ScheduleDelayCard from '../../../components/ScheduleDelayCard';
 import ScheduleRiskBadge from '../../../components/ScheduleRiskBadge';
@@ -208,6 +207,7 @@ export default function JobDetailPage() {
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [rfpPanelOpen, setRfpPanelOpen] = useState(false);
   const [scheduleItemOpen, setScheduleItemOpen] = useState(false);
+  const [scheduleRev, setScheduleRev] = useState(0);
   // The new layout: header, rail of things and a Home with the next step.
   const layout = useLayout();
   const [tick, setTick] = useState(0);
@@ -780,8 +780,10 @@ export default function JobDetailPage() {
         <NewEventModal
           open={scheduleItemOpen}
           onClose={() => setScheduleItemOpen(false)}
-          title="Add Visit"
-          defaultEventType="site_visit"
+          title="Add to schedule"
+          defaultEventType={['new', 'inspected', 'proposal_delivered'].includes(job.stage) ? 'bid_walk' : 'site_visit'}
+          job={job}
+          onCreated={() => { setScheduleRev(r => r + 1); refreshHome(); }}
           lockedJobId={id}
           lockedJobLabel={job.project_address || job.customer_name || formattedProjectNumber(job)}
         />
@@ -1106,8 +1108,7 @@ export default function JobDetailPage() {
         {/* ----------------------- AVAILABLE AT EVERY STAGE ----------------- */}
         {tab === 'Schedule' && (
           <>
-            {v2 && <WalkthroughBooker job={job} userId={session?.user?.id} onChanged={refreshHome} />}
-            <ScheduleCard job={job} jobId={id} onAddVisit={() => setScheduleItemOpen(true)} onJobChanged={refreshHome} />
+            <ScheduleCard job={job} jobId={id} onAdd={() => setScheduleItemOpen(true)} refreshKey={scheduleRev} onJobChanged={refreshHome} />
             <ScheduleRiskBadge jobId={id} />
             <ScheduleDelayCard jobId={id} job={job} />
             <BlackoutDatesCard jobId={id} />

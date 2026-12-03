@@ -1,16 +1,20 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import Link from 'next/link';
 import PopupModal from './PopupModal';
+import SubSelect from './SubSelect';
+import { splitVisits, visitWhen } from '../lib/visits';
+import { isoDay } from '../lib/estimateModel';
 import FollowingPhasesModal from './FollowingPhasesModal';
 import { followerCandidates, finishDelta, linkSequentialPhases, addWorkdaysSigned } from '../lib/scheduleCascade';
-import { recomputeSequentialDates, countWorkableDays, splitAtWeekends, insertPhaseChronologically, nextWeekday } from '../lib/scheduleDates';
+import { recomputeSequentialDates, countWorkableDays, splitAtWeekends, nextWeekday } from '../lib/scheduleDates';
 import { phaseBackground, tradesForPhase } from '../lib/tradeColors';
 import { defaultWorkLocationForPhase } from '../lib/tradeWeather';
-import { SERVICES_OFFERED, SCHEDULE_PHASE_TYPES, PROJECT_COORDINATION_TYPE } from '../lib/constants';
+import { SERVICES_OFFERED, SCHEDULE_PHASE_TYPES, EVENT_TYPE_LABELS } from '../lib/constants';
 import { authedFetch } from '../lib/aiFetch';
 import { askConfirm } from '../lib/dialogs';
-import { quickPhase, phaseSpan, jobDatePatch, crewFields, timeText, crewError } from '../lib/quickSchedule';
+import { phaseSpan, crewFields, timeText, crewError } from '../lib/quickSchedule';
 
 const WORK_LOCATION_OPTIONS = [
   { value: 'indoor', label: 'Indoor' },
@@ -92,7 +96,7 @@ function Legend({ phases }) {
 // was centralized, a phase with no trade at all — possible now that
 // "Add line item" allows one — falling through every check and getting
 // a false "no conflicts found" it was never actually checked for).
-function WeatherStatusLine({ phase, flag, noRule, checkedThrough }) {
+function WeatherStatusLine({ phase, flag, noRule, checkedThrough, note }) {
   if (flag) {
     return (
       <div style={{ fontSize: 10.5, color: '#a13f3f', marginTop: 3, maxWidth: 420 }}>
@@ -128,25 +132,10 @@ function WeatherStatusLine({ phase, flag, noRule, checkedThrough }) {
       </div>
     );
   }
-  return null;
+  return note ? <div style={{ fontSize: 10, color: 'var(--ink-soft)', marginTop: 3, fontStyle: 'italic' }}>{note}</div> : null;
 }
 
-// Subs who list the chosen trade come first.
-function SubSelect({ subs, trade, value, onChange }) {
-  const does = s => (s.services_offered || []).includes(trade);
-  const matching = trade ? subs.filter(does) : [];
-  const others = subs.filter(s => !matching.includes(s));
-  const option = s => <option key={s.id} value={s.id}>{s.company_name}</option>;
-  return (
-    <select value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">None</option>
-      {matching.length > 0 && <optgroup label={trade}>{matching.map(option)}</optgroup>}
-      {matching.length > 0 ? <optgroup label="Other subs">{others.map(option)}</optgroup> : others.map(option)}
-    </select>
-  );
-}
-
-export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
+export default function ScheduleCard({ jobId, job, onAdd, refreshKey, onJobChanged }) {
   const [phases, setPhases] = useState([]);
   const [scopeActions, setScopeActions] = useState([]);
   const [draft, setDraft] = useState(null); // generated but not yet confirmed
@@ -165,25 +154,17 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
   const [editDependsOn, setEditDependsOn] = useState('');
   const [cascadePrompt, setCascadePrompt] = useState(null); // { anchor, delta, candidates } after a phase's finish moves
   const [view, setView] = useState('list'); // 'list' | 'timeline'
-  const [quickStart, setQuickStart] = useState(job?.scheduled_start_date || '');
-  const [quickDays, setQuickDays] = useState(1);
-  const [quickWeekends, setQuickWeekends] = useState(false);
-  const [quickTrade, setQuickTrade] = useState('');
-  const [quickSub, setQuickSub] = useState('');
-  const [quickTime, setQuickTime] = useState('');
-  const [quickWhere, setQuickWhere] = useState(job?.work_location || 'indoor');
   const [subs, setSubs] = useState([]);
   const [editTrade, setEditTrade] = useState('');
   const [editSub, setEditSub] = useState('');
   const [editTime, setEditTime] = useState('');
+  const [visits, setVisits] = useState([]);
+  const [weatherNote, setWeatherNote] = useState('');
   useEffect(() => {
     supabase.from('companies').select('id, company_name, services_offered').eq('company_type', 'Subcontractor').order('company_name')
       .then(({ data, error: subsError }) => { if (subsError) setError(`Subcontractors did not load: ${subsError.message}`); setSubs(data || []); });
   }, []);
   const subName = id => subs.find(s => s.id === id)?.company_name || '';
-  const [booking, setBooking] = useState(false);
-  const [addingPhase, setAddingPhase] = useState(false);
-  const [newPhase, setNewPhase] = useState({ label: '', trade: '', start_date: '', duration_days: 1, preferred_start_day: '', allow_weekend_work: false, work_location: 'indoor' });
   const [weatherFlags, setWeatherFlags] = useState({}); // phase_id -> { date, reasons }
   const [weatherCheckedThrough, setWeatherCheckedThrough] = useState(null); // last date the forecast covers
   const [weatherNoRuleIds, setWeatherNoRuleIds] = useState([]); // phase ids whose trade has no threshold row at all
@@ -238,31 +219,40 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
   useEffect(() => {
     if (phases.length === 0) { setWeatherFlags({}); setWeatherCheckedThrough(null); return; }
     let mounted = true;
+    setWeatherNote('Checking weather…');
     authedFetch(`/api/jobs/${jobId}/weather-flags`)
-      .then(res => res.json())
-      .then(data => {
+      .then(async res => ({ ok: res.ok, data: await res.json() }))
+      .then(({ ok, data }) => {
         if (!mounted) return;
+        setWeatherNote(!ok ? `Weather could not be checked: ${data.error || 'unknown error'}` : data.note || (data.checkedThrough ? '' : 'Weather is not available right now.'));
         if (data.flags) setWeatherFlags(data.flags);
         setWeatherCheckedThrough(data.checkedThrough || null);
         setWeatherNoRuleIds(data.noRulePhaseIds || []);
       })
-      .catch(() => {});
+      .catch(err => { if (mounted) setWeatherNote(`Weather could not be checked: ${err.message}`); });
     return () => { mounted = false; };
   }, [jobId, phases]);
 
-  // A short job needs only a date: one schedule item, and the job's own dates
-  // so it shows on every calendar. No trade breakdown involved.
-  async function putOnCalendar(e) {
-    e.preventDefault();
-    if (!quickStart) { setError('Pick a date.'); return; }
-    setBooking(true); setError('');
-    const row = quickPhase({ jobId, label: job?.job_type, start: quickStart, days: quickDays, weekends: quickWeekends, workLocation: quickWhere, trade: quickTrade, companyId: quickSub, time: quickTime });
-    const { error: insertError } = await supabase.from('job_phases').insert(row);
-    if (insertError) { setError(`Not scheduled: ${crewError(insertError.message)}`); setBooking(false); return; }
-    const { error: jobError } = await supabase.from('jobs').update(jobDatePatch(job, phaseSpan([row]))).eq('id', jobId);
-    if (jobError) setError(`The schedule item was saved, but the job dates were not: ${jobError.message}`);
-    setBooking(false);
-    await loadPhases();
+  // Walkthroughs, visits and meetings booked on this job.
+  const loadVisits = useCallback(async () => {
+    const { data, error: failed } = await supabase.from('schedule_events').select('*').eq('job_id', jobId).order('event_date');
+    if (failed) setError(`Visits could not be loaded: ${failed.message}`);
+    setVisits(data || []);
+  }, [jobId]);
+  useEffect(() => {
+    loadVisits();
+    loadPhases();
+    const channel = supabase.channel(`job-visits-${jobId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule_events', filter: `job_id=eq.${jobId}` }, loadVisits)
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [jobId, refreshKey, loadVisits, loadPhases]);
+
+  async function cancelVisit(visit) {
+    if (!(await askConfirm(`Cancel the ${(EVENT_TYPE_LABELS[visit.event_type] || 'visit').toLowerCase()} on ${visitWhen(visit)}?`))) return;
+    const { error: failed } = await supabase.from('schedule_events').delete().eq('id', visit.id);
+    if (failed) { setError(`Not cancelled: ${failed.message}`); return; }
+    await loadVisits();
     onJobChanged?.();
   }
 
@@ -270,7 +260,6 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
     if (!(await askConfirm('Take this job off the calendar?'))) return;
     const { error: jobError } = await supabase.from('jobs').update({ scheduled_start_date: null, scheduled_end_date: null }).eq('id', jobId);
     if (jobError) { setError(`Not removed: ${jobError.message}`); return; }
-    setQuickStart('');
     onJobChanged?.();
   }
 
@@ -556,8 +545,11 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
       start
     )[0];
 
+    // A name that only echoed the old trade or job type follows the new trade.
+    const autoName = [phase.trade, job?.job_type, 'Project work'].includes(phase.label);
     const { error: saveError } = await supabase.from('job_phases').update({
       trade: editTrade || null,
+      ...(editTrade && editTrade !== phase.trade && autoName ? { label: editTrade } : {}),
       // Cleared values are written only where the column already holds one.
       ...(editSub || phase.company_id ? { company_id: editSub || null } : {}),
       ...(editTime || phase.start_time ? { start_time: editTime || null } : {}),
@@ -586,74 +578,11 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
     if (removeError) { setError(`Not removed: ${removeError.message}`); return; }
     const { error: clearError } = await supabase.from('jobs').update({ schedule_stale_at: null, scheduled_start_date: null, scheduled_end_date: null }).eq('id', jobId);
     if (clearError) setError(`The schedule was removed, but the job dates were not: ${clearError.message}`);
-    setQuickStart('');
     onJobChanged?.();
     // The realtime subscription should pick this up on its own, but
     // don't rely on it alone — explicitly reload so the list clears
     // immediately instead of waiting on a refresh.
     await loadPhases();
-  }
-
-  // Adds a standalone line item to an already-generated schedule — e.g.
-  // scope that came up after the fact, or a trade the AI breakdown
-  // didn't cover. Uses phase_key: 'custom' so regenerating never treats
-  // it as orphaned (see mergeWithExisting above) and picks its own start
-  // date directly rather than being slotted into the existing sequence,
-  // consistent with every other date edit here being independent of the
-  // rest of the schedule.
-  // Available on the live/published schedule (a living document — always
-  // addable, not just at generate time) AND while reviewing a draft
-  // before Publish, in both List and Timeline. Whichever set is currently
-  // open (draft, if there is one, otherwise the published schedule) is
-  // the one a new item joins, so it doesn't jump ahead of an unpublished
-  // draft as if it were already live.
-  async function saveNewPhase() {
-    if (!newPhase.label.trim()) { setError('Give the new schedule item a name.'); return; }
-    if (!newPhase.start_date) { setError('Pick a start date for the new schedule item.'); return; }
-    setError('');
-
-    const computed = recomputeSequentialDates(
-      [{ ...newPhase, duration_days: Math.max(1, Number(newPhase.duration_days) || 1) }],
-      newPhase.start_date
-    )[0];
-    const targetSet = draft || phases;
-
-    // Positioned by date, not just appended at the end — a Project
-    // Coordination block also bumps everything after it forward by its
-    // own length (see PROJECT_COORDINATION_TYPE and
-    // insertPhaseChronologically), since that block represents real
-    // time nothing else happens; any other item just slots into the
-    // right row and reflows what comes after it sequentially.
-    const merged = insertPhaseChronologically(targetSet, computed, { bumpDates: newPhase.trade === PROJECT_COORDINATION_TYPE });
-    const insertedIndex = merged.findIndex(p => p === computed);
-    const insertedSortOrder = merged[insertedIndex].sort_order;
-    const shiftedExisting = merged.filter(p => p !== computed);
-
-    const { error: insertError } = await supabase.from('job_phases').insert({
-      job_id: jobId,
-      status: draft ? 'draft' : 'published',
-      phase_key: 'custom',
-      label: newPhase.label.trim(),
-      trade: newPhase.trade || null,
-      duration_days: computed.duration_days,
-      start_date: computed.start_date,
-      end_date: computed.end_date,
-      preferred_start_day: computed.preferred_start_day || null,
-      allow_weekend_work: computed.allow_weekend_work,
-      work_location: newPhase.work_location,
-      source: 'manual',
-      needs_review: false,
-      sort_order: insertedSortOrder,
-      ...crewFields({ companyId: newPhase.company_id, time: newPhase.start_time }),
-    });
-    if (insertError) { setError(crewError(insertError.message)); return; }
-
-    await persistPhaseRows(shiftedExisting);
-
-    setNewPhase({ label: '', trade: '', start_date: '', duration_days: 1, preferred_start_day: '', allow_weekend_work: false, work_location: 'indoor' });
-    setAddingPhase(false);
-    await loadPhases();
-    await syncJobDates();
   }
 
   // Swaps this phase with the one directly above it in the list, then
@@ -694,95 +623,25 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
     ? Math.round((new Date(phases[phases.length - 1].end_date) - new Date(phases[0].start_date)) / 86400000) + 1
     : null;
 
-  // Shared between the draft view and the live/published schedule — a
-  // schedule is a living document, so adding an item (choosing its type —
-  // a trade, or a non-billable type like Punch List / Inspection — via
-  // the same Trade dropdown Generate Schedule itself uses) is available
-  // whether or not there's a draft pending, and in both List and Timeline.
-  //
-  // "Add Visit" sits to its left: it logs a site visit, walk or other event
-  // (the page owns that form, passed in as onAddVisit) rather than a phase.
-  const addPhaseButton = (
-    <div style={{ display: 'flex', gap: 8 }}>
-      {onAddVisit && <button className="btn btn-sm" onClick={onAddVisit}>+ Add Visit</button>}
-      <button className="btn btn-sm" onClick={() => setAddingPhase(true)}>+ Add Schedule Item</button>
+  // One line: how to look at the schedule on the left, adding to it on the right.
+  const toolbar = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+      <button type="button" className={`btn btn-sm ${view === 'list' ? 'btn-primary' : ''}`} onClick={() => setView('list')}>List</button>
+      <button type="button" className={`btn btn-sm ${view === 'timeline' ? 'btn-primary' : ''}`} onClick={() => setView('timeline')}>Timeline</button>
+      <button type="button" className="btn btn-sm btn-primary" aria-label="Add to schedule" title="Add to schedule" onClick={onAdd}
+        style={{ marginLeft: 'auto', width: 44, minWidth: 44, height: 44, padding: 0, fontSize: 24, lineHeight: 1, flex: '0 0 auto' }}>+</button>
     </div>
   );
 
-  function closeAddPhase() {
-    setAddingPhase(false);
-    setError('');
-    setNewPhase({ label: '', trade: '', start_date: '', duration_days: 1, preferred_start_day: '', allow_weekend_work: false, work_location: 'indoor' });
-  }
-
-  const addPhaseModal = (
-    <PopupModal open={addingPhase} onClose={closeAddPhase} maxWidth={440}>
-      <h3>Add Schedule Item</h3>
-      <label>Name</label>
-      <input type="text" value={newPhase.label} onChange={e => setNewPhase({ ...newPhase, label: e.target.value })} placeholder="e.g. Fence repair" />
-
-      <label style={{ marginTop: 12 }}>Type</label>
-      <select value={newPhase.trade} onChange={e => setNewPhase({ ...newPhase, trade: e.target.value, work_location: defaultWorkLocationForPhase({ trade: e.target.value || null }, job?.work_location) })}>
-        <option value="">No specific trade</option>
-        <optgroup label="Trades">
-          {SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}
-        </optgroup>
-        {/* Not billable trades — delays, inspections, the
-            punch list/walkthrough, admin time — but real
-            schedule phases with their own color. */}
-        <optgroup label="Other">
-          {SCHEDULE_PHASE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-        </optgroup>
-      </select>
-
-      <div className="two-col" style={{ marginTop: 12 }}>
-        <div>
-          <label>Subcontractor (optional)</label>
-          <SubSelect subs={subs} trade={newPhase.trade} value={newPhase.company_id || ''} onChange={v => setNewPhase({ ...newPhase, company_id: v })} />
-        </div>
-        <div>
-          <label>Time (optional)</label>
-          <input type="time" step={900} value={newPhase.start_time || ''} onChange={e => setNewPhase({ ...newPhase, start_time: e.target.value })} />
-        </div>
-      </div>
-
-      <div className="two-col" style={{ marginTop: 12 }}>
-        <div>
-          <label>Start date</label>
-          <input type="date" value={newPhase.start_date} onChange={e => setNewPhase({ ...newPhase, start_date: e.target.value })} />
-        </div>
-        <div>
-          <label>Duration</label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <input type="number" min="1" value={newPhase.duration_days} onChange={e => setNewPhase({ ...newPhase, duration_days: e.target.value })} style={{ width: 64 }} />
-            <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>days</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="two-col" style={{ marginTop: 12 }}>
-        <div>
-          <label>Weekend work</label>
-          <select value={newPhase.allow_weekend_work ? 'yes' : 'no'} onChange={e => setNewPhase({ ...newPhase, allow_weekend_work: e.target.value === 'yes' })}>
-            <option value="no">No</option>
-            <option value="yes">Yes</option>
-          </select>
-        </div>
-        <div>
-          <label>Work location</label>
-          <select value={newPhase.work_location} onChange={e => setNewPhase({ ...newPhase, work_location: e.target.value })}>
-            {WORK_LOCATION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </div>
-      </div>
-
-      {error && <div style={{ fontSize: 12, color: '#a13f3f', marginTop: 10 }}>{error}</div>}
-
-      <div className="section-actions" style={{ marginTop: 18 }}>
-        <button className="btn btn-sm" onClick={closeAddPhase}>Cancel</button>
-        <button className="btn btn-sm btn-primary" onClick={async () => { await saveNewPhase(); }}>Add to schedule</button>
-      </div>
-    </PopupModal>
+  const { upcoming, past } = splitVisits(visits, isoDay(new Date(), 'America/Chicago'));
+  const visitRow = (visit, done) => (
+    <li key={visit.id} className="wb-visit">
+      <span>
+        <b>{EVENT_TYPE_LABELS[visit.event_type] || visit.event_type}</b> {visitWhen(visit)}{done ? ' (past)' : ''}
+        {visit.description && visit.description !== EVENT_TYPE_LABELS[visit.event_type] && <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-soft)' }}>{visit.description}</span>}
+      </span>
+      {!done && <button type="button" className="btn btn-sm" onClick={() => cancelVisit(visit)}>Cancel</button>}
+    </li>
   );
 
   return (
@@ -804,60 +663,14 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
 
       {!draft && phases.length === 0 && (
         <>
-          <form onSubmit={putOnCalendar} style={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 6, padding: 14 }}>
-            <b style={{ fontSize: 13 }}>Put it on the calendar</b>
-            {job?.scheduled_start_date && (
-              <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 4 }}>
-                Dated {fmtDate(job.scheduled_start_date)}{job.scheduled_end_date && job.scheduled_end_date !== job.scheduled_start_date ? ` to ${fmtDate(job.scheduled_end_date)}` : ''}.{' '}
-                <button type="button" className="btn btn-sm" onClick={takeOffCalendar}>Take off calendar</button>
-              </div>
-            )}
-            <div className="two-col" style={{ marginTop: 10 }}>
-              <div>
-                <label>Trade</label>
-                <select value={quickTrade} onChange={e => { setQuickTrade(e.target.value); setQuickWhere(defaultWorkLocationForPhase({ trade: e.target.value || null }, job?.work_location)); }}>
-                  <option value="">No specific trade</option>
-                  {SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
-              <div>
-                <label>Subcontractor (optional)</label>
-                <SubSelect subs={subs} trade={quickTrade} value={quickSub} onChange={setQuickSub} />
-              </div>
+          {toolbar}
+          {visits.length === 0 && <div className="empty-state">Nothing scheduled yet. Tap + to add.</div>}
+          {job?.scheduled_start_date && (
+            <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 4 }}>
+              Dated {fmtDate(job.scheduled_start_date)}{job.scheduled_end_date && job.scheduled_end_date !== job.scheduled_start_date ? ` to ${fmtDate(job.scheduled_end_date)}` : ''}.{' '}
+              <button type="button" className="btn btn-sm" onClick={takeOffCalendar}>Take off calendar</button>
             </div>
-            <div className="two-col" style={{ marginTop: 10 }}>
-              <div>
-                <label>Work location</label>
-                <select value={quickWhere} onChange={e => setQuickWhere(e.target.value)}>
-                  {WORK_LOCATION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-                {quickWhere !== 'indoor' && <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 4 }}>{quickTrade ? 'Weather is checked once scheduled.' : 'Pick a trade to check the weather.'}</div>}
-              </div>
-              <div>
-                <label>Time (optional)</label>
-                <input type="time" step={900} value={quickTime} onChange={e => setQuickTime(e.target.value)} />
-              </div>
-            </div>
-            <div className="two-col" style={{ marginTop: 10 }}>
-              <div>
-                <label>Date</label>
-                <input type="date" value={quickStart} onChange={e => setQuickStart(e.target.value)} />
-              </div>
-              <div>
-                <label>Days</label>
-                <input type="number" min="1" value={quickDays} onChange={e => setQuickDays(e.target.value)} />
-              </div>
-            </div>
-            {Number(quickDays) > 1 && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, marginTop: 10 }}>
-                <input type="checkbox" checked={quickWeekends} onChange={e => setQuickWeekends(e.target.checked)} style={{ width: 'auto' }} />
-                Count weekends
-              </label>
-            )}
-            <div className="section-actions">
-              <button type="submit" className="btn btn-primary btn-sm" disabled={booking}>{booking ? 'Saving…' : 'Schedule'}</button>
-            </div>
-          </form>
+          )}
 
           <details style={{ marginTop: 12 }}>
             <summary style={{ cursor: 'pointer', fontSize: 13 }}>Longer project: build phases from the trade breakdown</summary>
@@ -882,13 +695,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
         <div>
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Review before publishing — saved as a draft, safe to leave and come back</div>
 
-          <div className="section-actions" style={{ marginTop: 0, marginBottom: 12, justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className={`btn btn-sm ${view === 'list' ? 'btn-primary' : ''}`} onClick={() => setView('list')}>List</button>
-              <button className={`btn btn-sm ${view === 'timeline' ? 'btn-primary' : ''}`} onClick={() => setView('timeline')}>Timeline</button>
-            </div>
-            {addPhaseButton}
-          </div>
+          {toolbar}
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, marginBottom: 10 }}>
             <input type="checkbox" checked={draft.length > 0 && draft.every(p => p.allow_weekend_work)} onChange={e => setAllDraftWeekend(e.target.checked)} style={{ width: 'auto' }} />
             Allow weekend work
@@ -964,17 +771,11 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
         <div>
           {totalDays && (
             <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 10 }}>
-              {fmtDate(phases[0].start_date)} – {fmtDate(phases[phases.length - 1].end_date)} · {totalDays} calendar days
+              {fmtDate(phases[0].start_date)} – {fmtDate(phases[phases.length - 1].end_date)} · {totalDays} calendar day{totalDays === 1 ? '' : 's'}
             </div>
           )}
 
-          <div className="section-actions" style={{ marginTop: 0, marginBottom: 12, justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className={`btn btn-sm ${view === 'list' ? 'btn-primary' : ''}`} onClick={() => setView('list')}>List</button>
-              <button className={`btn btn-sm ${view === 'timeline' ? 'btn-primary' : ''}`} onClick={() => setView('timeline')}>Timeline</button>
-            </div>
-            {addPhaseButton}
-          </div>
+          {toolbar}
 
           {view === 'timeline' && <TimelineView phases={phases} onPhaseUpdate={updatePhaseDates} />}
 
@@ -1072,6 +873,7 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
                           flag={weatherFlags[p.id]}
                           noRule={weatherNoRuleIds.includes(p.id)}
                           checkedThrough={weatherCheckedThrough}
+                          note={weatherNote}
                         />
                       ) : (
                         <span style={{ fontSize: 11, color: 'var(--ink-soft)', fontStyle: 'italic' }}>Indoor — not checked</span>
@@ -1106,7 +908,13 @@ export default function ScheduleCard({ jobId, job, onAddVisit, onJobChanged }) {
         </div>
       )}
 
-      {addPhaseModal}
+      {(upcoming.length > 0 || past.length > 0) && (
+        <div style={{ marginTop: 18 }}>
+          <b style={{ fontSize: 13 }}>Walkthroughs and visits</b>
+          <ul className="wb-list" style={{ marginTop: 6 }}>{upcoming.map(v => visitRow(v, false))}{past.map(v => visitRow(v, true))}</ul>
+          {upcoming.some(v => v.event_type === 'bid_walk') && <Link className="btn btn-sm" href={`/jobs/${jobId}/walkthrough`}>Start walkthrough</Link>}
+        </div>
+      )}
       {cascadePrompt && (
         <FollowingPhasesModal
           anchor={cascadePrompt.anchor}

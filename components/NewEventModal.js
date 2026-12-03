@@ -3,7 +3,15 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import PopupModal from './PopupModal';
 import SearchableSelect from './SearchableSelect';
-import { EVENT_TYPE_LABELS, JOB_EVENT_TYPE_ORDER, CUSTOMER_VISIBLE_EVENT_TYPES } from '../lib/constants';
+import SubSelect from './SubSelect';
+import { EVENT_TYPE_LABELS, JOB_EVENT_TYPE_ORDER, CUSTOMER_VISIBLE_EVENT_TYPES, SERVICES_OFFERED, SCHEDULE_PHASE_TYPES } from '../lib/constants';
+import { addPhase } from '../lib/addPhase';
+import { defaultWorkLocationForPhase } from '../lib/tradeWeather';
+
+// Inspections and walkthroughs are already event types above.
+const BLOCK_TYPES = SCHEDULE_PHASE_TYPES.filter(t => !['Inspection', 'Walkthrough'].includes(t));
+const NO_WORK = { name: '', days: 1, companyId: '', weekends: false, workLocation: 'indoor', preferredStartDay: '' };
+const START_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 function todayISO() {
   const t = new Date();
@@ -20,7 +28,7 @@ function todayISO() {
 // picker goes away (it's always that job), the type list leads with Site Visit
 // and the walk types, you're pre-selected under People, and a "Show on the
 // customer portal" switch appears (on by default for visits and walks).
-export default function NewEventModal({ open, onClose, onCreated, defaultDate, defaultEventType = 'meeting', title = 'New Event', lockedJobId = null, lockedJobLabel = '' }) {
+export default function NewEventModal({ open, onClose, onCreated, defaultDate, defaultEventType = 'meeting', title = 'New Event', lockedJobId = null, lockedJobLabel = '', job = null }) {
   const [projects, setProjects] = useState([]);
   const [staff, setStaff] = useState([]);
   const [companies, setCompanies] = useState([]);
@@ -36,6 +44,11 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
   const [shareTouched, setShareTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [work, setWork] = useState(NO_WORK);
+  // With the job in hand the same popup also schedules work: "work:Trade".
+  const isWork = !!job && eventType.startsWith('work:');
+  const trade = isWork ? eventType.slice(5) : '';
+  const setW = patch => setWork(prev => ({ ...prev, ...patch }));
 
   // Locked to one job (the job page's "Add schedule item") or picked below.
   const effectiveProjectId = lockedJobId ? `job:${lockedJobId}` : projectId;
@@ -54,7 +67,7 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
       supabase.from('staff_users').select('id, full_name, role').eq('status', 'active').order('full_name'),
       // Subcontractors only: the companies table also holds customers,
       // suppliers, etc., none of whom have a Sub Portal calendar to invite to.
-      supabase.from('companies').select('id, company_name').eq('company_type', 'Subcontractor').order('company_name'),
+      supabase.from('companies').select('id, company_name, services_offered').eq('company_type', 'Subcontractor').order('company_name'),
     ]).then(([oppRes, jobRes, staffRes, companyRes]) => {
       const oppOptions = (oppRes.data || []).map(o => ({
         id: `opportunity:${o.id}`, label: o.project || o.contact_name || 'Untitled lead',
@@ -82,6 +95,7 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
 
   function changeType(next) {
     setEventType(next);
+    if (next.startsWith('work:')) setW({ workLocation: defaultWorkLocationForPhase({ trade: next.slice(5) || null }, job?.work_location) });
     // Follow the type's default until the person flips the switch themselves.
     if (!shareTouched) setShareWithCustomer(CUSTOMER_VISIBLE_EVENT_TYPES.includes(next));
   }
@@ -102,6 +116,7 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
     setProjectId(''); setEventType(defaultEventType); setDescription('');
     setAssignedStaffIds([]); setInvitedCompanyIds([]); setSubPick(''); setEventTime(''); setError('');
     setShareWithCustomer(CUSTOMER_VISIBLE_EVENT_TYPES.includes(defaultEventType)); setShareTouched(false);
+    setWork(NO_WORK);
   }
 
   async function submit(e) {
@@ -109,6 +124,18 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
     if (!eventDate) { setError('Pick a date.'); return; }
     setSaving(true);
     setError('');
+    if (isWork) {
+      try {
+        const row = await addPhase(supabase, job, { ...work, label: work.name, trade, start: eventDate, time: eventTime });
+        reset();
+        onCreated && onCreated(row);
+        onClose();
+      } catch (err) {
+        setError(err.message);
+      }
+      setSaving(false);
+      return;
+    }
     const [projKind, projId] = effectiveProjectId ? effectiveProjectId.split(':') : [null, null];
     const payload = {
       event_type: eventType,
@@ -149,13 +176,78 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
           </>
         )}
 
-        <label style={{ marginTop: lockedJobId ? 0 : 12 }}>{lockedJobId ? 'What' : 'Event Type'}</label>
+        <label style={{ marginTop: lockedJobId ? 0 : 12 }}>{lockedJobId && !job ? 'What' : 'Event Type'}</label>
         <select value={eventType} onChange={e => changeType(e.target.value)}>
-          {(lockedJobId ? JOB_EVENT_TYPE_ORDER.filter(k => EVENT_TYPE_LABELS[k]) : Object.keys(EVENT_TYPE_LABELS)).map(k => (
+          {job ? (
+            <>
+              <optgroup label="Visits and meetings">
+                {JOB_EVENT_TYPE_ORDER.filter(k => EVENT_TYPE_LABELS[k]).map(k => <option key={k} value={k}>{EVENT_TYPE_LABELS[k]}</option>)}
+              </optgroup>
+              <optgroup label="Work">
+                <option value="work:">Work (no specific trade)</option>
+                {SERVICES_OFFERED.map(t => <option key={t} value={`work:${t}`}>{t}</option>)}
+              </optgroup>
+              <optgroup label="Schedule blocks">
+                {BLOCK_TYPES.map(t => <option key={t} value={`work:${t}`}>{t}</option>)}
+              </optgroup>
+            </>
+          ) : (lockedJobId ? JOB_EVENT_TYPE_ORDER.filter(k => EVENT_TYPE_LABELS[k]) : Object.keys(EVENT_TYPE_LABELS)).map(k => (
             <option key={k} value={k}>{EVENT_TYPE_LABELS[k]}</option>
           ))}
         </select>
 
+        {isWork ? (
+          <>
+            <label style={{ marginTop: 12 }}>Name (optional)</label>
+            <input type="text" value={work.name} onChange={e => setW({ name: e.target.value })} placeholder={trade || 'Project work'} />
+            <label style={{ marginTop: 12 }}>Subcontractor (optional)</label>
+            <SubSelect subs={companies} trade={trade} value={work.companyId} onChange={v => setW({ companyId: v })} />
+            <div className="two-col" style={{ marginTop: 12 }}>
+              <div>
+                <label>Date</label>
+                <input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required />
+              </div>
+              <div>
+                <label>Time (optional)</label>
+                <input type="time" step={900} value={eventTime} onChange={e => setEventTime(e.target.value)} />
+              </div>
+            </div>
+            <div className="two-col" style={{ marginTop: 12 }}>
+              <div>
+                <label>Days</label>
+                <input type="number" min="1" value={work.days} onChange={e => setW({ days: e.target.value })} />
+              </div>
+              <div>
+                <label>Work location</label>
+                <select value={work.workLocation} onChange={e => setW({ workLocation: e.target.value })}>
+                  <option value="indoor">Indoor</option>
+                  <option value="outdoor">Outdoor</option>
+                  <option value="mixed">Mixed</option>
+                </select>
+              </div>
+            </div>
+            <div className="two-col" style={{ marginTop: 12 }}>
+              <div>
+                <label>Weekend work</label>
+                <select value={work.weekends ? 'yes' : 'no'} onChange={e => setW({ weekends: e.target.value === 'yes' })}>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
+              </div>
+              <div>
+                <label>Preferred start day</label>
+                <select value={work.preferredStartDay} onChange={e => setW({ preferredStartDay: e.target.value })}>
+                  <option value="">No preference</option>
+                  {START_DAYS.map(d => <option key={d} value={d}>{d[0].toUpperCase() + d.slice(1)}</option>)}
+                </select>
+              </div>
+            </div>
+            {work.workLocation !== 'indoor' && (
+              <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 8 }}>{trade ? 'Weather is checked once it is on the schedule.' : 'Pick a trade to have the weather checked.'}</div>
+            )}
+          </>
+        ) : (
+          <>
         <label style={{ marginTop: 12 }}>Description</label>
         <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} />
 
@@ -245,6 +337,8 @@ export default function NewEventModal({ open, onClose, onCreated, defaultDate, d
               </span>
             </span>
           </label>
+        )}
+          </>
         )}
 
         {error && <div style={{ color: '#a13f3f', fontSize: 12.5, marginTop: 10 }}>{error}</div>}
