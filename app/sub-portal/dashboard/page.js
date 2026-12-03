@@ -10,6 +10,7 @@ import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
 import PasswordPromptModal from '../../../components/PasswordPromptModal';
 import TodayNext from '../../../components/sub2/Today';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -82,7 +83,7 @@ function SubPortalDashboard() {
     router.replace('/sub-portal');
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (ready && !company) {
     return (
       <SubPortalAuthLayout>

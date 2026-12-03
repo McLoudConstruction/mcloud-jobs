@@ -16,6 +16,7 @@ import LeadPopup from '../../components/LeadPopup';
 import { formatPhone } from '../../lib/constants';
 import { verticalLabel } from '../../lib/verticals';
 import { askConfirm } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 // Stage -> badge color, reusing the site's existing badge palette rather
 // than inventing new colors just for this page's mobile cards.
@@ -239,7 +240,7 @@ export default function SalesDashboardPage() {
     );
   }, [opps, stageFilter, search]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

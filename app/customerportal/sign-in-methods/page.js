@@ -6,6 +6,7 @@ import usePortalV3, { SELECTED_KEY } from '../../../lib/usePortalV3';
 import { passkeysSupported, addPasskey, myPasskeys, removePasskey } from '../../../lib/passkeyClient';
 import { fmtPunchDate } from '../../../lib/punch';
 import PortalShell from '../../../components/portal/PortalShell';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 export default function SignInMethods() {
   const { session, loading } = usePortalAuth();
@@ -17,7 +18,7 @@ export default function SignInMethods() {
   const load = useCallback(() => myPasskeys().then(setKeys), []);
   useEffect(() => { if (session) { load(); setOk(passkeysSupported()); } }, [session, load]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   let saved = null; try { saved = window.localStorage.getItem(SELECTED_KEY); } catch { /* private browsing */ }
   const job = jobs.find(j => j.job_id === saved) || jobs[0];
 

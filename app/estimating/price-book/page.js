@@ -11,6 +11,7 @@ import { useLayout } from '../../../lib/useLayout';
 import { askConfirm } from '../../../lib/dialogs';
 import { COST_TYPES, SERVICES_OFFERED } from '../../../lib/constants';
 import { nameKey, parseAmount } from '../../../lib/priceBook';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const TYPES = [{ value: 'material', label: 'Material' }, ...COST_TYPES];
 const EMPTY = { name: '', cost_type: 'material', unit: '', unit_cost: '', margin_percent: '', trade: '' };
@@ -123,7 +124,7 @@ export default function PriceBookPage() {
       && words.every(w => `${i.name_key} ${(i.trade || '').toLowerCase()}`.includes(w)));
   }, [items, search, type, showRemoved]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
 
   if (newLayout) {

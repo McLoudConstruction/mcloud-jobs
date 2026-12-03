@@ -5,6 +5,7 @@ import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
 import NotificationRow from '../../components/NotificationRow';
 import { notify } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 export default function NotificationsPage() {
   const { session, loading } = useRequireAuth();
@@ -59,7 +60,7 @@ export default function NotificationsPage() {
     await loadNotifications();
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const visible = notifications.filter(n => showDismissed || !n.dismissed);
   const unreadCount = notifications.filter(n => !n.read && !n.dismissed).length;

@@ -6,6 +6,7 @@ import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
 import CustomerPortalShell from '../../../components/CustomerPortalShell';
 import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
 import { notify } from '../../../lib/dialogs';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const CATEGORY_LABELS = {
   message: 'New Message',
@@ -57,7 +58,7 @@ export default function CustomerNotificationsPage() {
     if (item.link_path) window.location.href = item.link_path;
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (jobsLoaded && jobs.length === 0) return <CustomerPortalShell><NoActiveProjectNotice /></CustomerPortalShell>;
 
   const unreadCount = (items || []).filter(i => !i.read_at).length;

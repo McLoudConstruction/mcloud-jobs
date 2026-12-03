@@ -10,6 +10,7 @@ import { isoDay, longDate } from '../../../lib/estimateModel';
 import { appHref, jobHref } from '../../../lib/links';
 import { allRows } from '../../../lib/estimateBuilderData';
 import { companyPlace } from '../../../lib/names';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data || []; };
 
@@ -54,7 +55,7 @@ export default function CompletedPage() {
     load();
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

@@ -19,6 +19,7 @@ import { useCustomColumns, updateCustomFieldValue } from '../../lib/customColumn
 import { syncCompanyContact } from '../../lib/contactSync';
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { notify } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const COMPANY_TYPES = ['Management Company', 'Ownership Group', 'REIT', 'Developer', 'Other'];
 
@@ -223,7 +224,7 @@ export default function CompaniesPage() {
     exportToSheet({ fileName: 'companies', sheetName: 'Companies', columns: companyExportColumns(customColumns), rows: visibleRowsRef.current || filtered });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

@@ -10,6 +10,7 @@ import PhotoLightbox from '../../../../components/PhotoLightbox';
 import { RFP_RECIPIENT_STATUS_LABELS, projectNumber, customerLastName } from '../../../../lib/constants';
 import BidNext from '../../../../components/sub2/Bid';
 import SubVersion from '../../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function fmtDateTime(v) {
   if (!v) return '—';
@@ -143,7 +144,7 @@ function SubPortalRfpDetailPage() {
     if (data?.signedUrl) window.open(data.signedUrl, '_blank');
   }
 
-  if (loading || !session || !recipient) return null;
+  if (loading || !session || !recipient) return <LoadingScreen />;
 
   const resolved = recipient.status === 'awarded' || recipient.status === 'not_awarded';
   const num = projectNumber(recipient);

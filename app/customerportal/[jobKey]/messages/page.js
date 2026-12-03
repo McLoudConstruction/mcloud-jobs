@@ -10,6 +10,7 @@ import { buildThreads } from '../../../../lib/portalMessages';
 import { timeAgo } from '../../../../lib/portalRelative';
 import { OFFICE_PHONE, OFFICE_TEL } from '../../../../lib/portalCopy';
 import PortalShell from '../../../../components/portal/PortalShell';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function Composer({ label, onSend, placeholder }) {
   const [text, setText] = useState('');
@@ -70,7 +71,7 @@ export default function MessagesPage() {
     return true;
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null || (job && !rows)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your messages…</p></PortalShell>;
   if (flag === false || !job) return null;
 

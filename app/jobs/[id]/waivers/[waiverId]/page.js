@@ -13,6 +13,7 @@ import { useStaffAuth } from '../../../../../lib/staffAuthContext';
 import { WAIVER_TYPE_LABELS, WAIVER_STATUS } from '../../../../../lib/lienWaivers';
 import { jobHref } from '../../../../../lib/links';
 import { notify } from '../../../../../lib/dialogs';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -74,7 +75,7 @@ export default function LienWaiverDocumentPage() {
     load();
   }
 
-  if (loading || !session || !job || !w) return null;
+  if (loading || !session || !job || !w) return <LoadingScreen />;
 
   const st = WAIVER_STATUS[w.status] || WAIVER_STATUS.requested;
   const toOwner = w.direction === 'to_owner';

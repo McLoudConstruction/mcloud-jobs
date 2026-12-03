@@ -7,6 +7,7 @@ import CustomerPortalShell from '../../../components/CustomerPortalShell';
 import PortalJobSwitcher from '../../../components/PortalJobSwitcher';
 import PaymentFlow from '../../../components/PaymentFlow';
 import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtMoney(v) {
   if (!v) return '—';
@@ -29,7 +30,7 @@ export default function CustomerInvoicesPage() {
     return () => supabase.removeChannel(channel);
   }, [selectedJobId]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (jobsLoaded && jobs.length === 0) return <CustomerPortalShell><NoActiveProjectNotice /></CustomerPortalShell>;
 
   const hasSingleInvoice = draws.length === 0 && job?.invoice_status !== 'not_sent' && job?.invoice_amount;

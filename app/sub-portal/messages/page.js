@@ -7,6 +7,7 @@ import SubPortalShell from '../../../components/SubPortalShell';
 import { subPortalJobHeading } from '../../../lib/constants';
 import MessagesNext from '../../../components/sub2/Messages';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDateTime(v) {
   if (!v) return '';
@@ -63,7 +64,7 @@ function SubPortalMessagesPage() {
     setText('');
   }
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   const jobOptions = Object.values(jobsById);

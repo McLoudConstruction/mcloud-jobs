@@ -12,6 +12,7 @@ import { moneySummary } from '../../../../lib/portalMoney';
 import { signedMoney, formatMoney } from '../../../../lib/billing';
 import PortalShell from '../../../../components/portal/PortalShell';
 import PaymentFlow from '../../../../components/PaymentFlow';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 export default function MoneyPage() {
   const { jobKey } = useParams();
@@ -38,7 +39,7 @@ export default function MoneyPage() {
     return () => { live = false; supabase.removeChannel(channel); };
   }, [job?.job_id]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null) return <PortalShell><p className="pt-center" role="status">Opening your money page…</p></PortalShell>;
   if (flag === false) return null;
   if (!job || !data) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your money page…</p></PortalShell>;

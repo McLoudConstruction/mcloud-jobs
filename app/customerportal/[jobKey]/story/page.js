@@ -11,6 +11,7 @@ import { timeAgo } from '../../../../lib/portalRelative';
 import { EMPTY } from '../../../../lib/portalCopy';
 import PortalShell from '../../../../components/portal/PortalShell';
 import PhotoViewer from '../../../../components/PhotoViewer';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function Entry({ entry, job, onOpenPhoto }) {
   const [asking, setAsking] = useState(false);
@@ -93,7 +94,7 @@ export default function StoryPage() {
     return () => { live = false; };
   }, [job?.job_id]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null || (job && !raw)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your story…</p></PortalShell>;
   if (flag === false || !job) return null;
 

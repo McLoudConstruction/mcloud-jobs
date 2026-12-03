@@ -6,6 +6,7 @@ import AppShell from '../../../components/AppShell';
 import { WORK_ORDER_STATUS_LABELS } from '../../../lib/constants';
 import { jobHref } from '../../../lib/links';
 import { agingLabel } from '../../../lib/format';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—';
@@ -55,7 +56,7 @@ export default function PayablePage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadAll]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const totalWO = workOrders.reduce((s, wo) => s + Number(wo.invoiced_amount ?? wo.amount ?? 0), 0);
   const totalBE = businessExpenses.reduce((s, be) => s + Number(be.amount || 0), 0);

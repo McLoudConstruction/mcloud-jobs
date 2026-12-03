@@ -11,6 +11,7 @@ import { viewedDocument } from '../../../../components/estimate/ApprovePanel';
 import { readPicks, isId } from '../../../../lib/signOnce';
 import { signedPortalPath } from '../../../../lib/portalHandoff';
 import { jobHref } from '../../../../lib/links';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 export default function PortalSignPage() {
   const { id } = useParams();
@@ -60,7 +61,7 @@ export default function PortalSignPage() {
     router.replace(signedPortalPath(id));
   }
 
-  if (!session) return null;
+  if (!session) return <LoadingScreen />;
   if (isAdmin) return <Shell slim><div className="cx-section"><p>This is where the customer signs. Open the contract from the job to review it.</p><a className="cx-btn" href={jobHref(id, 'contract')}>Back to the job</a></div></Shell>;
   if (preview) return <SignContract preview={preview} company={doc?.company} onSign={sign} saving={saving} error={error} backHref={back} />;
   const message = error || estimate.error;

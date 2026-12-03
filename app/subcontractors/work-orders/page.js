@@ -7,6 +7,7 @@ import AppShell from '../../../components/AppShell';
 import MobileFab from '../../../components/MobileFab';
 import { WORK_ORDER_STATUS_LABELS, FIELD_PROGRESS_LABELS, workOrderTitle } from '../../../lib/constants';
 import { fmtMoney } from '../../../lib/format';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const ACTIVE_JOB_STAGES = ['approved', 'scheduled', 'active'];
 
@@ -106,7 +107,7 @@ export default function WorkOrdersHubPage() {
     setCreateResult(`Created ${rows.length} work order${rows.length === 1 ? '' : 's'} as drafts — issue each from its job's Financials tab, or the list below.`);
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const filteredWorkOrders = workOrders.filter(wo => {
     if (filterSub && wo.company_id !== filterSub) return false;

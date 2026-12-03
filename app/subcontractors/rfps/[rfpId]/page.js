@@ -9,6 +9,7 @@ import RfpMessageThread from '../../../../components/RfpMessageThread';
 import { RFP_STATUS_LABELS, RFP_RECIPIENT_STATUS_LABELS, projectLabel } from '../../../../lib/constants';
 import { appHref } from '../../../../lib/links';
 import { askConfirm, notify } from '../../../../lib/dialogs';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function fmtDateTime(v) {
   if (!v) return '—';
@@ -92,7 +93,7 @@ export default function RfpDetailPage() {
     await load();
   }
 
-  if (loading || !session || !rfp) return null;
+  if (loading || !session || !rfp) return <LoadingScreen />;
 
   return (
     <AppShell>

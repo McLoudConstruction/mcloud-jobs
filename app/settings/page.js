@@ -21,6 +21,7 @@ import { deriveThemeAccents } from '../../lib/deriveAccent';
 import { DASHBOARD_WIDGET_LABELS, DASHBOARD_ORDER } from '../../lib/dashboardWidgets';
 import { settingsHref } from '../../lib/links';
 import { askConfirm } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const SETTINGS_TABS = ['Cosmetic', 'Client Documents', 'Dashboard', 'Automation', 'Integrations', 'Consultations', 'Email Templates', 'Communications Log', 'Users', 'Bots', 'Account'];
 
@@ -283,7 +284,7 @@ function SettingsPageInner() {
     }));
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

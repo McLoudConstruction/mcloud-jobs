@@ -8,6 +8,7 @@ import { usePortalAuth } from '../../../../../lib/usePortalAuth';
 import usePortalV3 from '../../../../../lib/usePortalV3';
 import { decideByLabel, priceEffect, optionName, selectionState } from '../../../../../lib/portalSelections';
 import PortalShell from '../../../../../components/portal/PortalShell';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 export default function ChooserPage() {
   const { jobKey, selectionId } = useParams();
@@ -54,7 +55,7 @@ export default function ChooserPage() {
     if (!error) { setQuestion(''); setAsking(false); setMsg('Question sent. We will reply soon.'); }
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null || sel === null) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening this choice…</p></PortalShell>;
   if (flag === false || !job) return null;
   if (sel === false) return <PortalShell jobs={jobs} job={job} active="selections"><p className="pt-quiet">We could not find that choice. <a className="cx-link" href={`/customerportal/${job.slug}/selections`}>Back to selections</a></p></PortalShell>;

@@ -6,6 +6,7 @@ import AppShell from '../../components/AppShell';
 import { formattedProjectNumber } from '../../lib/constants';
 import { jobHref } from '../../lib/links';
 import { authedFetch } from '../../lib/aiFetch';
+import LoadingScreen from '../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -31,7 +32,7 @@ export default function WeatherRiskPage() {
     return () => { mounted = false; };
   }, [session]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

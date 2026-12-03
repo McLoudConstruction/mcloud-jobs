@@ -8,6 +8,7 @@ import ComplianceVaultPanel from '../../../components/ComplianceVaultPanel';
 import {
   COMPLIANCE_OVERALL, COMPLIANCE_STATUS, DOC_TYPE_BY_KEY, ENFORCEMENT_MODES, complianceGapText,
 } from '../../../lib/compliance';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -96,7 +97,7 @@ export default function ComplianceOverviewPage() {
     setTimeout(() => setFlash(''), 4000);
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const enforcement = ENFORCEMENT_MODES.find(m => m.key === settings?.compliance_enforcement);
 

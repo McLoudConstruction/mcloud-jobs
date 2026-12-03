@@ -34,6 +34,7 @@ import RecencyDot from '../../components/RecencyDot';
 import { loadLastContacts } from '../../lib/contactRecency';
 import { jobChanged, jobTitle, logPreviousJob, setContactActive } from '../../lib/contactHistory';
 import { askConfirm, notify } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const HOMEOWNER_TYPE = 'Residential - Homeowner';
 
@@ -554,7 +555,7 @@ export default function CustomersPage() {
     exportToSheet({ fileName: 'contacts', sheetName: 'Contacts', columns: contactExportColumns(customColumns), rows: visibleRowsRef.current || filtered });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   // The list toggles that used to be loose checkboxes under the search bar.
   const filterOptions = [

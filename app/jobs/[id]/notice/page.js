@@ -9,6 +9,7 @@ import ContractLienNotice from '../../../../components/ContractLienNotice';
 import DocBackLink from '../../../../components/DocBackLink';
 import { jobHref } from '../../../../lib/links';
 import { longDate, isoDay } from '../../../../lib/estimateModel';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 export default function NoticeToOwnerPage() {
   const { session, loading } = useDocumentAuth();
@@ -24,7 +25,7 @@ export default function NoticeToOwnerPage() {
     });
   }, [session, id]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (error) return <div className="error-text" role="alert" style={{ padding: 24 }}>{error}</div>;
   if (!job) return null;
 

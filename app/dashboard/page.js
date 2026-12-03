@@ -19,6 +19,7 @@ import { flattenJobFinancials, isChangeOrderAccepted } from '../../lib/jobFinanc
 import { appHref } from '../../lib/links';
 import { authedFetch } from '../../lib/aiFetch';
 import { companyPlace } from '../../lib/names';
+import LoadingScreen from '../../components/LoadingScreen';
 
 function fmtMoney(n) {
   if (!n) return '$0';
@@ -283,7 +284,7 @@ export default function DashboardPage() {
     };
   }, [jobs, costsByJob, acceptedCOByJob]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const show = key => widgetEnabled(settings, key);
   const net = stats.totalAR - totalAP;

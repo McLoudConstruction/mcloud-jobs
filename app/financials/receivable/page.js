@@ -7,6 +7,7 @@ import { flattenJobFinancials } from '../../../lib/jobFinancials';
 import { jobHref } from '../../../lib/links';
 import { agingLabel } from '../../../lib/format';
 import { companyPlace } from '../../../lib/names';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—';
@@ -53,7 +54,7 @@ export default function ReceivablePage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadAll]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   // A job with any draws is billed via progress invoicing — its old single
   // invoice_status field is no longer the source of truth, so exclude it

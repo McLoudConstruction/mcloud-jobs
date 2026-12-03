@@ -6,6 +6,7 @@ import { useSubPortalData } from '../../../lib/useSubPortalData';
 import SubPortalShell from '../../../components/SubPortalShell';
 import UpdatesNext from '../../../components/sub2/Updates';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const CATEGORY_LABELS = {
   message: 'New Message',
@@ -62,7 +63,7 @@ function SubPortalNotificationsPage() {
     if (item.link_path) router.push(item.link_path);
   }
 
-  if (loading || !session || !ready) return null;
+  if (loading || !session || !ready) return <LoadingScreen />;
 
   const unreadCount = (items || []).filter(i => !i.read_at).length;
 

@@ -15,6 +15,7 @@ import PortalFieldProgress from '../../../components/PortalFieldProgress';
 import PortalPhotoFeed from '../../../components/PortalPhotoFeed';
 import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
 import SignedProjectCard from '../../../components/SignedProjectCard';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -134,7 +135,7 @@ export default function CustomerHomePage() {
     return () => { cancelled = true; };
   }, [job?.id, job?.scheduled_start_date, job?.scheduled_end_date]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   // A closed-lost job's portal access is revoked at the RLS layer
   // (migration 070) — once jobs have actually finished loading, zero
   // results means there's genuinely nothing this customer can see right

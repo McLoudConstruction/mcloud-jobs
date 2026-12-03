@@ -22,6 +22,7 @@ import { companyProfile } from '../../../../lib/companyProfile';
 import ClientContractScreen from '../../../../components/ClientContractScreen';
 import { hasClientContract } from '../../../../lib/outsideContract';
 import { askConfirm, notify } from '../../../../lib/dialogs';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -75,7 +76,7 @@ export default function ContractDocumentPage() {
     }
   }
 
-  if (loading || !session || !job) return null;
+  if (loading || !session || !job) return <LoadingScreen />;
   if (hasClientContract(job)) return <ClientContractScreen job={job} isStaff={session.user?.app_metadata?.role === 'admin'} onChanged={loadJob} />;
 
   const sigs = job.contract_signatures || {};

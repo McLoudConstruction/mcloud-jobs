@@ -10,6 +10,7 @@ import SubScheduleRequestModal from '../../../components/SubScheduleRequestModal
 import SubAvailabilitySection from '../../../components/SubAvailabilitySection';
 import ScheduleNext from '../../../components/sub2/Schedule';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 // Month-view only — the GC calendar's Week/Day hourly timeline is a lot
 // of extra machinery (drag-resize, a live "now" line, a synced-personal-
@@ -177,7 +178,7 @@ function SubPortalCalendarPage() {
     }
   }
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   const weeks = buildWeeks(monthDate);

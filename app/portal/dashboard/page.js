@@ -8,6 +8,7 @@ import { STAGE_LABELS, contractPathFor } from '../../../lib/constants';
 import { useTheme } from '../../../lib/useTheme';
 import { SunIcon, MoonIcon } from '../../../components/icons';
 import { flattenJobFinancials } from '../../../lib/jobFinancials';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -126,7 +127,7 @@ export default function PortalDashboardPage() {
     setTimeout(() => setFlash(''), 3000);
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const job = jobs.find(j => j.id === selectedJobId);
 

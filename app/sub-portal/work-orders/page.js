@@ -7,6 +7,7 @@ import SubPortalShell from '../../../components/SubPortalShell';
 import { WorkOrderRow } from '../dashboard/page';
 import { WorkScreen } from '../../../components/sub2/Work';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function SubPortalWorkOrdersPage() {
   const router = useRouter();
@@ -23,7 +24,7 @@ function SubPortalWorkOrdersPage() {
 
   const { company, role, workOrders, jobsById, ready } = useSubPortalData(session);
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   return (

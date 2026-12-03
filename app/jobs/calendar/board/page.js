@@ -7,6 +7,7 @@ import AppShell from '../../../../components/AppShell';
 import { phaseBackground } from '../../../../lib/tradeColors';
 import { findConflicts } from '../../../../lib/scheduleConflicts';
 import { appHref, jobHref } from '../../../../lib/links';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 const DAYS = 28; // four weeks on screen
 const ACTIVE_STAGES = ['approved', 'scheduled', 'active'];
@@ -132,7 +133,7 @@ export default function ScheduleBoardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, view, weekStart, jobsById]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const gridCols = `repeat(${DAYS}, minmax(26px, 1fr))`;
 

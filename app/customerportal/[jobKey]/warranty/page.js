@@ -11,6 +11,7 @@ import { fmtPunchDate } from '../../../../lib/punch';
 import { warrantyLine, isCovered, claimDescription, ISSUE_LABEL, URGENCY } from '../../../../lib/portalWarranty';
 import PortalShell from '../../../../components/portal/PortalShell';
 import PunchPhotos from '../../../../components/PunchPhotos';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function ReportFlow({ job, onDone }) {
   const [step, setStep] = useState(1);
@@ -106,7 +107,7 @@ export default function WarrantyPage() {
     if (!error) { setNotYet(null); setNote(''); load(); }
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null || warranty === undefined) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening warranty…</p></PortalShell>;
   if (flag === false || !job) return null;
 

@@ -17,6 +17,7 @@ import ChangeOrderView, { useChangeOrderData } from '../../../../../components/b
 import { downloadBillingPdf, billingPdfBase64 } from '../../../../../components/billing/pdfActions';
 import { isEarlierSignedChange } from '../../../../../lib/billing';
 import { notify } from '../../../../../lib/dialogs';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -118,7 +119,7 @@ export default function ChangeOrderDocumentPage() {
     load();
   }
 
-  if (loading || !session || !job || !co) return null;
+  if (loading || !session || !job || !co) return <LoadingScreen />;
 
   const recipientEmail = job.billing_email || job.customer_email || '';
   const isSigned = !!(co.co_signatures || {}).owner;

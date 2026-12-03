@@ -12,6 +12,7 @@ import { fmtMoneyLoose as fmtMoney } from '../../../../../lib/format';
 import { authedFetch } from '../../../../../lib/aiFetch';
 import { notify } from '../../../../../lib/dialogs';
 import { reviewBeforeSend } from '../../../../../lib/sendPreview';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -109,7 +110,7 @@ export default function WorkOrderDocumentPage() {
     }
   }
 
-  if (loading || !session || !job || !wo) return null;
+  if (loading || !session || !job || !wo) return <LoadingScreen />;
 
   const scopeItems = Array.isArray(wo.included_scope_items) ? wo.included_scope_items : [];
 

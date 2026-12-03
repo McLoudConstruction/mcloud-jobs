@@ -24,6 +24,7 @@ import { eventDetails } from '../../lib/eventDetails';
 import { fmtMoney } from '../../lib/format';
 import { projectNumber } from '../../lib/constants';
 import { companyPlace } from '../../lib/names';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const SHOWN = 5;
 const DAYS = 3;
@@ -81,7 +82,7 @@ export default function TodayPage() {
       .then(({ data: found }) => setEvents(found || []));
   }, [session, today]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const jobsById = new Map((data?.jobs || []).map(j => [j.id, j]));
   const builder = !!data?.settings?.feature_estimate_builder;

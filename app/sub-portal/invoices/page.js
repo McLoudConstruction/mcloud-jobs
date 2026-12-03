@@ -9,6 +9,7 @@ import SubPortalShell from '../../../components/SubPortalShell';
 import { fmtMoney } from '../../../lib/format';
 import PayNext from '../../../components/sub2/Pay';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -30,7 +31,7 @@ function SubPortalInvoicesPage() {
 
   const { company, role, workOrders, jobsById, ready } = useSubPortalData(session);
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   const invoiceWorkOrders = workOrders.filter(wo => ['invoiced', 'paid'].includes(wo.status));

@@ -9,6 +9,7 @@ import PunchPhotos from '../../../components/PunchPhotos';
 import { PUNCH_STATUS, PUNCH_OPEN_STATUSES, fmtPunchDate } from '../../../lib/punch';
 import { PunchScreen } from '../../../components/sub2/Work';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function SubPortalPunchPage() {
   const router = useRouter();
@@ -66,7 +67,7 @@ function SubPortalPunchPage() {
     load();
   }
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   const shown = items.filter(i => filter === 'all' || (filter === 'open' ? PUNCH_OPEN_STATUSES.includes(i.status) : !PUNCH_OPEN_STATUSES.includes(i.status)));

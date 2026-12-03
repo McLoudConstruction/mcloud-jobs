@@ -10,6 +10,7 @@ import { WAIVER_TYPE_LABELS, WAIVER_STATUS } from '../../../lib/lienWaivers';
 import { fmtMoney } from '../../../lib/format';
 import PayNext from '../../../components/sub2/Pay';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -92,7 +93,7 @@ function SubPortalWaiversPage() {
     load();
   }
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   const pending = waivers.filter(w => w.status === 'requested');

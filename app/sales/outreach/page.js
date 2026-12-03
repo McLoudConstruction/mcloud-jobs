@@ -7,6 +7,7 @@ import AppShell from '../../../components/AppShell';
 import { VERTICAL_KEYS, verticalLabel } from '../../../lib/verticals';
 import { settingsHref } from '../../../lib/links';
 import { askConfirm } from '../../../lib/dialogs';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const TABS = ['Today', 'Prospects', 'Sequences', 'Activity', 'Settings'];
 
@@ -767,7 +768,7 @@ export default function OutreachPage() {
 
   useEffect(() => { if (session) refresh(); }, [session, refresh]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const visibleTabs = TABS.filter(t => t !== 'Settings' || role === 'owner');
 

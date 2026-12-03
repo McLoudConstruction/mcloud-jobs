@@ -10,6 +10,7 @@ import NotificationRow from '../../components/NotificationRow';
 import InboxConversations from '../../components/InboxConversations';
 import { notify } from '../../lib/dialogs';
 import { useLayout } from '../../lib/useLayout';
+import LoadingScreen from '../../components/LoadingScreen';
 
 // Collapsed feed rows show a relative time (Mail/Messages convention) rather
 // than a full timestamp — the full one still appears once a row is open.
@@ -63,7 +64,7 @@ export default function MessagesPage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadNotifications]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   async function markNotificationRead(id) {
     const { error } = await supabase.from('notifications').update({ read: true }).eq('id', id);

@@ -6,6 +6,7 @@ import AppShell from '../../components/AppShell';
 import DataTable from '../../components/DataTable';
 import { flattenJobFinancials } from '../../lib/jobFinancials';
 import { jobHref, billingDestination } from '../../lib/links';
+import LoadingScreen from '../../components/LoadingScreen';
 
 function fmtMoney(v) {
   if (v === null || v === undefined || v === '') return '—';
@@ -48,7 +49,7 @@ export default function InvoicesDashboardPage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadAll]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const rows = jobs.map(j => {
     const jobDraws = draws.filter(d => d.job_id === j.id);

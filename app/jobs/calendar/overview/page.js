@@ -7,6 +7,7 @@ import AppShell from '../../../../components/AppShell';
 import { phaseBackground } from '../../../../lib/tradeColors';
 import { STAGE_LABELS } from '../../../../lib/constants';
 import { appHref, jobHref } from '../../../../lib/links';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 const ACTIVE_STAGES = ['approved', 'scheduled', 'active'];
 // A short job can be dated before it is approved. It belongs here too.
@@ -160,7 +161,7 @@ export default function ProjectOverviewPage() {
     return `repeating-linear-gradient(to right, transparent 0, transparent ${a}px, var(--panel) ${a}px, var(--panel) ${b}px, transparent ${b}px, transparent ${period}px)`;
   }, [rangeStart, dayWidth]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

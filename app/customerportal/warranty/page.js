@@ -10,6 +10,7 @@ import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
 import PunchPhotos from '../../../components/PunchPhotos';
 import PunchListReview from '../../../components/PunchListReview';
 import { PUNCH_STATUS, PUNCH_OPEN_STATUSES, fmtPunchDate } from '../../../lib/punch';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const CUSTOMER_STATUS_LABEL = {
   open: 'Received', in_progress: 'Being worked on', resolved: 'Marked complete — please confirm', verified: 'Confirmed complete', declined: 'Not covered',
@@ -164,7 +165,7 @@ export default function CustomerWarrantyPage() {
   useV3Redirect(session, 'warranty');
   const { jobs, jobsLoaded, selectedJobId, setSelectedJobId, job } = useCustomerPortalJobs(session);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (jobsLoaded && jobs.length === 0) return <CustomerPortalShell><NoActiveProjectNotice /></CustomerPortalShell>;
 
   return (

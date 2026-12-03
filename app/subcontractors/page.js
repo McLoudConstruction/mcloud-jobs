@@ -24,6 +24,7 @@ import { syncCompanyContact } from '../../lib/contactSync';
 import { authedFetch } from '../../lib/aiFetch';
 import { notify } from '../../lib/dialogs';
 import { reviewBeforeSend } from '../../lib/sendPreview';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const DECLINE_REASONS = [
   'COI information is incorrect or incomplete',
@@ -638,7 +639,7 @@ export default function SubcontractorsPage() {
     exportToSheet({ fileName: 'subcontractors', sheetName: 'Subcontractors', columns: subExportColumns(customColumns, complianceMap), rows: filtered });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

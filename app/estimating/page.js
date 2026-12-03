@@ -7,6 +7,7 @@ import DataTable from '../../components/DataTable';
 import Link from 'next/link';
 import { STAGE_LABELS } from '../../lib/constants';
 import { appHref, jobHref } from '../../lib/links';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const NEEDS_PRICING_STAGES = ['new', 'inspected', 'proposal_delivered'];
 
@@ -41,7 +42,7 @@ export default function EstimatingWorklistPage() {
     supabase.rpc('estimate_win_rate').then(({ data }) => setWinRate(data || null));
   }, [session]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   // This worklist only ever shows jobs that still need pricing — once a
   // job has a contract price set, it drops off here entirely rather than

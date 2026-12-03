@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRequireAuth } from '../../lib/useAuth';
 import { supabase } from '../../lib/supabaseClient';
+import LoadingScreen from '../../components/LoadingScreen';
 
 // Origins allowed to post scraped product data into this window. Add a
 // retailer here (and to the bookmarklet's own scraper) before trusting
@@ -139,8 +140,8 @@ export default function CapturePage() {
     setTimeout(() => window.close(), 1200);
   }
 
-  if (authLoading) return <Centered>Loading…</Centered>;
-  if (!session) return null; // useRequireAuth redirects to /login
+  if (authLoading) return <LoadingScreen />;
+  if (!session) return <LoadingScreen />; // useRequireAuth redirects to /login
 
   if (status === 'waiting') {
     return (

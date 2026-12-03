@@ -7,6 +7,7 @@ import KitEditor from '../../../components/KitEditor';
 import { ASSEMBLY_TIERS, allCategories, templateName } from '../../../lib/assemblies';
 import { categoryLabel } from '../../../lib/kits';
 import { askText } from '../../../lib/dialogs';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 // Job type kits. A kit can prefill an estimate's scope, terms, timeline,
 // payment terms, Choices, Options and general conditions. Applying one happens
@@ -46,7 +47,7 @@ export default function AssemblyTemplatesPage() {
     if (label?.trim()) create({ category, tier: null, label: label.trim() });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const list = templates.filter(t => t.category === category)
     .sort((a, b) => ASSEMBLY_TIERS.findIndex(x => x.key === a.tier) - ASSEMBLY_TIERS.findIndex(x => x.key === b.tier));

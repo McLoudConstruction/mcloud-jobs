@@ -16,6 +16,7 @@ import { formatMoney } from '../../../lib/billing';
 import PasskeyOffer from '../../../components/portal/PasskeyOffer';
 import PortalShell from '../../../components/portal/PortalShell';
 import { PhaseRibbon, NeedsYou, Countdown } from '../../../components/portal/NowParts';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const clock = t => {
   if (!t) return null;
@@ -64,7 +65,7 @@ export default function NowPage() {
     return () => { live = false; };
   }, [job?.job_id]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null) return <PortalShell><p className="pt-center" role="status">Opening your project…</p></PortalShell>;
   if (flag === false) return null;
   if (!jobs.length) {

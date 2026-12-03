@@ -8,6 +8,7 @@ import usePortalV3 from '../../../../lib/usePortalV3';
 import { planRows, buildIcs } from '../../../../lib/portalPlan';
 import PortalShell from '../../../../components/portal/PortalShell';
 import CustomerBlackoutCard from '../../../../components/CustomerBlackoutCard';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 export default function PlanPage() {
   const { jobKey } = useParams();
@@ -24,7 +25,7 @@ export default function PlanPage() {
     supabase.from('job_phases').select('id, label, start_date, end_date, sort_order').eq('job_id', job.job_id).eq('status', 'published').order('sort_order').then(({ data }) => setPhases(data || []));
   }, [job?.job_id]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null || (job && !phases)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your plan…</p></PortalShell>;
   if (flag === false || !job) return null;
 

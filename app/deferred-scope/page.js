@@ -7,6 +7,7 @@ import AppShell from '../../components/AppShell';
 import PopupModal from '../../components/PopupModal';
 import DataTable from '../../components/DataTable';
 import { askConfirm, notify } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const STATUS_LABELS = { open: 'Open', contacted: 'Contacted', won: 'Won', dead: 'Dead' };
 const STATUS_COLORS = { open: '#8a5a3f', contacted: '#2F4858', won: '#3a6b45', dead: '#8a8a8a' };
@@ -66,7 +67,7 @@ export default function DeferredScopePage() {
     await load();
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const filtered = statusFilter === 'all' ? items : items.filter(i => i.status === statusFilter);
   const counts = { all: items.length };

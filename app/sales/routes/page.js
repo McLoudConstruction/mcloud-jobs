@@ -6,6 +6,7 @@ import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
 import CombinedRouteBuilderCard from '../../../components/CombinedRouteBuilderCard';
 import { listRouteHistory, repeatRoute, deleteRoute, shelveRoute, activateSavedRoute } from '../../../lib/salesRoutes';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const STATUS_LABELS = { active: 'In progress', saved: 'Saved', completed: 'Completed', canceled: 'Canceled' };
 
@@ -227,7 +228,7 @@ export default function RouteBuilderPage() {
     supabase.auth.getUser().then(({ data }) => setStaffId(data?.user?.id || null));
   }, [session]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

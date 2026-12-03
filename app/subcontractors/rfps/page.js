@@ -8,6 +8,7 @@ import { RFP_STATUS_LABELS, projectLabel } from '../../../lib/constants';
 import { buildRfpEmail } from '../../../lib/emailTemplates';
 import { reviewBeforeSend } from '../../../lib/sendPreview';
 import { authedFetch } from '../../../lib/aiFetch';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -42,7 +43,7 @@ export default function RfpsPage() {
     return () => supabase.removeChannel(channel);
   }, [session, load]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

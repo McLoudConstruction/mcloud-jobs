@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
 import DataTable from '../../components/DataTable';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const STATUS_LABELS = { draft: 'Draft', sent: 'Awaiting Customer', approved: 'Approved' };
 const STATUS_URGENCY = { sent: 2, draft: 1, approved: 0 }; // awaiting-customer sheets surface first
@@ -54,7 +55,7 @@ export default function MaterialSelectionsDashboardPage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadAll]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const rows = selections
     .map(s => ({

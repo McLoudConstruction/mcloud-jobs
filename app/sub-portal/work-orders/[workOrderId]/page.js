@@ -11,6 +11,7 @@ import { fmtMoney } from '../../../../lib/format';
 import { askConfirm, notify } from '../../../../lib/dialogs';
 import WorkOrderNext from '../../../../components/sub2/WorkOrder';
 import SubVersion from '../../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -76,7 +77,7 @@ function SubPortalWorkOrderPage() {
     setDeclineReason('');
   }
 
-  if (loading || !session || !wo) return null;
+  if (loading || !session || !wo) return <LoadingScreen />;
 
   const scopeItems = Array.isArray(wo.included_scope_items) ? wo.included_scope_items : [];
 

@@ -8,6 +8,7 @@ import { REVIEW_STATUS, holdLabel, starText, CATEGORY_LABELS } from '../../lib/r
 import { aiFetch } from '../../lib/aiFetch';
 import { fmtDateShort as fmt } from '../../lib/format';
 import { askText } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const FILTERS = [
   { key: 'follow', label: 'Needs follow-up' },
@@ -100,7 +101,7 @@ export default function ReviewsPage() {
     await patch(r.id, { follow_up_done_at: new Date().toISOString(), staff_note: note.trim() || null });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

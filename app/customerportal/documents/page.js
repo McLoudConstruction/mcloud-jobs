@@ -6,6 +6,7 @@ import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
 import { contractPathFor } from '../../../lib/constants';
 import CustomerPortalShell from '../../../components/CustomerPortalShell';
 import PortalJobSwitcher from '../../../components/PortalJobSwitcher';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 // Material selections used to surface here too (a "Needs Your Attention"
 // block), but now that Selections is its own persistent nav tab — see
@@ -45,7 +46,7 @@ export default function CustomerDocumentsPage() {
     return () => supabase.removeChannel(channel);
   }, [selectedJobId]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <CustomerPortalShell customerName={job?.customer_name}>

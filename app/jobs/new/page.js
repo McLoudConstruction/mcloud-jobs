@@ -8,6 +8,7 @@ import NewJobFlow from '../../../components/v2/NewJobFlow';
 import { useLayout } from '../../../lib/useLayout';
 import { formatPhone, nextProjectNumber, COMMERCIAL_JOB_TYPES } from '../../../lib/constants';
 import { peekNextProjectNumber } from '../../../lib/assignProjectNumber';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const HOMEOWNER_TYPE = 'Residential - Homeowner';
 
@@ -311,7 +312,7 @@ function NewOpportunityPageInner() {
     router.push(`/jobs/${data.id}`);
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const isCommercial = form.project_type === 'commercial';
 

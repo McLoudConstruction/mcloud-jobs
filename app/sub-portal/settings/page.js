@@ -9,6 +9,7 @@ import SubComplianceSection from '../../../components/SubComplianceSection';
 import { askConfirm, notify } from '../../../lib/dialogs';
 import CompanyNext from '../../../components/sub2/Company';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -124,7 +125,7 @@ function SubPortalSettingsPage() {
     }
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   if (ready && !company) {
     return (

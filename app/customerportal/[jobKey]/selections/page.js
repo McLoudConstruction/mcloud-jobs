@@ -7,6 +7,7 @@ import { usePortalAuth } from '../../../../lib/usePortalAuth';
 import usePortalV3 from '../../../../lib/usePortalV3';
 import { decideByLabel, selectionState, doneCount, priceChange, priceEffect, optionName } from '../../../../lib/portalSelections';
 import PortalShell from '../../../../components/portal/PortalShell';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 export default function SelectionsPage() {
   const { jobKey } = useParams();
@@ -37,7 +38,7 @@ export default function SelectionsPage() {
     return () => { live = false; supabase.removeChannel(ch); };
   }, [job?.job_id]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (!loaded || flag === null || (job && !rows)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your selections…</p></PortalShell>;
   if (flag === false || !job) return null;
 

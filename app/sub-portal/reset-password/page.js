@@ -5,6 +5,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import SubPortalAuthLayout from '../../../components/SubPortalAuthLayout';
 import { ResetScreen } from '../../../components/sub2/Auth';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function SubPortalResetPasswordPage() {
   const router = useRouter();
@@ -50,7 +51,7 @@ function SubPortalResetPasswordPage() {
     }
   }
 
-  if (!ready) return null;
+  if (!ready) return <LoadingScreen />;
 
   return (
     <SubPortalAuthLayout>

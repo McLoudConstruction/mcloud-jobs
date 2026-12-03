@@ -14,6 +14,7 @@ import { useStaffAuth } from '../../../../../lib/staffAuthContext';
 import { computePayApp, toCents, fromCents, fmtCents } from '../../../../../lib/payAppMath';
 import { jobHref } from '../../../../../lib/links';
 import { askConfirm, notify } from '../../../../../lib/dialogs';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 const LOGO_SRC = '/mcloud-logo.png';
 const STATUS = {
@@ -233,7 +234,7 @@ export default function PayApplicationPage() {
     }
   }
 
-  if (loading || !session || !job || !app || !computed) return null;
+  if (loading || !session || !job || !app || !computed) return <LoadingScreen />;
   if (!isAdmin) return <div style={{ padding: 40 }}>Pay applications are only visible to staff.</div>;
 
   const st = STATUS[app.status] || STATUS.draft;

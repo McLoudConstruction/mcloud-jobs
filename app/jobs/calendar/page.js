@@ -15,6 +15,7 @@ import { askConfirm, notify } from '../../../lib/dialogs';
 import { eventDetails, leadAddress } from '../../../lib/eventDetails';
 import { timeText } from '../../../lib/quickSchedule';
 import { companyPlace } from '../../../lib/names';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MINI_DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -655,7 +656,7 @@ export default function JobCalendarPage() {
   // changes between the loading render and the real one (React error #310,
   // seen as a hard crash on this page once the timeline-grid hooks were
   // added above the old return point).
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   function goToday() {
     const t = toDateOnly(new Date());

@@ -24,6 +24,7 @@ import { contactsAtProperty, searchPeople, linkContactToProperty, unlinkContactF
 import { exportToSheet, customColumnsToExport } from '../../lib/exportToSheet';
 import { mapRow, splitDuplicates } from '../../lib/propertyImport';
 import { askConfirm, notify } from '../../lib/dialogs';
+import LoadingScreen from '../../components/LoadingScreen';
 
 const EMPTY_FORM = {
   property_name: '', property_type: '', prospect_stage: 'prospecting',
@@ -470,7 +471,7 @@ export default function PropertiesPage() {
     exportToSheet({ fileName: 'properties', sheetName: 'Properties', columns: propertyExportColumns(customColumns), rows: visibleRowsRef.current || filtered });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

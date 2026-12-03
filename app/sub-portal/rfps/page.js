@@ -8,6 +8,7 @@ import SubPortalShell from '../../../components/SubPortalShell';
 import { RFP_RECIPIENT_STATUS_LABELS, subPortalJobHeading } from '../../../lib/constants';
 import { BidsScreen } from '../../../components/sub2/Work';
 import SubVersion from '../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -52,7 +53,7 @@ function SubPortalRfpsPage() {
     return () => supabase.removeChannel(channel);
   }, [company, load]);
 
-  if (loading || !session || (ready && !company)) return null;
+  if (loading || !session || (ready && !company)) return <LoadingScreen />;
   if (!company) return null;
 
   return (

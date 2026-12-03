@@ -15,6 +15,7 @@ import { useLayout } from '../../lib/useLayout';
 import { useJobHoldOn } from '../../lib/useJobHold';
 import { appHref } from '../../lib/links';
 import { isLeadStageJob } from '../../lib/leads';
+import LoadingScreen from '../../components/LoadingScreen';
 const COMPLETED_STAGES = ['completed', 'invoiced', 'paid'];
 const ACTIVE_STAGE_ORDER = STAGE_ORDER.filter(s => !COMPLETED_STAGES.includes(s));
 const STAGES = ['all', ...ACTIVE_STAGE_ORDER];
@@ -93,7 +94,7 @@ function ClassicJobTracker() {
     });
   }, [activeJobs, completedJobs, lostJobs, view, stage, search]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   return (
     <AppShell>

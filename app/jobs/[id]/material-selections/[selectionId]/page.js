@@ -10,6 +10,7 @@ import MaterialOptionCard from '../../../../../components/MaterialOptionCard';
 import DocBackLink from '../../../../../components/DocBackLink';
 import { jobHref } from '../../../../../lib/links';
 import { askConfirm, notify } from '../../../../../lib/dialogs';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 const EMPTY_OPTION = { brand: '', item: '', model_number: '', color: '', price_delta: '' };
 
@@ -169,7 +170,7 @@ export default function MaterialSelectionPage() {
     setSubmitting(false);
   }
 
-  if (loading || !session || !selection) return null;
+  if (loading || !session || !selection) return <LoadingScreen />;
 
   const isDraft = selection.status === 'draft';
   const isApproved = selection.status === 'approved';

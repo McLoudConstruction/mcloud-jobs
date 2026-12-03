@@ -14,6 +14,7 @@ import {
   DEFAULT_DWELL_MINUTES, buildTimeline, routeStopsOf, legsByStop, timeStringToToday, formatClock, formatMinutes,
 } from '../../../../lib/routeTiming';
 import { appHref } from '../../../../lib/links';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 const INK = '#1C1B19';
@@ -269,7 +270,7 @@ export default function RouteOverviewPage() {
     window.open(`https://www.google.com/maps/dir/${parts.map(a => encodeURIComponent(a)).join('/')}`, '_blank');
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const live = stops.filter(s => !s.skipped_at);
   const skippedCount = stops.length - live.length;

@@ -6,6 +6,7 @@ import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../../components/AppShell';
 import PlansPanel from '../../components/PlansPanel';
 import { jobHref } from '../../lib/links';
+import LoadingScreen from '../../components/LoadingScreen';
 
 // Standalone entry to the floorplan tool. The tool itself is FloorplanPanel
 // (also embedded in each job under the Sketch tab). Open as
@@ -28,7 +29,7 @@ export default function FloorplanPage() {
       .then(({ data }) => setJobs(data || []));
   }, [session, jobId]);
 
-  if (loading || !session || jobId === null) return null;
+  if (loading || !session || jobId === null) return <LoadingScreen />;
 
   if (!jobId) {
     const term = search.trim().toLowerCase();

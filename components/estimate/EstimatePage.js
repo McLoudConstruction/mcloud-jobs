@@ -35,6 +35,7 @@ import { SITE_URL } from '../../lib/brand/email';
 import { estimateShareUrl } from '../../lib/estimateLinkClient';
 import { useSignedInComments } from './useComments';
 import { notify } from '../../lib/dialogs';
+import LoadingScreen from '../LoadingScreen';
 
 export default function EstimatePage({ jobId, proposalId = null }) {
   const { session, loading: authLoading } = useDocumentAuth();
@@ -72,7 +73,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
       .insert(events.map(e => ({ ...e, job_id: jobId, proposal_id: proposalId, viewer: 'customer' }))).then(() => {}) : null,
   });
 
-  if (authLoading || !session || handOff) return null;
+  if (authLoading || !session || handOff) return <LoadingScreen />;
   if (estimate.legacy) return proposalId ? <LegacySavedProposal /> : <LegacyProposal />;
   if (!doc) {
     return (

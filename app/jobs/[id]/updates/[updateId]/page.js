@@ -10,6 +10,7 @@ import { generatePdfBase64, downloadPdf } from '../../../../../lib/generatePdf';
 import { useSettings } from '../../../../../lib/useSettings';
 import { jobHref } from '../../../../../lib/links';
 import { notify } from '../../../../../lib/dialogs';
+import LoadingScreen from '../../../../../components/LoadingScreen';
 
 const LOGO_SRC = '/mcloud-logo.png';
 
@@ -76,7 +77,7 @@ export default function UpdateDocumentPage() {
     }
   }
 
-  if (loading || !session || !job || !update) return null;
+  if (loading || !session || !job || !update) return <LoadingScreen />;
 
   const field = (label, value) => value ? (
     <div className="section">

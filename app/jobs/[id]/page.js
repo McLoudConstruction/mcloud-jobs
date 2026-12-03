@@ -82,6 +82,7 @@ import { useBoard } from '../../../lib/useBoard';
 import { isHome, notYet, areaFor } from '../../../lib/jobRail';
 import EstimateSendStatus from '../../../components/EstimateSendStatus';
 import { useEstimateBuilderSettings } from '../../../lib/useEstimateBuilderSettings';
+import LoadingScreen from '../../../components/LoadingScreen';
 
 // What the "+" button (phone) and the Quick actions menu (computer) offer, in this
 // order. One flat list, not regrouped by the stage the job is in.
@@ -619,7 +620,7 @@ export default function JobDetailPage() {
     await saveJob({ stage: restoreTo, stage_before_lost: null });
   }
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
   if (notFound) return <div className="container">Job not found. <Link href="/jobs">Back to Overview</Link></div>;
   if (!job) return null;
 

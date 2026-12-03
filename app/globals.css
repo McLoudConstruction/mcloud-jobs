@@ -2996,3 +2996,12 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .kit-cost { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--panel-line); }
 .kit-cost > b { flex: 1; min-width: 160px; font-weight: 600; }
 .kit-cost select, .kit-cost input { width: auto; margin: 0; }
+
+/* Loading screen (components/LoadingScreen.js) */
+.loading-screen{
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  background: #1c1b19 url('/textures/loading-dark.jpg') center / cover no-repeat;
+}
+.loading-screen img{ width: min(340px, 66vw); height: auto; }
+@media print{ .loading-screen{ display: none; } }

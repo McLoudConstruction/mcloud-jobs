@@ -9,6 +9,7 @@ import { loadMemberships, loadWorkOrders, shapeJob } from '../../../../lib/sub/d
 import { fmtMoney } from '../../../../lib/format';
 import ProjectNext from '../../../../components/sub2/Project';
 import SubVersion from '../../../../components/sub2/SubVersion';
+import LoadingScreen from '../../../../components/LoadingScreen';
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -57,7 +58,7 @@ function SubPortalProjectPage() {
     return () => supabase.removeChannel(channel);
   }, [session, jobId, load]);
 
-  if (loading || !session || !job) return null;
+  if (loading || !session || !job) return <LoadingScreen />;
 
   return (
     <SubPortalShell company={company} role={role}>

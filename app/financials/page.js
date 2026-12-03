@@ -13,6 +13,7 @@ import SectionHead from '../../components/v2/SectionHead';
 import { useLayout } from '../../lib/useLayout';
 import { moneyOverview } from '../../lib/moneyOverview';
 import { companyPlace } from '../../lib/names';
+import LoadingScreen from '../../components/LoadingScreen';
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—';
@@ -77,7 +78,7 @@ export default function FinancialDashboardPage() {
     return () => supabase.removeChannel(channel);
   }, [session, loadAll]);
 
-  if (loading || !session) return null;
+  if (loading || !session) return <LoadingScreen />;
 
   const now = new Date();
   const money = moneyOverview({ jobs, jobCosts, workOrders, businessExpenses, receipts, draws }, now);
