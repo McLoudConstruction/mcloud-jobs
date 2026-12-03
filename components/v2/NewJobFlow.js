@@ -8,6 +8,7 @@ import AppShell from '../AppShell';
 import PlacesAutocompleteInput from '../PlacesAutocompleteInput';
 import { EMPTY_JOB, STEPS, RESIDENTIAL_TYPES, stepProblem, sameAddress } from '../../lib/newJob';
 import { createJob } from '../../lib/createJob';
+import { addressFromProperty, PROPERTY_ADDRESS_COLUMNS } from '../../lib/propertyAddress';
 import { COMMERCIAL_JOB_TYPES, formatPhone } from '../../lib/constants';
 import { jobHref } from '../../lib/links';
 import { notify } from '../../lib/dialogs';
@@ -23,6 +24,7 @@ export default function NewJobFlow() {
   const [matches, setMatches] = useState([]);
   const [contact, setContact] = useState(null);
   const [opportunityId, setOpportunityId] = useState(null);
+  const [found, setFound] = useState([]);
 
   useEffect(() => {
     if (!session) return;
@@ -41,6 +43,10 @@ export default function NewJobFlow() {
         company: data.company || '', customer_email: data.contact_email || '', customer_phone: data.contact_phone || '',
         description: [data.project, data.notes].filter(Boolean).join('. '), referral_name: data.referral_name || '',
       }));
+      if (data.property_id) {
+        supabase.from('properties').select(PROPERTY_ADDRESS_COLUMNS).eq('id', data.property_id).maybeSingle()
+          .then(({ data: property }) => { if (property) pickProperty(property); });
+      }
     });
   }, [session]);
 
@@ -54,6 +60,30 @@ export default function NewJobFlow() {
     }, 250);
     return () => clearTimeout(timer);
   }, [typed, contact]);
+
+  // Properties on file with a name like the one being typed.
+  const propertyTerm = form.project_type === 'commercial' && !form.property_id ? form.property_name.replace(/[%,()*]/g, ' ').trim() : '';
+  useEffect(() => {
+    if (propertyTerm.length < 3) { setFound([]); return; }
+    let live = true;
+    const timer = setTimeout(() => {
+      supabase.from('properties').select(PROPERTY_ADDRESS_COLUMNS).ilike('property_name', `%${propertyTerm}%`).order('property_name').limit(6)
+        .then(({ data }) => { if (live) setFound(data || []); });
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [propertyTerm]);
+
+  // Choosing a property links the job to it and brings its address along. A
+  // property with no street on file leaves whatever is typed.
+  function pickProperty(property) {
+    const address = addressFromProperty(property);
+    setFound([]);
+    setError('');
+    setForm(f => ({
+      ...f, project_type: 'commercial', property_id: property.id, property_name: property.property_name || f.property_name,
+      ...(address.project_street ? { ...address, project_unit: address.project_unit || f.project_unit } : {}),
+    }));
+  }
 
   if (loading || !session) return null;
 
@@ -110,9 +140,25 @@ export default function NewJobFlow() {
               <div className="v2-chips" role="group" aria-label="Customer type">
                 {['residential', 'commercial'].map(t => (
                   <button key={t} type="button" className={`v2-chip ${form.project_type === t ? 'active' : ''}`} aria-pressed={form.project_type === t}
-                    onClick={() => setForm(f => ({ ...f, project_type: t, job_type: '' }))}>{t === 'commercial' ? 'Commercial' : 'Residential'}</button>
+                    onClick={() => setForm(f => ({ ...f, project_type: t, job_type: '', property_id: '' }))}>{t === 'commercial' ? 'Commercial' : 'Residential'}</button>
                 ))}
               </div>
+              {commercial && (
+                <>
+                  <label className="v2-field">
+                    <span>Property</span>
+                    <input value={form.property_name} autoComplete="off" placeholder="Search properties, or type a new name"
+                      onChange={e => { setForm(f => ({ ...f, property_name: e.target.value, property_id: '' })); setError(''); }} />
+                  </label>
+                  {found.length > 0 && (
+                    <div className="v2-matches">
+                      <div className="v2-muted">Already in your properties:</div>
+                      {found.map(p => <button key={p.id} type="button" className="v2-sheet-row" onClick={() => pickProperty(p)}><b>{p.property_name}</b><small>{[p.property_street, p.property_city, p.property_state].filter(Boolean).join(', ') || 'No address on file'}</small></button>)}
+                    </div>
+                  )}
+                  {form.property_id && <div className="v2-muted" role="status">{form.project_street ? 'Linked to this property. Check the address below.' : 'Linked to this property. It has no address on file, so enter it below.'}</div>}
+                </>
+              )}
               <label className="v2-field">
                 <span>Street address</span>
                 <PlacesAutocompleteInput value={form.project_street} onChange={v => set('project_street', v)} autoFocus
@@ -124,7 +170,6 @@ export default function NewJobFlow() {
                 {field('project_state', 'State', { maxLength: 2 })}
                 {field('project_zip', 'ZIP', { inputMode: 'numeric' })}
               </div>
-              {commercial && field('property_name', 'Property name')}
               {here.length > 0 && (
                 <div className="v2-note" role="status">
                   Already on file at this address:
@@ -158,6 +203,7 @@ export default function NewJobFlow() {
                   ))}
                 </div>
               </div>
+              {form.job_type === 'Multi-Family' && field('project_unit', 'Unit number')}
               <label className="v2-field"><span>What do they want done?</span><textarea rows={3} value={form.description} onChange={e => set('description', e.target.value)} /></label>
               {field('referral_name', 'Referred by')}
             </>

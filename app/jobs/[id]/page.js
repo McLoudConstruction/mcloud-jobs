@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabaseClient';
+import { linkPropertyPatch, PROPERTY_ADDRESS_COLUMNS } from '../../../lib/propertyAddress';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
 import Breadcrumb from '../../../components/Breadcrumb';
@@ -459,6 +460,14 @@ export default function JobDetailPage() {
       setFlash(`Could not assign a project number: ${err.message}`);
       setTimeout(() => setFlash(''), 8000);
     }
+  }
+
+  // Linking a property fills in the project address when the job has none.
+  async function linkProperty(propertyId) {
+    if (!propertyId) return saveJob({ property_id: propertyId });
+    const { data: property, error } = await supabase.from('properties').select(PROPERTY_ADDRESS_COLUMNS).eq('id', propertyId).maybeSingle();
+    if (error || !property) return saveJob({ property_id: propertyId });
+    return saveJob(linkPropertyPatch(job, property));
   }
 
   async function saveJob(patch) {
@@ -918,7 +927,7 @@ export default function JobDetailPage() {
             </div>
             {customerView === 'portal' ? (
               <>
-                <PortalAccessCard job={job} jobId={id} onLinkProperty={(propertyId) => saveJob({ property_id: propertyId })} />
+                <PortalAccessCard job={job} jobId={id} onLinkProperty={linkProperty} />
                 <NotificationSettingsCard job={job} onSave={saveJob} />
               </>
             ) : (

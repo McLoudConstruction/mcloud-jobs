@@ -149,6 +149,11 @@ export default function PropertiesPage() {
       setSaveError('Add a short reason this prospect was lost, so it is useful when you try again.');
       return;
     }
+    // A new property needs an address, so jobs linked to it can use it.
+    if (!editingId && (!String(form.property_street || '').trim() || !String(form.property_city || '').trim())) {
+      setSaveError('Add the street address and city. Jobs at this property take their address from here.');
+      return;
+    }
     setSaveError('');
     setSaving(true);
 
