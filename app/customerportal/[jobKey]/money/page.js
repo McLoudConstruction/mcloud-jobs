@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../lib/usePortalJobs';
 import { moneySummary } from '../../../../lib/portalMoney';
 import { signedMoney, formatMoney } from '../../../../lib/billing';
 import PortalShell from '../../../../components/portal/PortalShell';
@@ -18,13 +18,11 @@ export default function MoneyPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [data, setData] = useState(null);
   const [flash, setFlash] = useState('');
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/invoices'); }, [loaded, flag, router]);
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/money`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/money`); }, [loaded, job, jobs, router]);
 
   useEffect(() => {
     if (!job?.job_id) return undefined;
@@ -40,8 +38,7 @@ export default function MoneyPage() {
   }, [job?.job_id]);
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null) return <PortalShell><p className="pt-center" role="status">Opening your money page…</p></PortalShell>;
-  if (flag === false) return null;
+  if (!loaded) return <PortalShell><p className="pt-center" role="status">Opening your money page…</p></PortalShell>;
   if (!job || !data) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your money page…</p></PortalShell>;
 
   const s = moneySummary({ job, invoices: data.invoices, changeOrders: data.changeOrders });

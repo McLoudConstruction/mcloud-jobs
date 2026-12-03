@@ -158,7 +158,7 @@ function assignLanes(jobsInWeek) {
 function CalendarSidebar({
   monthDate, cursorDate, today, onSelectDay, onPrevMonth, onNextMonth, onNewEvent, onScheduleConsultation,
   showJobs, setShowJobs, showBidWalks, setShowBidWalks, showScheduleEvents, setShowScheduleEvents, showTodos, setShowTodos, showPersonal, setShowPersonal,
-  scheduleRequests, resolveRequest, resolvingRequestId,
+  scheduleRequests, resolveRequest, resolvingRequestId, onReviewRequest,
 }) {
   const miniWeeks = useMemo(() => buildWeeks(monthDate), [monthDate]);
   return (
@@ -247,7 +247,7 @@ function CalendarSidebar({
                 {r.description && <div className="cal-sub-request-desc">{r.description}</div>}
                 {r.status === 'suggested' && <div className="cal-sub-request-meta">Waiting on their answer to {parseDateOnly(r.suggested_date)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{r.suggested_time ? ` · ${formatEventTime(r.suggested_time)}` : ''}</div>}
                 <div className="cal-sub-request-actions">
-                  <button type="button" className="btn btn-sm" onClick={() => setReviewingRequest(r.id)}>Review</button>
+                  <button type="button" className="btn btn-sm" onClick={() => onReviewRequest(r.id)}>Review</button>
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
@@ -1194,7 +1194,7 @@ export default function JobCalendarPage() {
           }
         >
           {!isMobile && (
-            <CalendarSidebar
+            <CalendarSidebar onReviewRequest={setReviewingRequest}
               monthDate={monthDate}
               cursorDate={cursorDate}
               today={today}

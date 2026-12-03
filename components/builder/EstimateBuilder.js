@@ -37,7 +37,6 @@ import { describeTerms, effectiveTerms } from '../../lib/paymentTerms';
 import { marginStatus, COMPANY_MARGIN_PERCENT } from '../../lib/redesign/pricing';
 import { useContractMinimumSetting } from '../../lib/contractMinimum';
 import { useStaffAuth } from '../../lib/staffAuthContext';
-import { useLayout } from '../../lib/useLayout';
 
 const clean = v => Number(String(v ?? '').replace(/[$,\s]/g, '')) || 0;
 
@@ -85,7 +84,6 @@ export default function EstimateBuilder({ jobId }) {
   const saver = saverRef.current;
   const { photoPath } = useStaffAuth();
   const router = useRouter();
-  const { on: light } = useLayout();
   const minimum = useContractMinimumSetting(data?.job?.project_type);
 
   const commit = useCallback(next => { dataRef.current = next; setData(next); return next; }, []);
@@ -194,7 +192,7 @@ export default function EstimateBuilder({ jobId }) {
     }
   }
 
-  const wrap = children => <div className={light ? 'container lt eb eb-lt' : 'container container-wide eb'}>{children}</div>;
+  const wrap = children => <div className="container lt eb eb-lt">{children}</div>;
   if (loadError) return wrap(<div className="error-text">{loadError}</div>);
   if (!data) return wrap(<div className="empty-state">Loading…</div>);
   const { job, settings } = data;
@@ -559,7 +557,7 @@ export default function EstimateBuilder({ jobId }) {
       {back}
       <div className="eb-head">
         <div>
-          {light ? <h1 className="lt-title">Estimate</h1> : <h2>Estimate</h2>}
+          <h1 className="lt-title">Estimate</h1>
           <div className="eb-sub">{job.customer_name}{job.job_type ? ` · ${job.job_type}` : ''}</div>
         </div>
         <div className="eb-save" role="status">
@@ -668,7 +666,7 @@ export default function EstimateBuilder({ jobId }) {
               jobId={jobId} sourceKind={target.kind === 'base' ? 'job' : target.kind === 'choice' ? 'option' : 'group'} sourceId={target.id} />
 
             <h4>Costs, private</h4>
-            <CostLines items={items} prices={calc.lines} book={data.book} locked={rules.locked} ledger={light}
+            <CostLines items={items} prices={calc.lines} book={data.book} locked={rules.locked} ledger
               onChange={changeItem} onDelete={deleteLine} onAdd={addLines}
               onSaveToBook={async item => {
                 let note = await db.saveToPriceBook(item);
@@ -750,38 +748,25 @@ export default function EstimateBuilder({ jobId }) {
             {readiness.mention.length > 0 && <div className="eb-sub">Worth a look: {readiness.mention.map(m => m.text).join(' ')}</div>}
             <div className="eb-sub">Payment terms: {terms ? describeTerms(terms, summary.total) : 'not set'}</div>
           </div>
-          {!light && <div className="card eb-total">
-            <div className="eb-sub">Client total{totalNote}</div>
-            <div className="eb-big">{money(summary.total)}</div>
-            <div className={`eb-status ${status.level}`}>{margin === null ? status.label : `Margin ${margin.toFixed(1)}% · ${status.label}`}</div>
-            {summary.savings > 0 && <div className="eb-sub">After {money(summary.savings)} bundle savings</div>}
-            <div className="eb-sub">Your cost {money(cost)} · Profit {money(profit)}{summary.deposit ? ` · Deposit ${money(summary.deposit)}` : ''}</div>
-            <div className="eb-actions">
-              <button type="button" className="btn btn-primary btn-sm" onClick={preview}>Preview and send</button>
-              <Link href={jobHref(jobId, 'scope')} className="btn btn-sm">Scope page</Link>
-            </div>
-          </div>}
-          {light && <Link href={jobHref(jobId, 'scope')} className="lt-sh-link">Open the scope page</Link>}
+          <Link href={jobHref(jobId, 'scope')} className="lt-sh-link">Open the scope page</Link>
           <CompareCard compare={compare} />
           <EstimateSendStatus job={job} />
           <OutsideTracking job={job} onChanged={async () => { await saver.flush(); await reload(); }} />
         </aside>
       </div>
 
-      {light && (
-        <div className="eb-dock" role="region" aria-label="Estimate total">
-          <dl>
-            <div className="eb-dock-total"><dt>Client total{totalNote ? <span className="eb-wide">{totalNote}</span> : ''}</dt><dd>{money(summary.total)}</dd></div>
-            <div><dt>Your cost</dt><dd>{money(cost)}</dd></div>
-            <div><dt>Profit</dt><dd>{money(profit)}</dd></div>
-            <div className={`eb-dock-margin ${status.level}`}><dt>Margin{margin === null ? '' : <span className="eb-wide"> · {status.label}</span>}</dt><dd>{marginLine}</dd></div>
-            <div><dt>Tax on materials</dt><dd>{money(bought.reduce((s, t) => s + calculate(data, t).salesTax, 0))}</dd></div>
-            {summary.savings > 0 ? <div><dt>Bundle savings</dt><dd>{money(summary.savings)}</dd></div> : null}
-            {summary.deposit ? <div><dt>Deposit</dt><dd>{money(summary.deposit)}</dd></div> : null}
-          </dl>
-          <button type="button" className="v2-btn v2-primary" onClick={preview}>{first ? `Preview and send to ${first}` : 'Preview and send'}</button>
-        </div>
-      )}
+      <div className="eb-dock" role="region" aria-label="Estimate total">
+        <dl>
+          <div className="eb-dock-total"><dt>Client total{totalNote ? <span className="eb-wide">{totalNote}</span> : ''}</dt><dd>{money(summary.total)}</dd></div>
+          <div><dt>Your cost</dt><dd>{money(cost)}</dd></div>
+          <div><dt>Profit</dt><dd>{money(profit)}</dd></div>
+          <div className={`eb-dock-margin ${status.level}`}><dt>Margin{margin === null ? '' : <span className="eb-wide"> · {status.label}</span>}</dt><dd>{marginLine}</dd></div>
+          <div><dt>Tax on materials</dt><dd>{money(bought.reduce((s, t) => s + calculate(data, t).salesTax, 0))}</dd></div>
+          {summary.savings > 0 ? <div><dt>Bundle savings</dt><dd>{money(summary.savings)}</dd></div> : null}
+          {summary.deposit ? <div><dt>Deposit</dt><dd>{money(summary.deposit)}</dd></div> : null}
+        </dl>
+        <button type="button" className="v2-btn v2-primary" onClick={preview}>{first ? `Preview and send to ${first}` : 'Preview and send'}</button>
+      </div>
     </>
   );
 }

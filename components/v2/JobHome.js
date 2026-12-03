@@ -2,7 +2,7 @@
 import { gcByChoice } from '../../lib/estimateModel';
 // The Home of a job: the next step, a place to log something, and everything
 // that has happened.
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import { queueInternalUpdate, flushQueue } from '../../lib/syncQueue';

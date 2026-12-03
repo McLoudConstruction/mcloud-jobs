@@ -2,7 +2,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import Link from 'next/link';
-import PopupModal from './PopupModal';
 import SubSelect from './SubSelect';
 import { splitVisits, visitWhen } from '../lib/visits';
 import { isoDay } from '../lib/estimateModel';

@@ -14,7 +14,6 @@ import FollowUpPanel from '../../components/FollowUpPanel';
 import LossReasonPicker from '../../components/LossReasonPicker';
 import LeadPopup from '../../components/LeadPopup';
 import { formatPhone } from '../../lib/constants';
-import { verticalLabel } from '../../lib/verticals';
 import { askConfirm } from '../../lib/dialogs';
 import LoadingScreen from '../../components/LoadingScreen';
 

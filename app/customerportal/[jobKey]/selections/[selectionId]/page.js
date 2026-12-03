@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../../lib/usePortalJobs';
 import { decideByLabel, priceEffect, optionName, selectionState } from '../../../../../lib/portalSelections';
 import PortalShell from '../../../../../components/portal/PortalShell';
 import LoadingScreen from '../../../../../components/LoadingScreen';
@@ -14,7 +14,7 @@ export default function ChooserPage() {
   const { jobKey, selectionId } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [sel, setSel] = useState(null);
   const [options, setOptions] = useState([]);
@@ -24,8 +24,6 @@ export default function ChooserPage() {
   const [msg, setMsg] = useState('');
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState('');
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/selections'); }, [loaded, flag, router]);
 
   async function load() {
     const { data: s } = await supabase.from('material_selections').select('id, job_id, title, notes, why, decide_by, ordered_at, selected_option_id, status').eq('id', selectionId).maybeSingle();
@@ -56,8 +54,8 @@ export default function ChooserPage() {
   }
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null || sel === null) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening this choice…</p></PortalShell>;
-  if (flag === false || !job) return null;
+  if (!loaded || sel === null) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening this choice…</p></PortalShell>;
+  if (!job) return null;
   if (sel === false) return <PortalShell jobs={jobs} job={job} active="selections"><p className="pt-quiet">We could not find that choice. <a className="cx-link" href={`/customerportal/${job.slug}/selections`}>Back to selections</a></p></PortalShell>;
 
   const today = new Date().toISOString().slice(0, 10);

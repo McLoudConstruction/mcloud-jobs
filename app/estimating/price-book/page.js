@@ -3,13 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
-import PriceBookImport from '../../../components/PriceBookImport';
-import PriceBookRow from '../../../components/PriceBookRow';
 import GcRates from '../../../components/GcRates';
 import PriceBookLight from '../../../components/v2/PriceBookLight';
-import { useLayout } from '../../../lib/useLayout';
 import { askConfirm } from '../../../lib/dialogs';
-import { COST_TYPES, SERVICES_OFFERED } from '../../../lib/constants';
+import { COST_TYPES } from '../../../lib/constants';
 import { nameKey, parseAmount } from '../../../lib/priceBook';
 import LoadingScreen from '../../../components/LoadingScreen';
 
@@ -31,7 +28,6 @@ export default function PriceBookPage() {
   const [error, setError] = useState('');
   const [limit, setLimit] = useState(200);
   const [savedAt, setSavedAt] = useState('');
-  const { on: newLayout } = useLayout();
   const stamp = () => setSavedAt(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
 
   const load = useCallback(async () => {
@@ -67,11 +63,6 @@ export default function PriceBookPage() {
     await loadDefaults();
     return true;
   }
-  function saveDefaults(e) {
-    e.preventDefault();
-    writeDefaults(defaultsForm);
-  }
-
   // Clears the margins set item by item, so every item follows the company margin.
   async function useDefaultEverywhere() {
     const own = (items || []).filter(i => i.active && i.margin_percent !== null);
@@ -127,75 +118,16 @@ export default function PriceBookPage() {
   if (loading || !session) return <LoadingScreen />;
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
 
-  if (newLayout) {
-    return (
-      <AppShell>
-        <PriceBookLight
-          items={items} shown={shown} types={TYPES} defaults={defaults} defaultsForm={defaultsForm} setDefaultsForm={setDefaultsForm}
-          defaultsNote={defaultsNote} setDefaultsNote={setDefaultsNote} writeDefaults={writeDefaults} useDefaultEverywhere={useDefaultEverywhere}
-          search={search} setSearch={setSearch} type={type} setType={setType} showRemoved={showRemoved} setShowRemoved={setShowRemoved}
-          form={form} set={set} addItem={addItem} adding={adding} error={error} limit={limit} setLimit={setLimit}
-          saveItem={saveItem} reload={load} savedAt={savedAt}
-        />
-        <div className="container container-wide lt"><GcRates /></div>
-      </AppShell>
-    );
-  }
-
   return (
     <AppShell>
-      <div className="container container-wide">
-        <h2 style={{ margin: '0 0 4px', color: 'var(--heading)' }}>Price book</h2>
-        <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 14, maxWidth: 640 }}>
-          Your costs, in one place. Changes save when you leave a field. Estimates already written are not repriced.
-        </div>
-        {error && <div className="error-text" style={{ marginBottom: 10 }}>{error}</div>}
-
-        <form className="card pb-defaults" onSubmit={saveDefaults}>
-          <label>Company margin %
-            <input inputMode="decimal" value={defaultsForm.margin} onChange={e => { setDefaultsForm(f => ({ ...f, margin: e.target.value })); setDefaultsNote(''); }} />
-          </label>
-          <label>Sales tax on materials %
-            <input inputMode="decimal" placeholder="0" value={defaultsForm.tax} onChange={e => { setDefaultsForm(f => ({ ...f, tax: e.target.value })); setDefaultsNote(''); }} />
-          </label>
-          <button type="submit" className="btn btn-sm">Save defaults</button>
-          <span role="status" style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{defaultsNote}</span>
-        </form>
-
-        <form className="card" onSubmit={addItem}>
-          <h3>Add an item</h3>
-          <div className="pb-add">
-            <label>Name<input value={form.name} onChange={e => set('name', e.target.value)} required /></label>
-            <label>Type<select value={form.cost_type} onChange={e => set('cost_type', e.target.value)}>{TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
-            <label>Unit<input value={form.unit} onChange={e => set('unit', e.target.value)} placeholder={form.cost_type === 'material' ? 'ea, sq ft' : form.cost_type === 'subcontractor' ? 'job' : 'hour'} /></label>
-            <label>{form.cost_type === 'subcontractor' ? 'Flat cost' : form.cost_type === 'material' ? 'Unit cost' : 'Hourly rate'}<input inputMode="decimal" value={form.unit_cost} onChange={e => set('unit_cost', e.target.value)} required /></label>
-            <label>Margin %<input inputMode="decimal" value={form.margin_percent} onChange={e => set('margin_percent', e.target.value)} placeholder={`${defaults.marginPercent}`} /></label>
-            <label>Trade<select value={form.trade} onChange={e => set('trade', e.target.value)}><option value="">None</option>{SERVICES_OFFERED.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={adding || !items}>Add</button>
-          </div>
-        </form>
-
-        {items && <PriceBookImport items={items} onDone={load} />}
-
-        <GcRates />
-
-        <div className="card">
-          <div className="pb-filters">
-            <input aria-label="Search the price book" placeholder="Search name or trade" value={search} onChange={e => { setSearch(e.target.value); setLimit(200); }} />
-            <select aria-label="Type" value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
-            <label className="pb-check"><input type="checkbox" checked={showRemoved} onChange={e => setShowRemoved(e.target.checked)} /> Show removed</label>
-          </div>
-          {!items && <div className="empty-state">Loading…</div>}
-          {items && shown.length === 0 && <div className="empty-state">{items.length ? 'Nothing matches.' : 'The price book is empty. Add an item or paste a list.'}</div>}
-          {shown.length > 0 && (
-            <div className="pb-row pb-head" aria-hidden="true">
-              <span>Name</span><span>Type</span><span>Unit</span><span>Cost</span><span>Margin %</span><span>Sells for</span><span />
-            </div>
-          )}
-          {shown.slice(0, limit).map(i => <PriceBookRow key={i.id} item={i} defaults={defaults} onSave={saveItem} />)}
-          {shown.length > limit && <button type="button" className="btn btn-sm" onClick={() => setLimit(l => l + 200)}>Show more ({shown.length - limit} left)</button>}
-        </div>
-      </div>
+      <PriceBookLight
+        items={items} shown={shown} types={TYPES} defaults={defaults} defaultsForm={defaultsForm} setDefaultsForm={setDefaultsForm}
+        defaultsNote={defaultsNote} setDefaultsNote={setDefaultsNote} writeDefaults={writeDefaults} useDefaultEverywhere={useDefaultEverywhere}
+        search={search} setSearch={setSearch} type={type} setType={setType} showRemoved={showRemoved} setShowRemoved={setShowRemoved}
+        form={form} set={set} addItem={addItem} adding={adding} error={error} limit={limit} setLimit={setLimit}
+        saveItem={saveItem} reload={load} savedAt={savedAt}
+      />
+      <div className="container container-wide lt"><GcRates /></div>
     </AppShell>
   );
 }

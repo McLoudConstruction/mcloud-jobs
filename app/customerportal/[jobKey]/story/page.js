@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../lib/usePortalJobs';
 import { buildStory, filterStory, STORY_FILTERS } from '../../../../lib/portalStory';
 import { timeAgo } from '../../../../lib/portalRelative';
 import { EMPTY } from '../../../../lib/portalCopy';
@@ -13,7 +13,7 @@ import PortalShell from '../../../../components/portal/PortalShell';
 import PhotoViewer from '../../../../components/PhotoViewer';
 import LoadingScreen from '../../../../components/LoadingScreen';
 
-function Entry({ entry, job, onOpenPhoto }) {
+function Entry({ entry, job, session, onOpenPhoto }) {
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
   const [state, setState] = useState('');
@@ -66,14 +66,12 @@ export default function StoryPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [raw, setRaw] = useState(null);
   const [filter, setFilter] = useState('all');
   const [viewer, setViewer] = useState(null); // { items, index }
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/documents'); }, [loaded, flag, router]);
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/story`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/story`); }, [loaded, job, jobs, router]);
 
   useEffect(() => {
     if (!job?.job_id) return undefined;
@@ -95,8 +93,8 @@ export default function StoryPage() {
   }, [job?.job_id]);
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null || (job && !raw)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your story…</p></PortalShell>;
-  if (flag === false || !job) return null;
+  if (!loaded || (job && !raw)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your story…</p></PortalShell>;
+  if (!job) return null;
 
   const story = buildStory({ ...raw, startDate: job.start_date });
   const shown = filterStory(story, filter);
@@ -109,7 +107,7 @@ export default function StoryPage() {
       <div className="pt-filters" role="tablist" aria-label="Filter the story">
         {STORY_FILTERS.map(f => <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>)}
       </div>
-      {shown.length === 0 ? <p className="pt-quiet">{EMPTY.story}</p> : shown.map(e => <Entry key={e.id} entry={e} job={job} onOpenPhoto={open} />)}
+      {shown.length === 0 ? <p className="pt-quiet">{EMPTY.story}</p> : shown.map(e => <Entry key={e.id} entry={e} job={job} session={session} onOpenPhoto={open} />)}
       {story.length > 0 && <p className="pt-noprint"><button type="button" className="cx-btn cx-btn-small" onClick={() => window.print()}>Print project log</button></p>}
       {viewer && <PhotoViewer items={viewer.items} index={viewer.index} onClose={() => setViewer(null)} onNavigate={i => setViewer(v => ({ ...v, index: i }))} />}
     </PortalShell>

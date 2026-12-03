@@ -9,7 +9,7 @@ import './portal.css';
 import { supabase } from '../../lib/supabaseClient';
 import { BLOCK_M_PATH, BLOCK_M_BOX } from '../../lib/brand/tokens';
 import { OFFICE_PHONE, OFFICE_TEL } from '../../lib/portalCopy';
-import { SELECTED_KEY } from '../../lib/usePortalV3';
+import { SELECTED_KEY } from '../../lib/usePortalJobs';
 import { NowIcon, StoryIcon, SelectionsIcon, MoneyIcon, MessagesIcon } from './icons';
 
 export function portalTabs(slug) {
@@ -28,7 +28,7 @@ export default function PortalShell({ jobs = [], job, active = 'now', badges = {
   const help = useRef(null);
   const tabs = job ? portalTabs(job.slug) : [];
 
-  // The tabs that still use the earlier pages read the chosen project from here.
+  // Remembers the chosen project for pages that are not under its address.
   useEffect(() => { if (job?.job_id) { try { window.localStorage.setItem(SELECTED_KEY, job.job_id); } catch { /* private browsing */ } } }, [job?.job_id]);
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export default function PortalShell({ jobs = [], job, active = 'now', badges = {
             <div className="pt-helpmenu" role="dialog" aria-label="Help">
               <p>Questions? We are glad to help.</p>
               <a href={OFFICE_TEL}>Call the office {OFFICE_PHONE}</a>
-              <a href={job ? '/customerportal/inbox' : '#'}>Ask a question</a>
+              <a href={job ? `/customerportal/${job.slug}/messages` : '#'}>Ask a question</a>
               <a href="/customerportal/sign-in-methods">Sign-in methods</a>
               <button type="button" onClick={signOut}>Sign out</button>
             </div>

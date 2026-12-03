@@ -4,7 +4,7 @@ import { Fragment, Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import SubShell, { useSub } from './SubShell';
-import { Section, Rows, Row, Segmented } from './ui';
+import { Section, Row, Segmented } from './ui';
 import { PunchDetail } from './parts';
 import { dueText } from './describe';
 import { jobName, jobLine } from './names';

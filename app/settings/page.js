@@ -38,7 +38,7 @@ const OAUTH_INTEGRATIONS = [
 const KEY_INTEGRATIONS = [
   { key: 'resend', name: 'Resend (email)', description: 'Auto-send estimates, contracts, and updates by email through your Resend account. Falls back to your SMTP server if not set up.', fields: [] },
   { key: 'weather', name: 'Weather', description: 'Powers the dashboard weather widgets and outdoor-phase forecast flagging, via OpenWeatherMap One Call 3.0. Needs a "One Call by Call" subscription active on your OpenWeatherMap account (free at normal volume, requires a card on file with them).', fields: [{ key: 'zip', label: 'Default zip code (used for the dashboard widgets)', placeholder: '64111' }] },
-  { key: 'google_maps', name: 'Google Maps (address autocomplete)', description: 'Powers "start typing a name and pick the real address" on the Properties form and Sales > Create Sales Route. Needs a Google Maps Platform API key with Maps JavaScript API + Places API enabled — see INTEGRATIONS_SETUP.md section 8 for setup and cost. Falls back to plain text address fields if not set up.', fields: [] },
+  { key: 'google_maps', name: 'Google Maps (address autocomplete)', description: 'Powers "start typing a name and pick the real address" on the Properties form and Sales > Create Sales Route. Needs a Google Maps Platform API key with Maps JavaScript API + Places API enabled — see docs/integrations-setup.md section 8 for setup and cost. Falls back to plain text address fields if not set up.', fields: [] },
 ];
 
 const FONT_OPTIONS = [
@@ -524,7 +524,7 @@ function SettingsPageInner() {
         <div className="card">
           <h3>Log in &amp; connect</h3>
           <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 4 }}>
-            Each of these needs a one-time developer app registration before "Connect" will work — see INTEGRATIONS_SETUP.md in the repo for exact steps and the env vars to add in Vercel.
+            Each of these needs a one-time developer app registration before "Connect" will work — see docs/integrations-setup.md in the repo for exact steps and the env vars to add in Vercel.
           </div>
           {OAUTH_INTEGRATIONS.map(i => {
             const status = integrationStatus?.[i.key];

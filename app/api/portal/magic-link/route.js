@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { buildPortalInviteEmail } from '../../../../lib/emailTemplates';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { sendMail } from '../../../../lib/sendMail';
+import { tooManyLinks } from '../../../../lib/magicLinkLimit';
 
 // Self-service "Email me a link" — the customer/sub-facing counterpart to
 // /api/portal/send-invite (which is staff-triggered and requires an admin
@@ -52,6 +53,9 @@ export async function POST(request) {
     const redirectTo = `${siteUrl}${config.redirectPath}`;
 
     const service = serviceClient();
+    if (await tooManyLinks(service, email)) {
+      return Response.json({ error: 'Several links were already sent to this address. Check your inbox, or try again in an hour.' }, { status: 429 });
+    }
     const { data: linkData, error: linkError } = await service.auth.admin.generateLink({
       type: 'magiclink',
       email,

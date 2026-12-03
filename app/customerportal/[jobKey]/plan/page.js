@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../lib/usePortalJobs';
 import { planRows, buildIcs } from '../../../../lib/portalPlan';
 import PortalShell from '../../../../components/portal/PortalShell';
 import CustomerBlackoutCard from '../../../../components/CustomerBlackoutCard';
@@ -14,20 +14,18 @@ export default function PlanPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [phases, setPhases] = useState(null);
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/schedule'); }, [loaded, flag, router]);
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/plan`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/plan`); }, [loaded, job, jobs, router]);
   useEffect(() => {
     if (!job?.job_id) return;
     supabase.from('job_phases').select('id, label, start_date, end_date, sort_order').eq('job_id', job.job_id).eq('status', 'published').order('sort_order').then(({ data }) => setPhases(data || []));
   }, [job?.job_id]);
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null || (job && !phases)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your plan…</p></PortalShell>;
-  if (flag === false || !job) return null;
+  if (!loaded || (job && !phases)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your plan…</p></PortalShell>;
+  if (!job) return null;
 
   const today = new Date().toISOString().slice(0, 10);
   const rows = planRows(phases, today);

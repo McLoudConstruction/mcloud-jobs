@@ -16,7 +16,7 @@ import { bathChoices } from './fixtures.mjs';
 const textOf = async bytes => (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text.replace(/\s+/g, ' ');
 
 test('the database records the same Notice to Owner the screen shows', () => {
-  const sql = readFileSync(new URL('../supabase-migration-187-estimate-approval.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../database/migrations/supabase-migration-187-estimate-approval.sql', import.meta.url), 'utf8');
   assert.ok(sql.includes(NOTICE_TEXT.replace(/'/g, "''")));
   assert.ok(sql.includes(`'${NOTICE_VERSION}'`));
 });

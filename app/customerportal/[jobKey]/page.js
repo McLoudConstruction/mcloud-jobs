@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
-import usePortalV3 from '../../../lib/usePortalV3';
+import usePortalJobs from '../../../lib/usePortalJobs';
 import { localISODate, pickNextVisit } from '../../../lib/nextVisit';
 import { customerStage } from '../../../lib/portalStatus';
 import { dayCount, nowHeadline } from '../../../lib/portalNow';
@@ -29,15 +29,12 @@ export default function NowPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [data, setData] = useState(null);
   const today = localISODate();
-
-  // Not switched on: stay on the earlier portal.
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/projects'); }, [loaded, flag, router]);
   // An unknown or old slug goes to the customer's own first project.
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}`); }, [loaded, job, jobs, router]);
 
   useEffect(() => {
     if (!job?.job_id) return undefined;
@@ -66,8 +63,7 @@ export default function NowPage() {
   }, [job?.job_id]);
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null) return <PortalShell><p className="pt-center" role="status">Opening your project…</p></PortalShell>;
-  if (flag === false) return null;
+  if (!loaded) return <PortalShell><p className="pt-center" role="status">Opening your project…</p></PortalShell>;
   if (!jobs.length) {
     const staff = session.user?.app_metadata?.role === 'admin';
     return (

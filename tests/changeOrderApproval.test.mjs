@@ -5,7 +5,7 @@ import { isApprovedChange, isPendingChange, isWorkStopped, buildChangeOrder } fr
 import { isReminderDue, reminderGap, shouldAlertStaff, MAX_REMINDERS } from '../lib/changeOrderReminders.js';
 import { renderChangeOrderPdf } from '../lib/pdf/billingPdf.js';
 
-const sql = readFileSync(new URL('../supabase-migration-201-change-order-approval.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('../database/migrations/supabase-migration-201-change-order-approval.sql', import.meta.url), 'utf8');
 const sent = '2026-11-01T12:00:00Z';
 const at = (days, extraHours = 0) => new Date(Date.parse(sent) + days * 86400000 + extraHours * 3600000);
 
@@ -85,7 +85,7 @@ test('approval record shows in the change order data and the PDF has no signatur
   assert.ok(pdf.length > 1000);
 });
 
-const sql202 = readFileSync(new URL('../supabase-migration-202-change-order-signature-approval.sql', import.meta.url), 'utf8');
+const sql202 = readFileSync(new URL('../database/migrations/supabase-migration-202-change-order-signature-approval.sql', import.meta.url), 'utf8');
 
 test('migration 202: approval needs a drawn signature, the box, a name and the amount', () => {
   assert.match(sql202, /drop function if exists approve_change_order\(uuid, text, boolean, numeric\)/);

@@ -88,7 +88,7 @@ test('first sentence makes a short headline', () => {
 });
 
 test('migration 203: safe columns only, no margin or cost, staff excluded', () => {
-  const sql = readFileSync(new URL('../supabase-migration-203-portal-v3-foundation.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../database/migrations/supabase-migration-203-portal-v3-foundation.sql', import.meta.url), 'utf8');
   const fn = sql.slice(sql.indexOf('create or replace function customer_portal_jobs'));
   assert.doesNotMatch(fn, /margin|projected_cost|loss_reason|min_override|recommendation_note|review_suppressed/);
   assert.match(fn, /not coalesce\(is_admin\(\), false\)/);

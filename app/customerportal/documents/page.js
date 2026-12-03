@@ -4,15 +4,9 @@ import { supabase } from '../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
 import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
 import { contractPathFor } from '../../../lib/constants';
-import CustomerPortalShell from '../../../components/CustomerPortalShell';
-import PortalJobSwitcher from '../../../components/PortalJobSwitcher';
+import PortalShell from '../../../components/portal/PortalShell';
+import usePortalJobs from '../../../lib/usePortalJobs';
 import LoadingScreen from '../../../components/LoadingScreen';
-
-// Material selections used to surface here too (a "Needs Your Attention"
-// block), but now that Selections is its own persistent nav tab — see
-// /customerportal/selections — showing it in both places just duplicated
-// the same open item. Documents stays focused on Estimate/Contract,
-// Change Orders, and Progress Updates.
 
 function fmtDate(v) {
   if (!v) return '—';
@@ -22,7 +16,9 @@ function fmtDate(v) {
 
 export default function CustomerDocumentsPage() {
   const { session, loading } = usePortalAuth();
-  const { jobs, selectedJobId, setSelectedJobId, job } = useCustomerPortalJobs(session);
+  const { selectedJobId, job } = useCustomerPortalJobs(session);
+  const { jobs: portalJobs } = usePortalJobs(session);
+  const portalJob = portalJobs.find(j => j.job_id === job?.id);
   const [updates, setUpdates] = useState([]);
   const [changeOrders, setChangeOrders] = useState([]);
 
@@ -49,9 +45,8 @@ export default function CustomerDocumentsPage() {
   if (loading || !session) return <LoadingScreen />;
 
   return (
-    <CustomerPortalShell customerName={job?.customer_name}>
+    <PortalShell jobs={portalJobs} job={portalJob} active="">
       <div className="container container-wide" style={{ paddingTop: 24 }}>
-        <PortalJobSwitcher jobs={jobs} selectedJobId={selectedJobId} setSelectedJobId={setSelectedJobId} />
 
         {job && (
           <>
@@ -117,6 +112,6 @@ export default function CustomerDocumentsPage() {
           </>
         )}
       </div>
-    </CustomerPortalShell>
+    </PortalShell>
   );
 }

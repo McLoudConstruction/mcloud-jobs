@@ -18,10 +18,10 @@ test('every page link in the new menu exists', () => {
   for (const place of PLACES) for (const { href } of place.pages) assert.ok(statSync(join('app', href, 'page.js')).isFile(), href);
 });
 
-test('every old menu destination has a home', () => {
-  const shell = readFileSync('components/AppShell.js', 'utf8');
-  const hrefs = [...shell.matchAll(/href: '(\/[^']*)'/g)].map(m => m[1]);
-  assert.ok(hrefs.length > 15);
+test('every main destination has a home in the menu', () => {
+  const hrefs = ['/dashboard', '/customers', '/properties', '/companies', '/sales/routes', '/deferred-scope', '/jobs', '/jobs/leads', '/invoices', '/reviews',
+    '/estimating/assemblies', '/estimating/price-book', '/jobs/calendar', '/subcontractors', '/subcontractors/work-orders', '/subcontractors/rfps',
+    '/messages', '/notifications', '/financials', '/financials/payable', '/financials/receivable', '/settings', '/settings/account'];
   for (const href of hrefs) assert.ok(locate(href), href);
 });
 

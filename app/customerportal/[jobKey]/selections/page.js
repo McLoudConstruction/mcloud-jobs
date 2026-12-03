@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../lib/usePortalJobs';
 import { decideByLabel, selectionState, doneCount, priceChange, priceEffect, optionName } from '../../../../lib/portalSelections';
 import PortalShell from '../../../../components/portal/PortalShell';
 import LoadingScreen from '../../../../components/LoadingScreen';
@@ -13,13 +13,11 @@ export default function SelectionsPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [rows, setRows] = useState(null);
   const [opts, setOpts] = useState({});
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/selections'); }, [loaded, flag, router]);
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/selections`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/selections`); }, [loaded, job, jobs, router]);
 
   useEffect(() => {
     if (!job?.job_id) return undefined;
@@ -39,8 +37,8 @@ export default function SelectionsPage() {
   }, [job?.job_id]);
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null || (job && !rows)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your selections…</p></PortalShell>;
-  if (flag === false || !job) return null;
+  if (!loaded || (job && !rows)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your selections…</p></PortalShell>;
+  if (!job) return null;
 
   const today = new Date().toISOString().slice(0, 10);
   const sorted = [...rows].sort((a, b) => (selectionState(a) === 'open' ? 0 : 1) - (selectionState(b) === 'open' ? 0 : 1) || String(a.decide_by || 'z').localeCompare(String(b.decide_by || 'z')));

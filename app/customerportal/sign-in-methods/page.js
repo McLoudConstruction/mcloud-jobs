@@ -2,7 +2,7 @@
 // Help > Sign-in methods: see, add, and remove passkeys. The email link is always there.
 import { useEffect, useState, useCallback } from 'react';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
-import usePortalV3, { SELECTED_KEY } from '../../../lib/usePortalV3';
+import usePortalJobs, { SELECTED_KEY } from '../../../lib/usePortalJobs';
 import { passkeysSupported, addPasskey, myPasskeys, removePasskey } from '../../../lib/passkeyClient';
 import { fmtPunchDate } from '../../../lib/punch';
 import PortalShell from '../../../components/portal/PortalShell';
@@ -10,7 +10,7 @@ import LoadingScreen from '../../../components/LoadingScreen';
 
 export default function SignInMethods() {
   const { session, loading } = usePortalAuth();
-  const { jobs } = usePortalV3(session);
+  const { jobs } = usePortalJobs(session);
   const [keys, setKeys] = useState(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);

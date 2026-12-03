@@ -8,7 +8,6 @@ import AddressFields from '../../components/AddressFields';
 import PopupModal from '../../components/PopupModal';
 import TouchTimeline from '../../components/TouchTimeline';
 import AdminDeleteButton from '../../components/AdminDeleteButton';
-import SendEmailButton from '../../components/SendEmailButton';
 import DataTable from '../../components/DataTable';
 import AddColumnButton from '../../components/AddColumnButton';
 import ActionsMenu from '../../components/ActionsMenu';

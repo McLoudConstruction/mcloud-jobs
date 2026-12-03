@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../lib/usePortalJobs';
 import { buildThreads } from '../../../../lib/portalMessages';
 import { timeAgo } from '../../../../lib/portalRelative';
 import { OFFICE_PHONE, OFFICE_TEL } from '../../../../lib/portalCopy';
@@ -38,13 +38,11 @@ export default function MessagesPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [rows, setRows] = useState(null);
   const [sentNote, setSentNote] = useState('');
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/inbox'); }, [loaded, flag, router]);
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/messages`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/messages`); }, [loaded, job, jobs, router]);
 
   const load = useCallback(async () => {
     if (!job?.job_id) return;
@@ -72,8 +70,8 @@ export default function MessagesPage() {
   }
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null || (job && !rows)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your messages…</p></PortalShell>;
-  if (flag === false || !job) return null;
+  if (!loaded || (job && !rows)) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening your messages…</p></PortalShell>;
+  if (!job) return null;
 
   const threads = buildThreads(rows);
   return (

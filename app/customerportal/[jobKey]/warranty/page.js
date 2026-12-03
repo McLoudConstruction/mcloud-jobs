@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../../lib/usePortalAuth';
-import usePortalV3 from '../../../../lib/usePortalV3';
+import usePortalJobs from '../../../../lib/usePortalJobs';
 import { uploadPunchPhotoFile } from '../../../../lib/punchPhotos';
 import { fmtPunchDate } from '../../../../lib/punch';
 import { warrantyLine, isCovered, claimDescription, ISSUE_LABEL, URGENCY } from '../../../../lib/portalWarranty';
+import PunchListReview from '../../../../components/PunchListReview';
 import PortalShell from '../../../../components/portal/PortalShell';
 import PunchPhotos from '../../../../components/PunchPhotos';
 import LoadingScreen from '../../../../components/LoadingScreen';
@@ -77,7 +78,7 @@ export default function WarrantyPage() {
   const { jobKey } = useParams();
   const router = useRouter();
   const { session, loading } = usePortalAuth();
-  const { flag, jobs, loaded } = usePortalV3(session);
+  const { jobs, loaded } = usePortalJobs(session);
   const job = useMemo(() => jobs.find(j => j.slug === jobKey), [jobs, jobKey]);
   const [warranty, setWarranty] = useState(undefined);
   const [items, setItems] = useState([]);
@@ -86,9 +87,7 @@ export default function WarrantyPage() {
   const [notYet, setNotYet] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => { if (loaded && flag === false) router.replace('/customerportal/warranty'); }, [loaded, flag, router]);
-  useEffect(() => { if (loaded && flag && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/warranty`); }, [loaded, flag, job, jobs, router]);
+  useEffect(() => { if (loaded && !job && jobs[0]) router.replace(`/customerportal/${jobs[0].slug}/warranty`); }, [loaded, job, jobs, router]);
 
   const load = useCallback(async () => {
     if (!job?.job_id) return;
@@ -108,8 +107,8 @@ export default function WarrantyPage() {
   }
 
   if (loading || !session) return <LoadingScreen />;
-  if (!loaded || flag === null || warranty === undefined) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening warranty…</p></PortalShell>;
-  if (flag === false || !job) return null;
+  if (!loaded || warranty === undefined) return <PortalShell jobs={jobs} job={job}><p className="pt-center" role="status">Opening warranty…</p></PortalShell>;
+  if (!job) return null;
 
   const today = new Date().toISOString().slice(0, 10);
   const covered = isCovered(warranty, today);
@@ -122,6 +121,7 @@ export default function WarrantyPage() {
       {notice && <p role="status" className="pt-quiet">{notice}</p>}
       {covered && !reporting && <p><button type="button" className="pt-go" onClick={() => { setReporting(true); setNotice(''); }}>Report an issue</button></p>}
       {!covered && warranty && <p className="pt-quiet">Need help with something? Call the office or send a message and we will see what we can do.</p>}
+      <PunchListReview key={job.job_id} job={{ id: job.job_id }} />
       {reporting && <ReportFlow job={job} onDone={m => { setReporting(false); setNotice(m); load(); }} />}
       {items.length > 0 && <h2 className="pt-sub">Your reports</h2>}
       {items.map(i => (

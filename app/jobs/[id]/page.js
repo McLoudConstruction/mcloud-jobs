@@ -7,18 +7,12 @@ import { supabase } from '../../../lib/supabaseClient';
 import { linkPropertyPatch, PROPERTY_ADDRESS_COLUMNS } from '../../../lib/propertyAddress';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
-import Breadcrumb from '../../../components/Breadcrumb';
-import BottomSheet from '../../../components/BottomSheet';
-import JobSidebar from '../../../components/JobSidebar';
-import { buildQuickActions } from '../../../components/JobQuickActions';
-import JobStageOverview from '../../../components/JobStageOverview';
 import PhotoGallery from '../../../components/PhotoGallery';
 import InternalUpdatesPanel from '../../../components/InternalUpdatesPanel';
 import JobCostSummary from '../../../components/JobCostSummary';
 import DrawsCard from '../../../components/DrawsCard';
 import ReceiptsCard from '../../../components/ReceiptsCard';
 import WorkOrdersCard from '../../../components/WorkOrdersCard';
-import JobRfpsPanel from '../../../components/JobRfpsCard';
 import PortalAccessCard from '../../../components/PortalAccessCard';
 import EstimateTab from '../../../components/EstimateTab';
 import { assignNextProjectNumber } from '../../../lib/assignProjectNumber';
@@ -29,9 +23,8 @@ import JobMaterialSelectionsPanel from '../../../components/JobMaterialSelection
 import ProjectMilestonesCard from '../../../components/ProjectMilestonesCard';
 import EmailThreadCard from '../../../components/EmailThreadCard';
 import { cacheJobPatch, getCachedJob } from '../../../lib/offlineDb';
-import MapLinkMenu from '../../../components/MapLinkMenu';
 import { STAGE_ORDER, STAGE_LABELS, phaseForStage, contractPathFor, formattedProjectNumber, isOpportunity } from '../../../lib/constants';
-import { OverviewIcon, CalculatorIcon, JobDashboardIcon, InvoiceIcon, PhotosIcon, SketchIcon, MaterialSelectionsTabIcon, MessagesIcon, UpdatesTabIcon, PlusIcon, WorkOrderIcon } from '../../../components/icons';
+import { OverviewIcon, CalculatorIcon, JobDashboardIcon, InvoiceIcon, PhotosIcon, SketchIcon, MaterialSelectionsTabIcon, MessagesIcon, UpdatesTabIcon, WorkOrderIcon } from '../../../components/icons';
 
 // Sub-nav restructure Part 2 (Sep 2026): this file used to also define
 // the 12 card components below directly — now each lives in its own
@@ -72,36 +65,18 @@ import PunchItemsPanel from '../../../components/PunchItemsPanel';
 import WarrantyCard from '../../../components/WarrantyCard';
 import BlackoutDatesCard from '../../../components/BlackoutDatesCard';
 import PlansPanel from '../../../components/PlansPanel';
-import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDestination } from '../../../lib/links';
+import { normalizeJobLink, JOB_DESTINATIONS, billingDestination } from '../../../lib/links';
 import { attachCost } from '../../../lib/costFields';
 import { askConfirm, askText } from '../../../lib/dialogs';
 import { useStaffAuth } from '../../../lib/staffAuthContext';
 import JobHoldCard from '../../../components/JobHoldCard';
 import { JobHeader, JobRail, AreaTabs } from '../../../components/v2/JobFrame';
 import { useTimeline, NextUpCard, MoneySection, Composer, Timeline, JobContext } from '../../../components/v2/JobHome';
-import { useLayout } from '../../../lib/useLayout';
 import { useBoard } from '../../../lib/useBoard';
 import { isHome, notYet, areaFor } from '../../../lib/jobRail';
 import EstimateSendStatus from '../../../components/EstimateSendStatus';
 import { useEstimateBuilderSettings } from '../../../lib/useEstimateBuilderSettings';
 import LoadingScreen from '../../../components/LoadingScreen';
-
-// What the "+" button (phone) and the Quick actions menu (computer) offer, in this
-// order. One flat list, not regrouped by the stage the job is in.
-// Each entry names an action from buildQuickActions (components/JobQuickActions.js)
-// so gating (who may send an RFP, which actions wait for approval) stays there.
-const FAB_ACTIONS = [
-  ['internal', 'Create Internal Update'],
-  ['rfp', 'Create RFP'],
-  ['job-cost', 'Add Job Cost/Receipt'],
-  ['update', 'Post Project Update'],
-  ['schedule-item', 'Add New Visit'],
-  ['change-order', 'Create Change Order'],
-  ['draw', 'Create New Invoice'],
-  ['waiver', 'Request Lien Waiver'],
-  ['work-order', 'Create New Work Order'],
-  ['photos', 'Add Photos'],
-];
 
 // Job page structure (Oct 2026): tabs follow the life of a project instead
 // of the feature that produced the data.
@@ -186,7 +161,7 @@ const TABS = [
 ];
 
 export default function JobDetailPage() {
-  const { session, loading, role } = useRequireAuth();
+  const { session, loading } = useRequireAuth();
   const { id } = useParams();
   const router = useRouter();
 
@@ -207,23 +182,18 @@ export default function JobDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [offlineViewing, setOfflineViewing] = useState(null); // null | { cachedAt }
   const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
-  const [isMobile, setIsMobile] = useState(false);
-  const [fabOpen, setFabOpen] = useState(false);
-  const [sectionsOpen, setSectionsOpen] = useState(false);
-  const [rfpPanelOpen, setRfpPanelOpen] = useState(false);
   const [scheduleItemOpen, setScheduleItemOpen] = useState(false);
   const [scheduleRev, setScheduleRev] = useState(0);
-  // The new layout: header, rail of things and a Home with the next step.
-  const layout = useLayout();
+  // Header, rail of things and a Home with the next step.
   const [tick, setTick] = useState(0);
-  const board = useBoard(layout.on ? session : null, id);
+  const board = useBoard(session, id);
   // Worked out from the job on screen, so a change shows at once.
   const row = useMemo(() => {
     if (!board.data || !job) return board.rows?.[0] || null;
     const jobs = board.data.jobs.map(j => (j.id === job.id ? { ...j, ...job } : j));
     return buildRows({ ...board.data, jobs }, { today: board.today })[0] || null;
   }, [board.data, board.rows, board.today, job]);
-  const timeline = useTimeline(layout.on ? job : null, tick);
+  const timeline = useTimeline(job, tick);
   const refreshHome = () => { setTick(t => t + 1); board.reload(); loadJob(); };
 
   useEffect(() => {
@@ -237,12 +207,6 @@ export default function JobDetailPage() {
     };
   }, []);
 
-  useEffect(() => {
-    function checkSize() { setIsMobile(window.innerWidth < 900); }
-    checkSize();
-    window.addEventListener('resize', checkSize);
-    return () => window.removeEventListener('resize', checkSize);
-  }, []);
   const [tab, setTab] = useState('Overview');
   const [section, setSection] = useState(null);
   // Overview > Customer has two views: the customer's details, and their
@@ -277,15 +241,6 @@ export default function JobDetailPage() {
     setAutoOpen(null);
     syncUrl(tabKey, resolvedSection, resolvedView);
   }, []);
-
-  // Same idea, for switching sections within a tab (e.g. Financials'
-  // Invoicing/Receipts sub-nav) without changing the tab itself.
-  const goToSection = useCallback((sectionKey) => {
-    setSection(sectionKey);
-    setCustomerView('details');
-    setAutoOpen(null);
-    syncUrl(tab, sectionKey, null);
-  }, [tab]);
 
   // Switches between the two views inside Overview > Customer.
   const goToCustomerView = useCallback((view) => {
@@ -367,9 +322,9 @@ export default function JobDetailPage() {
       return;
     }
     if (urlNamedTabRef.current) return;
-    const landing = layout.on ? { tab: 'Overview', section: 'summary' } : stageLanding(job.stage);
+    const landing = { tab: 'Overview', section: 'summary' };
     goToTab(landing.tab, landing.section);
-  }, [job, goToTab, goDest, layout.on]);
+  }, [job, goToTab, goDest]);
 
   // A tab can disappear out from under the current selection — e.g. the
   // job just got approved and Financials was hidden while it was still
@@ -539,11 +494,10 @@ export default function JobDetailPage() {
         min_override_note: reason.trim() || null,
       };
     }
-    // The new layout has its own stage names. Where two old stages share one,
-    // the old names are the only way to tell them apart.
-    const newName = stage => stageLabel(displayStage(stage));
-    const useNew = layout.on && newName(job.stage) !== newName(next);
-    const names = useNew ? [newName(job.stage), newName(next)] : [STAGE_LABELS[job.stage], STAGE_LABELS[next]];
+    // Where two stored stages share one name on screen, the stored names are
+    // the only way to tell them apart.
+    const shownName = stage => stageLabel(displayStage(stage));
+    const names = shownName(job.stage) !== shownName(next) ? [shownName(job.stage), shownName(next)] : [STAGE_LABELS[job.stage], STAGE_LABELS[next]];
     if (!override && !(await askConfirm(`Move this job from ${names[0]} to ${names[1]}?`))) return;
 
     const patch = { stage: next, ...(next === 'approved' && !job.approved_at ? { approved_at: new Date().toISOString() } : {}), ...override };
@@ -641,47 +595,15 @@ export default function JobDetailPage() {
   if (notFound) return <div className="container">Job not found. <Link href="/jobs">Back to Overview</Link></div>;
   if (!job) return null;
 
-  const activeTabDef = TABS.find(t => t.key === tab) || TABS[0];
-  const currentStageTab = stageTab(job.stage);
-
   const afterOpportunity = phaseForStage(job.stage) !== 'opportunity';
   const inFieldPhase = ['active', 'completed', 'invoiced', 'paid'].includes(job.stage);
   const isDone = ['completed', 'invoiced', 'paid'].includes(job.stage);
-  const quickGroups = buildQuickActions({
-    job, role, stageTab: currentStageTab, afterOpportunity, inFieldPhase, isDone,
-    inviting, go: goDest, create: goCreate, push: (href) => router.push(href),
-    onRfp: () => setRfpPanelOpen(true), onInvite: invitePortal,
-    onAddScheduleItem: () => setScheduleItemOpen(true),
-  });
-  const allQuickItems = quickGroups.flatMap(g => g.items);
-  const fabItems = FAB_ACTIONS
-    .map(([key, label]) => { const item = allQuickItems.find(i => i.key === key); return item ? { ...item, label } : null; })
-    .filter(Boolean);
 
-  // "Plan / Budget": where you are, shown above the title on a computer and
-  // on the Sections bar on a phone.
-  const activeSectionDef = activeTabDef.sections?.find(sec => sec.key === section);
-  const locationLabel = activeSectionDef ? `${activeTabDef.label} / ${activeSectionDef.label}` : activeTabDef.label;
   const lastStage = STAGE_ORDER[STAGE_ORDER.length - 1];
   const canAdvance = STAGE_ORDER.includes(job.stage) && job.stage !== lastStage;
   const advanceLabel = canAdvance ? STAGE_LABELS[STAGE_ORDER[STAGE_ORDER.indexOf(job.stage) + 1]] : '';
-  const jobNav = (variant, after) => (
-    <JobSidebar
-      job={job}
-      tabs={TABS}
-      tab={tab}
-      section={section}
-      currentStageTab={currentStageTab}
-      variant={variant}
-      quickItems={variant === 'sidebar' ? fabItems : undefined}
-      onAdvance={variant === 'sidebar' && canAdvance ? advanceStage : undefined}
-      advanceLabel={advanceLabel}
-      onSelect={(tabKey, sectionKey) => { goToTab(tabKey, sectionKey); if (after) after(); }}
-    />
-  );
-  const v2 = layout.on;
-  const home = v2 && isHome(tab, section);
-  const area = v2 ? areaFor(tab, section) : null;
+  const home = isHome(tab, section);
+  const area = areaFor(tab, section);
   const invoices = board.data?.invoices || [];
   const price = Number(job.contract_price) || 0;
   const cost = Number(job.projected_cost) || 0;
@@ -696,7 +618,7 @@ export default function JobDetailPage() {
   const nextStage = canAdvance ? STAGE_ORDER[STAGE_ORDER.indexOf(job.stage) + 1] : null;
   const menuName = nextStage && stageLabel(displayStage(nextStage)) !== stageLabel(displayStage(job.stage)) ? stageLabel(displayStage(nextStage)) : advanceLabel;
   const statusMenu = [
-    canAdvance && { label: `Move to ${v2 ? menuName : advanceLabel}`, run: advanceStage },
+    canAdvance && { label: `Move to ${menuName}`, run: advanceStage },
     canLose && { label: 'Mark lost', run: () => { goToTab('Overview', 'summary'); setClosingLost(true); setLossReasonText(''); } },
     job.stage === 'lost' && { label: 'Reopen', run: reopenLost },
     { label: 'Job details', run: () => { goToTab('Overview', 'summary'); setTimeout(() => document.getElementById('job-details')?.scrollIntoView({ behavior: 'smooth' }), 80); } },
@@ -710,17 +632,12 @@ export default function JobDetailPage() {
   }
 
   return (
-    <AppShell sidebar={jobNav('sidebar')}>
-      <div className={v2 ? 'container lt lt-job' : 'container'}>
-        {isMobile && !v2 && <Breadcrumb href="/jobs" label="Back to Overview" />}
-        {v2 && (
-          <>
-            <JobRail job={job} tab={tab} section={section} facts={row?.facts} extra={timeline.counts} onSelect={goToTab} />
-            <JobHeader job={job} row={row} menu={statusMenu} onMessage={() => goDest('messages')} onPhoto={() => goDest('photos')} />
-            {flash && <div className="lt-note" role="status">{flash}</div>}
-            {home && <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={refreshHome} />}
-          </>
-        )}
+    <AppShell>
+      <div className="container lt lt-job">
+        <JobRail job={job} tab={tab} section={section} facts={row?.facts} extra={timeline.counts} onSelect={goToTab} />
+        <JobHeader job={job} row={row} menu={statusMenu} onMessage={() => goDest('messages')} onPhoto={() => goDest('photos')} />
+        {flash && <div className="lt-note" role="status">{flash}</div>}
+        {home && <NextUpCard job={job} step={row?.step} ready={!!board.rows || !!board.error} builder={estimateBuilder.on} today={board.today} email={session.user.email} onChanged={refreshHome} />}
         <JobHoldCard jobId={id} session={session} />
 
         {offlineViewing && (
@@ -751,59 +668,6 @@ export default function JobDetailPage() {
           </div>
         )}
 
-        {!v2 && (isMobile || flash || (job.stage === 'lost' && job.loss_reason)) && (
-        <div className="top-actions">
-          <div>
-            {isMobile && (<>
-            <h2 style={{ margin: '0 0 4px', color: 'var(--heading)' }}>{formattedProjectNumber(job)} — {job.customer_name || 'Unnamed customer'}</h2>
-            {job.property_name && <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{job.property_name}</div>}
-            {job.project_address && (
-              <MapLinkMenu
-                address={job.project_address}
-                style={{ fontSize: 12.5, color: 'var(--ink-soft)', textDecoration: 'none', display: 'inline-block', marginBottom: 4 }}
-                onMouseOver={e => e.currentTarget.style.textDecoration = 'underline'}
-                onMouseOut={e => e.currentTarget.style.textDecoration = 'none'}
-              >
-                📍 {job.project_address}
-              </MapLinkMenu>
-            )}
-            <div>
-              <span className={`badge badge-${job.stage}`}>{STAGE_LABELS[job.stage]}</span>
-              {flash && <span className="saved-flash">{flash}</span>}
-            </div>
-            </>)}
-            {!isMobile && flash && <div><span className="saved-flash">{flash}</span></div>}
-            {job.stage === 'lost' && job.loss_reason && (
-              <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 4 }}>Loss reason: {job.loss_reason}</div>
-            )}
-          </div>
-        </div>
-        )}
-
-        {isMobile && !v2 && (
-          <>
-            <button
-              type="button"
-              className="job-fab"
-              aria-label="Quick actions"
-              onClick={() => setFabOpen(true)}
-            >
-              <PlusIcon width={24} height={24} />
-            </button>
-            <BottomSheet open={fabOpen} onClose={() => setFabOpen(false)} title="Quick actions">
-              {fabItems.map(item => (
-                <button key={item.key} type="button" className="more-sheet-link" disabled={item.disabled} onClick={() => { setFabOpen(false); item.run(); }}>
-                  {item.label}
-                </button>
-              ))}
-            </BottomSheet>
-          </>
-        )}
-
-        {(role === 'owner' || role === 'estimator') && (
-          <JobRfpsPanel open={rfpPanelOpen} onClose={() => setRfpPanelOpen(false)} jobId={id} session={session} projectAddress={job.project_address} />
-        )}
-
         <NewEventModal
           open={scheduleItemOpen}
           onClose={() => setScheduleItemOpen(false)}
@@ -820,12 +684,9 @@ export default function JobDetailPage() {
             {inviteResult}
           </div>
         )}
-        {/* In the new layout Home is two columns: the page and the details beside
-            it. In the old one these wrappers do nothing. */}
-        <div className={v2 ? `v2-job ${home ? 'home' : ''}` : undefined}>
-          <div className={v2 ? 'v2-job-main' : undefined}>
-          {v2 && (
-            <>
+        {/* Home is two columns: the page and the details beside it. */}
+        <div className={`v2-job ${home ? 'home' : ''}`}>
+          <div className="v2-job-main">
               <AreaTabs job={job} tab={tab} section={section} onSelect={goToTab} />
               {notYet(area.key, job) && <div className="lt-note">{notYet(area.key, job)}</div>}
               {home && (
@@ -854,27 +715,6 @@ export default function JobDetailPage() {
                   </details>
                 </>
               )}
-            </>
-          )}
-        {isMobile && !v2 && (
-          <>
-            <button type="button" className="job-sections-bar" aria-haspopup="dialog" onClick={() => setSectionsOpen(true)}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="14" y2="17" />
-              </svg>
-              <span className="job-sections-bar-text">
-                <span className="job-sections-bar-kicker">SECTIONS</span>
-                <span className="job-sections-bar-value">{locationLabel}</span>
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-            <BottomSheet open={sectionsOpen} onClose={() => setSectionsOpen(false)} title="Sections">
-              {jobNav('sheet', () => setSectionsOpen(false))}
-            </BottomSheet>
-          </>
-        )}
 
         {/* Generating the estimate is the primary action for the whole
             estimating side of Sell, so it is reachable from Scope, Cost
@@ -889,49 +729,6 @@ export default function JobDetailPage() {
           </div>
         )}
         {tab === 'Sell' && ['scope', 'pricing'].includes(section) && <OutsideTracking job={job} onChanged={refreshHome} />}
-
-        {!v2 && tab === 'Overview' && section === 'summary' && (
-          <>
-            <div className="overview-split">
-              <ProjectInfoCard job={job} onSave={saveJob} onNavigate={goDest} />
-              <ProjectMilestonesCard job={job} jobId={id} onNavigate={goDest} />
-            </div>
-            {/* Job Status on the left, Danger Zone on the right (stacked on narrow screens). */}
-            <div className="overview-pair">
-            {(['new', 'inspected', 'proposal_delivered'].includes(job.stage) || job.stage === 'lost') && (
-              <div className="card">
-                <h3>Job Status</h3>
-                {closingLost ? (
-                  <>
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 10 }}>Reason for loss</div>
-                    <LossReasonPicker value={lossReasonText} onChange={setLossReasonText} />
-                    <div className="section-actions">
-                      <button className="btn btn-primary btn-sm" onClick={confirmCloseLost}>Save &amp; mark lost</button>
-                      <button className="btn btn-sm" onClick={() => setClosingLost(false)}>Cancel</button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {['new', 'inspected', 'proposal_delivered'].includes(job.stage) && (
-                      <button className="btn btn-sm" onClick={() => { setClosingLost(true); setLossReasonText(''); }}>Close Lost</button>
-                    )}
-                    {job.stage === 'lost' && (
-                      <button className="btn btn-sm" onClick={reopenLost}>Reopen</button>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-            <div className="card">
-              <h3>Danger Zone</h3>
-              <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 10 }}>
-                Permanently deletes this job and everything attached to it. This cannot be undone.
-              </div>
-              <button className="btn btn-danger" onClick={deleteJob}>Delete job</button>
-            </div>
-            </div>
-          </>
-        )}
 
         {/* ------------------- OVERVIEW: CUSTOMER, FINANCIALS ---------------- */}
         {tab === 'Overview' && section === 'customer' && (
@@ -956,23 +753,6 @@ export default function JobDetailPage() {
 
         {tab === 'Overview' && section === 'financials' && (
           <JobCostSummary jobId={id} contractPrice={job.contract_price} projectedCost={job.projected_cost} changeOrders={changeOrders} invoiceAmount={job.invoice_amount} invoiceStatus={job.invoice_status} />
-        )}
-
-        {/* ------------------- STAGE OVERVIEW PAGES -------------------------- */}
-        {!v2 && ['Sell', 'Plan', 'Build', 'Closeout'].includes(tab) && section === 'overview' && (
-          <JobStageOverview
-            stage={tab}
-            job={job}
-            jobId={id}
-            currentStageTab={currentStageTab}
-            updates={updates}
-            changeOrders={changeOrders}
-            afterOpportunity={afterOpportunity}
-            inFieldPhase={inFieldPhase}
-            isDone={isDone}
-            onGo={goDest}
-            onCreate={goCreate}
-          />
         )}
 
         {/* ------------------------------ SELL ------------------------------ */}

@@ -1,7 +1,7 @@
 'use client';
 // The insurance policies on the application: one short row each. General
 // liability comes first and starts open; the rows under it can borrow from it.
-import { SPECIALTY_TYPES, MAIN_POLICIES, EXEMPT_POLICIES, EXEMPT_REASONS, blankRow, isBlank, sourcesFor, resolveRow } from '../../lib/insurancePolicies';
+import { SPECIALTY_TYPES, MAIN_POLICIES, EXEMPT_POLICIES, EXEMPT_REASONS, blankRow, sourcesFor, resolveRow } from '../../lib/insurancePolicies';
 
 export default function PolicyList({ t, rows, onChange, open, onOpen }) {
   const set = (i, patch) => onChange(rows.map((r, n) => (n === i ? { ...r, ...patch } : r)));

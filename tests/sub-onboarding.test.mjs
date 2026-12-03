@@ -31,7 +31,7 @@ test('nothing is sent once cleared or while only reviews are waiting', () => {
   assert.equal(planOnboardingFollowup(row(0), { required: [{ doc_type: 'w9', status: 'pending' }] }, on(9)), null);
 });
 
-const migration = fs.readFileSync(new URL('../supabase-migration-218-sub-onboarding.sql', import.meta.url), 'utf8');
+const migration = fs.readFileSync(new URL('../database/migrations/supabase-migration-218-sub-onboarding.sql', import.meta.url), 'utf8');
 const text = migration.split('$agreement$')[1];
 
 test('the seeded agreement has every section, no blanks and no dashes', async () => {

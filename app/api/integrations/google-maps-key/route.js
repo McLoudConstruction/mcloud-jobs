@@ -9,7 +9,7 @@ import { decrypt } from '../../../../lib/integrations/crypto';
 // every other integration credential in this app, this key is INTENDED
 // to reach the browser: Places Autocomplete only works loaded client-side,
 // and Google's own security boundary for it is the HTTP-referrer
-// restriction on the key itself (see INTEGRATIONS_SETUP.md section 8),
+// restriction on the key itself (see docs/integrations-setup.md section 8),
 // not secrecy of the key string. Still gated behind a real staff session
 // so it isn't a fully public endpoint.
 export async function GET(request) {

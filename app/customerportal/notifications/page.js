@@ -3,7 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { usePortalAuth } from '../../../lib/usePortalAuth';
 import { useCustomerPortalJobs } from '../../../lib/useCustomerPortalJobs';
-import CustomerPortalShell from '../../../components/CustomerPortalShell';
+import PortalShell from '../../../components/portal/PortalShell';
+import usePortalJobs from '../../../lib/usePortalJobs';
 import NoActiveProjectNotice from '../../../components/NoActiveProjectNotice';
 import { notify } from '../../../lib/dialogs';
 import LoadingScreen from '../../../components/LoadingScreen';
@@ -20,11 +21,13 @@ function fmtDateTime(v) {
 }
 
 // Spans every job this customer has portal access to, not just the one
-// selected in PortalJobSwitcher — RLS (has_job_portal_access) already
+// selected in the header — RLS (has_job_portal_access) already
 // scopes the rows to theirs, so there's nothing extra to filter here.
 export default function CustomerNotificationsPage() {
   const { session, loading } = usePortalAuth();
   const { jobs, jobsLoaded, job } = useCustomerPortalJobs(session);
+  const { jobs: portalJobs } = usePortalJobs(session);
+  const portalJob = portalJobs.find(j => j.job_id === job?.id);
   const [items, setItems] = useState(null);
 
   const load = useCallback(() => {
@@ -59,12 +62,12 @@ export default function CustomerNotificationsPage() {
   }
 
   if (loading || !session) return <LoadingScreen />;
-  if (jobsLoaded && jobs.length === 0) return <CustomerPortalShell><NoActiveProjectNotice /></CustomerPortalShell>;
+  if (jobsLoaded && jobs.length === 0) return <PortalShell><NoActiveProjectNotice /></PortalShell>;
 
   const unreadCount = (items || []).filter(i => !i.read_at).length;
 
   return (
-    <CustomerPortalShell customerName={job?.customer_name}>
+    <PortalShell jobs={portalJobs} job={portalJob} active="">
       <div className="container container-wide" style={{ paddingTop: 24 }}>
         <div className="dash-section" style={{ paddingTop: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -97,6 +100,6 @@ export default function CustomerNotificationsPage() {
           ))}
         </div>
       </div>
-    </CustomerPortalShell>
+    </PortalShell>
   );
 }

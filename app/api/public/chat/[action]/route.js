@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { getAdminClient } from '../../../../../lib/supabaseAdmin';
 import {
   loadAvailability,
@@ -7,7 +7,7 @@ import {
   isTimeString,
   slotLabel,
 } from '../../../../../lib/consultSlots';
-import { VERTICAL_KEYS, verticalLabel } from '../../../../../lib/verticals';
+import { VERTICAL_KEYS } from '../../../../../lib/verticals';
 
 // Server to server routes for the website chat assistant on
 // mcloudconstruction.com. NOT for browsers: every call must carry the shared
