@@ -16,8 +16,9 @@ import { needsYou } from '../../lib/nextUp';
 import { leadRows } from '../../lib/jobBoard';
 import { todayLede, plural } from '../../lib/ledes';
 import { appHref, jobHref } from '../../lib/links';
+import { eventDetails } from '../../lib/eventDetails';
 import { fmtMoney } from '../../lib/format';
-import { EVENT_TYPE_LABELS, projectNumber } from '../../lib/constants';
+import { projectNumber } from '../../lib/constants';
 
 const SHOWN = 5;
 const DAYS = 3;
@@ -70,7 +71,7 @@ export default function TodayPage() {
 
   useEffect(() => {
     if (!session) return;
-    supabase.from('schedule_events').select('id, job_id, event_type, description, event_date, event_time')
+    supabase.from('schedule_events').select('id, job_id, opportunity_id, event_type, description, event_date, event_time')
       .gte('event_date', today).lte('event_date', addDays(today, DAYS - 1)).order('event_date').order('event_time')
       .then(({ data: found }) => setEvents(found || []));
   }, [session, today]);
@@ -186,10 +187,11 @@ export default function TodayPage() {
                     <div>
                       {!events ? '…' : !found.length ? <span className="lt-muted">Open</span> : found.map(e => {
                         const job = jobsById.get(e.job_id);
+                        const { heading, address, note } = eventDetails(e, job, (data?.opportunities || []).find(o => o.id === e.opportunity_id));
                         return (
                           <Link key={e.id} href={job ? jobHref(job.id, 'schedule') : appHref('calendar')}>
-                            <b>{[timeLabel(e.event_time), EVENT_TYPE_LABELS[e.event_type] || String(e.event_type || 'visit').replace(/_/g, ' ')].filter(Boolean).join(' · ')}</b>
-                            <small>{[job?.customer_name, e.description || job?.project_address].filter(Boolean).join(' · ')}</small>
+                            <b>{[timeLabel(e.event_time), heading].filter(Boolean).join(' · ')}</b>
+                            <small>{[address, note].filter(Boolean).join(' · ')}</small>
                           </Link>
                         );
                       })}

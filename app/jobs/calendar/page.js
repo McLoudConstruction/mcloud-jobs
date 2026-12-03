@@ -12,6 +12,7 @@ import { setTodoDone, deleteTodo } from '../../../lib/salesTodos';
 import { STAGE_LABELS, EVENT_TYPE_LABELS, formattedProjectNumber, subPortalJobHeading } from '../../../lib/constants';
 import { appHref, jobHref } from '../../../lib/links';
 import { askConfirm, notify } from '../../../lib/dialogs';
+import { eventDetails, leadAddress } from '../../../lib/eventDetails';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MINI_DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -369,7 +370,7 @@ export default function JobCalendarPage() {
   // personal calendar.
   useEffect(() => {
     if (!session) return;
-    const load = () => supabase.from('opportunities').select('id, contact_name, project, bid_walk_scheduled_at')
+    const load = () => supabase.from('opportunities').select('*')
       .not('bid_walk_scheduled_at', 'is', null)
       .then(({ data }) => { if (data) setBidWalks(data); });
     load();
@@ -499,6 +500,33 @@ export default function JobCalendarPage() {
     if (approve) loadScheduleEvents();
   }
 
+  // The job or lead behind each event, for the name and address on its card.
+  const [linked, setLinked] = useState({ jobs: {}, leads: {} });
+  useEffect(() => {
+    if (!session) return undefined;
+    let stale = false;
+    const byId = async (table, columns, key) => {
+      const ids = [...new Set(scheduleEvents.map(ev => ev[key]).filter(Boolean))];
+      const found = {};
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supabase.from(table).select(columns).in('id', ids.slice(i, i + 100));
+        if (error) console.error(`Calendar ${table} lookup failed:`, error.message);
+        (data || []).forEach(row => { found[row.id] = row; });
+      }
+      return found;
+    };
+    Promise.all([
+      byId('jobs', '*', 'job_id'),
+      byId('opportunities', '*', 'opportunity_id'),
+    ]).then(([jobRows, leadRows]) => { if (!stale) setLinked({ jobs: jobRows, leads: leadRows }); });
+    return () => { stale = true; };
+  }, [session, scheduleEvents]);
+
+  function detailsFor(ev) {
+    if (ev._todo || ev._blackout) return { heading: ev.description || evLabel(ev), address: '', note: '' };
+    return eventDetails(ev, linked.jobs[ev.job_id], linked.leads[ev.opportunity_id]);
+  }
+
   const weeks = useMemo(() => buildWeeks(monthDate), [monthDate]);
 
   // Personal calendar events (Google/Microsoft) synced in via
@@ -557,7 +585,7 @@ export default function JobCalendarPage() {
         key: `ev-${ev.id}`,
         sortMinutes: ev.event_time ? h * 60 + (m || 0) : -1,
         time: ev.event_time ? formatEventTime(ev.event_time) : null,
-        title: ev._todo ? `${todoMark(ev)} ${ev.description}` : (ev.description || evLabel(ev)),
+        title: ev._todo ? `${todoMark(ev)} ${ev.description}` : detailsFor(ev).heading,
         dotClass: ev._todo ? 'dot-todo' : ev._blackout ? 'dot-blackout' : 'dot-event',
         onClick: () => setPreviewEvent(ev),
       });
@@ -569,7 +597,7 @@ export default function JobCalendarPage() {
           key: `bw-${b.id}`,
           sortMinutes: at.getHours() * 60 + at.getMinutes(),
           time: at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-          title: `Bid walk — ${b.contact_name || 'Lead'}`,
+          title: `Bid walk - ${b.contact_name || 'Lead'}`,
           dotClass: 'dot-bidwalk',
           onClick: null,
         });
@@ -667,20 +695,26 @@ export default function JobCalendarPage() {
           {sameDay(date, today) && <span className="badge" style={{ background: 'var(--accent)', color: '#fff' }}>Today</span>}
         </div>
         {isEmpty && <div className="empty-state">Nothing scheduled.</div>}
-        {eventsToday.map(ev => (
-          <div key={ev.id} className="job-row" onClick={() => setPreviewEvent(ev)}>
-            <div className="job-main">
-              <span className="job-number">{ev._todo ? todoMark(ev) : '📌'} {formatEventTime(ev.event_time)}</span>
-              <span className="job-customer" style={ev._todo && ev.todo.completed_at ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{ev.description || evLabel(ev)}</span>
+        {eventsToday.map(ev => {
+          const { heading, address, note } = detailsFor(ev);
+          return (
+            <div key={ev.id} className="job-row" onClick={() => setPreviewEvent(ev)}>
+              <div className="job-main">
+                <span className="job-number">{ev._todo ? todoMark(ev) : '📌'} {formatEventTime(ev.event_time)}</span>
+                <span className="job-customer" style={ev._todo && ev.todo.completed_at ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{heading}</span>
+                {address && <span className="job-address">{address}</span>}
+                {note && <span className="job-address">{note}</span>}
+              </div>
+              <span className="badge">{evLabel(ev)}</span>
             </div>
-            <span className="badge">{evLabel(ev)}</span>
-          </div>
-        ))}
+          );
+        })}
         {walksToday.map(b => (
           <div key={b.id} className="job-row" style={{ cursor: 'default' }}>
             <div className="job-main">
               <span className="job-number">🔨 {new Date(b.bid_walk_scheduled_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
-              <span className="job-customer">Bid walk — {b.contact_name || 'Lead'}</span>
+              <span className="job-customer">Bid walk - {b.contact_name || 'Lead'}</span>
+              {leadAddress(b) && <span className="job-address">{leadAddress(b)}</span>}
               {b.project && <span className="job-address">{b.project}</span>}
             </div>
           </div>
@@ -808,9 +842,9 @@ export default function JobCalendarPage() {
                               key={ev.id}
                               className="tg-allday-stack-item"
                               onClick={e => { e.stopPropagation(); setPreviewEvent(ev); }}
-                              title={ev.description || evLabel(ev)}
+                              title={[detailsFor(ev).heading, detailsFor(ev).address].filter(Boolean).join('\n')}
                             >
-                              {ev._blackout ? '' : '📌 '}{ev.description || evLabel(ev)}
+                              {ev._blackout ? '' : '📌 '}{detailsFor(ev).heading}
                             </div>
                           ))}
                         </div>
@@ -843,11 +877,13 @@ export default function JobCalendarPage() {
                     <div
                       key={`ev-${ev.id}`}
                       className={`tg-event tg-event-schedule${ev._todo ? ' tg-event-todo' : ''}${ev._todo && ev.todo.completed_at ? ' tg-event-done' : ''}`}
-                      style={{ top: topPxForTimeStr(ev.event_time), height: 40 }}
+                      style={{ top: topPxForTimeStr(ev.event_time), height: detailsFor(ev).address ? 54 : 40 }}
+                      title={[detailsFor(ev).heading, detailsFor(ev).address].filter(Boolean).join('\n')}
                       onClick={() => setPreviewEvent(ev)}
                     >
-                      <span className="tg-event-title">{ev._todo ? todoMark(ev) : '📌'} {ev.description || evLabel(ev)}</span>
+                      <span className="tg-event-title">{ev._todo ? todoMark(ev) : '📌'} {detailsFor(ev).heading}</span>
                       <span className="tg-event-time">{formatEventTime(ev.event_time)}</span>
+                      {detailsFor(ev).address && <span className="tg-event-time">{detailsFor(ev).address}</span>}
                     </div>
                   ))}
 
@@ -857,7 +893,7 @@ export default function JobCalendarPage() {
                       className="tg-event tg-event-bidwalk"
                       style={{ top: topPxForTime(new Date(b.bid_walk_scheduled_at)), height: 40 }}
                     >
-                      <span className="tg-event-title">🔨 Bid walk — {b.contact_name || 'Lead'}</span>
+                      <span className="tg-event-title">🔨 Bid walk - {b.contact_name || 'Lead'}</span>
                       <span className="tg-event-time">{new Date(b.bid_walk_scheduled_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
                     </div>
                   ))}
@@ -1180,11 +1216,15 @@ export default function JobCalendarPage() {
         {previewEvent && (
           <div>
             <span className="badge">{evLabel(previewEvent)}</span>
-            <h3 style={{ margin: '8px 0 4px' }}>{previewEvent.description || evLabel(previewEvent)}</h3>
+            <h3 style={{ margin: '8px 0 4px' }}>{detailsFor(previewEvent).heading}</h3>
+            {detailsFor(previewEvent).address && <div style={{ fontSize: 13, marginBottom: 4 }}>{detailsFor(previewEvent).address}</div>}
             <div style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>
               {parseDateOnly(previewEvent.event_date).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
               {previewEvent._blackout ? ' · all day' : ` · ${formatEventTime(previewEvent.event_time)}`}
             </div>
+            {detailsFor(previewEvent).note && (
+              <div style={{ fontSize: 12.5, marginTop: 8, whiteSpace: 'pre-wrap' }}>{detailsFor(previewEvent).note}</div>
+            )}
             {previewEvent._todo && previewEvent.todo.property_name && (
               <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 8 }}>At: {previewEvent.todo.property_name}</div>
             )}
@@ -1210,9 +1250,12 @@ export default function JobCalendarPage() {
               ) : previewEvent._blackout ? (
                 <Link className="btn btn-sm" href={jobHref(previewEvent.job_id, 'schedule')}>Review on the job</Link>
               ) : (
+                <>
+                {previewEvent.job_id && <Link className="btn btn-primary btn-sm" href={jobHref(previewEvent.job_id, 'schedule')}>View job</Link>}
                 <button className="btn btn-sm btn-danger" disabled={deletingEvent} onClick={() => deleteScheduleEvent(previewEvent.id)}>
                   {deletingEvent ? 'Deleting…' : 'Delete'}
                 </button>
+                </>
               )}
             </div>
           </div>
