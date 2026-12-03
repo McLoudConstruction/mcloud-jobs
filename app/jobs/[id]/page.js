@@ -578,7 +578,7 @@ export default function JobDetailPage() {
   }
 
   async function deleteJob() {
-    if (!(await askConfirm('Permanently delete this job? This cannot be undone.'))) return;
+    if (!(await askConfirm('Permanently delete this job and everything scheduled on it? This cannot be undone.'))) return;
     const { error } = await supabase.from('jobs').delete().eq('id', id);
     if (error) {
       setFlash(`Delete failed: ${error.message}`);
