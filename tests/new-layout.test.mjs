@@ -94,7 +94,7 @@ test('questions come first, holds quiet everything until their date', () => {
   assert.equal(key(job(), { hold: { reason: 'Money', follow_up_on: today } }), 'hold');
 });
 
-test('Not now moves to the next step until tomorrow', () => {
+test('a step put off shows the next one until its day', () => {
   const j = job({ stage: 'inspected' });
   const facts = { price: 5, questions: 1 };
   const off = [{ job_id: 'j', rule_key: 'question', until: '2026-12-11' }];

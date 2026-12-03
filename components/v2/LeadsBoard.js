@@ -2,13 +2,12 @@
 // Every lead in one place: people who are not a job yet, jobs still at the lead
 // stage, and who to follow up with.
 import { useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useRequireAuth } from '../../lib/useAuth';
 import { useStaffAuth } from '../../lib/staffAuthContext';
 import { canAccessPath } from '../../lib/permissions';
 import { useBoard } from '../../lib/useBoard';
 import { filterRows, sortRows } from '../../lib/jobBoard';
-import { appHref } from '../../lib/links';
 import AppShell from '../AppShell';
 import { useLeadDesk } from '../leads/useLeadDesk';
 import LeadsSection, { LeadFollowUps } from '../leads/LeadsSection';
@@ -17,7 +16,6 @@ import JobRows from './JobRows';
 
 export default function LeadsBoard() {
   const { session, loading } = useRequireAuth();
-  const router = useRouter();
   const { data, rows, error, reload, today } = useBoard(session);
   const [search, setSearch] = useState('');
   const [routeOpen, setRouteOpen] = useState(false);
@@ -50,7 +48,6 @@ export default function LeadsBoard() {
           </div>
           <div className="v2-chips">
             {canManage && <button type="button" className="v2-btn" onClick={() => setRouteOpen(true)}>Sales route</button>}
-            <button type="button" className="v2-btn" onClick={() => router.push(appHref('newJob'))}>New job</button>
             {canManage && <button type="button" className="v2-btn v2-primary" onClick={desk.create}>New lead</button>}
           </div>
         </div>

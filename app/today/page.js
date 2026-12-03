@@ -14,6 +14,10 @@ import SectionHead from '../../components/v2/SectionHead';
 import { useBoard } from '../../lib/useBoard';
 import { needsYou } from '../../lib/nextUp';
 import { leadRows } from '../../lib/jobBoard';
+import LaterButton from '../../components/v2/LaterButton';
+import { dueInquiries, putOffInquiries, dayLabel } from '../../lib/later';
+import { unsnooze } from '../../lib/jobBoardData';
+import { notify } from '../../lib/dialogs';
 import { todayLede, plural } from '../../lib/ledes';
 import { appHref, jobHref } from '../../lib/links';
 import { eventDetails } from '../../lib/eventDetails';
@@ -81,7 +85,7 @@ export default function TodayPage() {
   const jobsById = new Map((data?.jobs || []).map(j => [j.id, j]));
   const builder = !!data?.settings?.feature_estimate_builder;
   // Chat and website leads that nobody has contacted yet.
-  const leads = leadRows(data?.opportunities).filter(o => o.stage === 'prospecting' && (Date.now() - Date.parse(o.created_at)) < 30 * 86400000)
+  const leads = dueInquiries(leadRows(data?.opportunities), today)
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const needs = rows ? needsYou(rows) : [];
   const list = [
@@ -89,6 +93,22 @@ export default function TodayPage() {
     ...leads.map(lead => ({ lead })),
     ...needs.filter(r => r.step.urgency < 90).map(r => ({ row: r })),
   ];
+  // Everything put off, soonest first.
+  const putOff = [
+    ...(rows || []).flatMap(row => row.later.map(l => ({
+      id: `${row.id}-${l.key}`, until: l.until, text: l.step.sentence, who: row.job.customer_name || 'Open job', href: jobHref(row.id),
+      back: () => unsnooze(row.id, l.key),
+    }))),
+    ...putOffInquiries(leadRows(data?.opportunities), today).map(o => ({
+      id: o.id, until: o.snoozed_until, text: `${o.contact_name || o.company || 'Someone'} asked about ${o.project || 'a project'}.`, who: 'Open lead', href: appHref('leads', { lead: o.id }),
+      back: () => putOffLead(o.id, null),
+    })),
+  ].sort((a, b) => a.until.localeCompare(b.until));
+  async function putOffLead(id, until) {
+    const { error: failed } = await supabase.from('opportunities').update({ snoozed_until: until }).eq('id', id);
+    if (failed) throw new Error(failed.message);
+    reload();
+  }
   const openInvoices = (data?.invoices || []).filter(i => i.status === 'sent').reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
   const waiting = (rows || []).filter(r => r.view === 'waiting');
   const waitingValue = waiting.reduce((sum, r) => sum + r.value, 0);
@@ -112,7 +132,10 @@ export default function TodayPage() {
             <p>{lead.contact_name || lead.company || 'Someone'} asked about {lead.project || 'a project'}.</p>
             <small>{[lead.source && `From ${lead.source}`, lead.created_at && new Date(lead.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</small>
           </div>
-          <div className="lt-actions"><Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href={appHref('leads', { lead: lead.id })}>Open lead</Link></div>
+          <div className="lt-actions">
+            <Link className={`v2-btn ${index === 0 ? 'v2-primary' : ''}`} href={appHref('leads', { lead: lead.id })}>Open lead</Link>
+            <LaterButton today={today} what={`${lead.contact_name || lead.company || 'Someone'} asked about ${lead.project || 'a project'}.`} onPick={until => putOffLead(lead.id, until)} failed="Make sure migration 214 has been run." />
+          </div>
         </li>
       );
     }
@@ -172,6 +195,20 @@ export default function TodayPage() {
                 {rows && !list.length && <div className="lt-empty">Nothing is waiting on you.</div>}
                 <ol className="lt-needs">{list.slice(0, all ? list.length : SHOWN).map(need)}</ol>
                 {list.length > SHOWN && <button type="button" className="lt-text" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show ${list.length - SHOWN} more`}</button>}
+                {putOff.length > 0 && (
+                  <details style={{ marginTop: 18 }}>
+                    <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14, padding: '8px 0' }}>Coming back later ({putOff.length})</summary>
+                    {putOff.map(item => (
+                      <div key={item.id} style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderTop: '1px solid var(--line)' }}>
+                        <div style={{ minWidth: 0, fontSize: 13.5 }}>
+                          <b>{dayLabel(item.until)}</b> {item.text}
+                          <div><Link href={item.href} style={{ fontSize: 12.5, color: 'var(--ink-soft)', textDecoration: 'underline' }}>{item.who}</Link></div>
+                        </div>
+                        <button type="button" className="v2-link" style={{ flex: '0 0 auto' }} onClick={() => item.back().then(reload).catch(err => notify(`Not brought back: ${err.message}`))}>Bring back</button>
+                      </div>
+                    ))}
+                  </details>
+                )}
               </>
             )}
           </section>

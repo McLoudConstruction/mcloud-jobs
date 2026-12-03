@@ -3,7 +3,7 @@
 // the next step on each row. Leads have their own page.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../AppShell';
 import JobsMap from './JobsMap';
@@ -17,7 +17,6 @@ const BOARD_VIEWS = ['estimating', 'waiting', 'approved', 'progress', 'closing']
 
 export default function JobsBoard() {
   const { session, loading } = useRequireAuth();
-  const router = useRouter();
   const { data, rows, error, reload, today } = useBoard(session);
   const [view, setView] = useState('all');
   const [layout, setLayout] = useState('list');
@@ -51,9 +50,9 @@ export default function JobsBoard() {
   const shown = rows ? sortRows(filterRows(rows, view, search)) : [];
   const total = shown.reduce((sum, r) => sum + r.value, 0);
   const heading = VIEWS.find(v => v.key === view).label;
-  // The row shows the open stages that have something in them. Finished, held,
-  // lost and empty stages are under More.
-  const showInRow = v => v.key === 'all' || v.key === view || (!['completed', 'hold', 'lost'].includes(v.key) && counts[v.key] > 0);
+  // The row shows the stages that have something in them, finished ones too.
+  // Held, lost and empty stages are under More.
+  const showInRow = v => v.key === 'all' || v.key === view || (!['hold', 'lost'].includes(v.key) && counts[v.key] > 0);
   const inRow = VIEWS.filter(showInRow);
   const inMore = VIEWS.filter(v => !showInRow(v));
 
@@ -69,7 +68,6 @@ export default function JobsBoard() {
             <button type="button" className={`v2-chip ${layout === 'list' ? 'active' : ''}`} aria-pressed={layout === 'list'} onClick={() => pick('list')}>List</button>
             <button type="button" className={`v2-chip ${layout === 'board' ? 'active' : ''}`} aria-pressed={layout === 'board'} onClick={() => pick('board')}>Board</button>
             <button type="button" className={`v2-chip ${layout === 'map' ? 'active' : ''}`} aria-pressed={layout === 'map'} onClick={() => pick('map')}>Map</button>
-            <button type="button" className="v2-btn v2-primary" onClick={() => router.push(appHref('newJob'))}>New job</button>
           </div>
         </div>
 
