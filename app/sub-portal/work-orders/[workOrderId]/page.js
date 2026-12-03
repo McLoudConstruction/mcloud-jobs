@@ -123,10 +123,10 @@ function SubPortalWorkOrderPage() {
             </div>
           )}
 
-          {wo.description && (
+          {(wo.description || wo.sub_notes) && (
             <div className="dash-section">
-              <h3>Additional Details</h3>
-              <p style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{wo.description}</p>
+              <h3>{wo.description || 'Notes'}</h3>
+              <p style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{wo.sub_notes}</p>
             </div>
           )}
 

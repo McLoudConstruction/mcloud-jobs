@@ -156,6 +156,13 @@ export default function WorkOrderDocumentPage() {
               <span>Project #{job.project_number}</span>
             </div>
 
+            {wo.description && (
+              <div className="section">
+                <h3>Work order</h3>
+                <p>{wo.description}</p>
+              </div>
+            )}
+
             {scopeItems.length > 0 && (
               <div className="section">
                 <h3>Scope of work</h3>
@@ -165,10 +172,10 @@ export default function WorkOrderDocumentPage() {
               </div>
             )}
 
-            {wo.description && (
+            {wo.sub_notes && (
               <div className="section clause">
-                <h3>Additional details</h3>
-                <p>{wo.description}</p>
+                <h3>Notes</h3>
+                <p style={{ whiteSpace: 'pre-wrap' }}>{wo.sub_notes}</p>
               </div>
             )}
 

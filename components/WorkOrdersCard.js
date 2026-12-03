@@ -17,7 +17,14 @@ function formatAction(a) {
   return `${qty}${unit} — ${a.description}`;
 }
 
-const EMPTY_FORM = { company_id: '', trade: '', description: '', amount: '' };
+const EMPTY_FORM = { company_id: '', trade: '', description: '', sub_notes: '', amount: '' };
+
+// Suggested title until someone types their own.
+function suggestTitle(trade, address) {
+  const street = String(address || '').split(',')[0].trim();
+  const work = trade && trade !== 'Other' ? trade : 'Work';
+  return street ? `${work} at ${street}` : trade && trade !== 'Other' ? `${trade} work` : '';
+}
 
 export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress, autoOpen }) {
   const [workOrders, setWorkOrders] = useState([]);
@@ -28,6 +35,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
   useEffect(() => { if (autoOpen) setShowForm(true); }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedScope, setSelectedScope] = useState([]);
+  const [titleEdited, setTitleEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [invoicingId, setInvoicingId] = useState(null);
@@ -119,6 +127,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
 
   const usingTradeActions = tradeActions.length > 0;
   const availableItems = usingTradeActions ? tradeActions.map(formatAction) : scopeItems;
+  const title = titleEdited ? form.description : suggestTitle(form.trade, projectAddress);
   const tradeOptions = [...new Set(tradeActions.map(a => a.trade).filter(Boolean)), 'Other'];
 
   // Selection is tracked by index, not by the item's text — two rows can
@@ -136,14 +145,15 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
 
   async function createWorkOrder(e) {
     e.preventDefault();
-    if (!form.description.trim() || !form.amount) return;
+    if (!title.trim() || !form.amount) return;
     setSaving(true);
     setSaveError('');
     const { error } = await supabase.from('work_orders').insert({
       job_id: jobId,
       company_id: form.company_id || null,
       trade: form.trade || null,
-      description: form.description,
+      description: title.trim(),
+      sub_notes: form.sub_notes.trim() || null,
       amount: Math.round(parseFloat(form.amount) * 100) / 100,
       status: 'draft',
       included_scope_items: selectedScope.map(i => availableItems[i]).filter(Boolean),
@@ -154,6 +164,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
       return;
     }
     setForm(EMPTY_FORM);
+    setTitleEdited(false);
     setSelectedScope([]);
     setShowForm(false);
     // Don't rely solely on the realtime subscription above to pick this
@@ -169,7 +180,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
     if (!gate.ok) return;
     const company = subcontractors.find(c => c.id === wo.company_id);
     const email = company?.contact_email
-      ? buildNewWorkOrderEmail({ companyName: company.company_name, description: wo.description, projectAddress })
+      ? buildNewWorkOrderEmail({ companyName: company.company_name, description: wo.description, notes: wo.sub_notes, projectAddress })
       : null;
     // Cancel on the preview leaves the work order as a draft.
     if (email && (await reviewBeforeSend({ jobId, to: company.contact_email, ...email, okLabel: 'Issue and send' })) === false) return;
@@ -300,8 +311,17 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
             </div>
           )}
 
-          <label style={{ marginTop: 8 }}>Additional details</label>
-          <textarea value={form.description} onChange={e => update('description', e.target.value)} rows={2} required />
+          <label style={{ marginTop: 8 }}>Work order title</label>
+          <input value={title} onChange={e => { setTitleEdited(true); update('description', e.target.value); }} placeholder="Plumbing: hall bathroom" required />
+          <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 4 }}>
+            Short name used in lists and job costs. The sub sees it, and so can the client once the work is accepted.
+          </div>
+
+          <label style={{ marginTop: 8 }}>Notes for the sub (optional)</label>
+          <textarea value={form.sub_notes} onChange={e => update('sub_notes', e.target.value)} rows={3} placeholder="Access and hours, start date or deadline, who supplies materials, exclusions, site conditions" />
+          <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 4 }}>
+            Goes to the sub in the email, portal and document. Leave out your markup and the client price.
+          </div>
           {saveError && <div style={{ fontSize: 12, color: '#a13f3f', marginTop: 6 }}>{saveError}</div>}
           <div className="section-actions">
             <button className="btn btn-primary btn-sm" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save as draft'}</button>
@@ -321,6 +341,7 @@ export default function WorkOrdersCard({ jobId, scopeItems = [], projectAddress,
                 <span style={{ color: 'var(--ink-soft)' }}> (invoiced {fmtMoney(wo.invoiced_amount)})</span>
               )}
               <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{wo.description}</div>
+              {wo.sub_notes && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 2, whiteSpace: 'pre-wrap' }}>Notes: {wo.sub_notes}</div>}
               {wo.status === 'declined' && (
                 <div style={{ fontSize: 11.5, color: '#a13f3f', marginTop: 2 }}>Declined{wo.decline_reason ? `: ${wo.decline_reason}` : ' (no reason given)'}</div>
               )}

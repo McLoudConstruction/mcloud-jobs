@@ -86,6 +86,7 @@ function WorkOrder() {
       <Link className="sb-back" href="/sub-portal/work-orders">‹ {t('workTitle')}</Link>
       <p className="pt-kicker">{t('workOrder')}{wo.trade ? ` · ${wo.trade}` : ''} · {t(`step_${step}`)}</p>
       <h1 className="sb-title">{jobName(job, t)}</h1>
+      {wo.description && <p><strong>{wo.description}</strong></p>}
       {job?.project_address && <p><a href={directionsUrl(job.project_address)} target="_blank" rel="noreferrer">{job.project_address}</a></p>}
       {admin && wo.amount != null && <p className="sb-amount">{fmtMoney(wo.amount)}</p>}
       {wo.status === 'declined' && <div className="pt-banner"><strong>{t('declinedNote')}</strong>{wo.decline_reason && <p className="sb-pre" style={{ margin: '4px 0 0' }}>{wo.decline_reason}</p>}</div>}
@@ -94,10 +95,10 @@ function WorkOrder() {
       {admin && wo.status !== 'declined' && <Section title={t('pathTitle')}><PathToPayment workOrder={wo} /></Section>}
       {wo.progress_open && <Section title={t('whereAt')}><Progress workOrder={wo} /></Section>}
 
-      {(scope.length > 0 || wo.description) && (
+      {(scope.length > 0 || wo.sub_notes) && (
         <Section title={t('scope')}>
           {scope.length > 0 && <ul className="sb-scope">{scope.map((s, i) => <li key={i}>{s}</li>)}</ul>}
-          {wo.description && <p className="sb-pre" style={{ marginTop: 10 }}>{wo.description}</p>}
+          {wo.sub_notes && <p className="sb-pre" style={{ marginTop: 10 }}>{wo.sub_notes}</p>}
         </Section>
       )}
 

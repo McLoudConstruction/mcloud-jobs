@@ -92,6 +92,7 @@ function CrewToday() {
           <h1 className="sb-title">{jobName(job, t)}</h1>
           {job?.project_address && <p>{job.project_address}</p>}
           <p className="sb-pre sb-muted">{wo.description}</p>
+          {wo.sub_notes && <p className="sb-pre">{wo.sub_notes}</p>}
           <div className="sb-actions">
             {job?.project_address && <a className="sb-btn primary big" href={directionsUrl(job.project_address)} target="_blank" rel="noreferrer">{t('directions')}</a>}
             <Link className="sb-btn big" href={`/sub-portal/messages?job=${wo.job_id}`}>{t('messageOffice')}{unread ? ` (${unread})` : ''}</Link>
