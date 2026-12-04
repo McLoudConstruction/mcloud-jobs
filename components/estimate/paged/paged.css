@@ -57,7 +57,7 @@
 .ep-sign-row .cp-sign { margin: 0; }
 .cx .ep-sign-row .cp-sign p { margin: 0; display: flex; flex-wrap: wrap; gap: 0 6px; }
 .ep-fill > .ep-two { flex: 1 1 0; min-height: 0; }
-.ep-week { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.ep-week { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .ep-fine { align-self: flex-start; }
 
 /* The price section: picks beside the money. */

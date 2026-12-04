@@ -181,7 +181,7 @@ export default function DrawsCard({ jobId, autoOpen }) {
             <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{STATUS_LABELS[d.status]}</div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <Link href={`/jobs/${jobId}/invoices/${d.id}`} className="btn btn-sm">View</Link>
+            <Link href={`/jobs/${jobId}/invoices/${d.id}`} className="btn btn-sm">View and add photos</Link>
             {d.status === 'not_sent' && canRework(d, payments) && <button className="btn btn-sm" onClick={() => setEditing({ id: d.id, description: d.description || '', amount: String(d.amount) })}>Edit</button>}
             {d.status === 'sent' && <button className="btn btn-sm" onClick={() => markPaid(d)}>Mark Paid</button>}
             <button className="btn btn-sm btn-danger" onClick={() => deleteDraw(d)}>Delete</button>

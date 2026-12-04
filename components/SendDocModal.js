@@ -8,7 +8,7 @@ import { authedFetch } from '../lib/aiFetch';
 import { jobGreeting } from '../lib/names';
 import { reviewBeforeSend } from '../lib/sendPreview';
 
-export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl, estimateLink, signOnce, signerEmail, clientContract }) {
+export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl, estimateLink, signOnce, signerEmail, clientContract, completion }) {
   const [email, setEmail] = useState(defaultEmail || '');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false); // locks both buttons after a successful send, for the life of this page visit
@@ -90,7 +90,7 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
         const { data: on, error } = await supabase.rpc('sign_once_enabled');
         holdPortal = !error && !!on && !clientContract;
       }
-      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url });
+      const { subject, html, text } = buildDocEmail({ customerName: jobGreeting(job, customerName), docType, url, completion: completion && { ...completion, attached: withAttachment } });
       const recipients = [email, ...notifyList].filter(Boolean).join(', ');
       // Nothing is changed until Send is pressed on the preview.
       const go = await reviewBeforeSend({ jobId, to: recipients, subject, html, note: withAttachment ? `With the PDF attached: ${pdfFilename}` : '' });
@@ -168,6 +168,12 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
         {otherSigner && (
           <p role="alert" style={{ fontSize: 12.5, color: '#a13f3f', margin: '10px 0 0' }}>
             The signing code goes to {signer}, not to this address. To change who signs, use the signer box under the estimate.
+          </p>
+        )}
+
+        {completion?.commercial && completion.photos > 0 && (
+          <p style={{ fontSize: 12.5, color: 'var(--ink-soft)', margin: '10px 0 0' }}>
+            Attach the PDF if the person paying may not sign in. The photos are printed in it.
           </p>
         )}
 

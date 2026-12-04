@@ -29,11 +29,11 @@ export default function InvoiceCard({ job, onSave, jobId }) {
   // existed always showed $0 billed here, ignoring every draw already
   // sent or paid.
   const [drawsBilled, setDrawsBilled] = useState(0);
-  const [completionInvoice, setCompletionInvoice] = useState(false);
+  const [completionInvoice, setCompletionInvoice] = useState(null);
   useEffect(() => {
     if (!jobId) return;
     supabase.from('invoices').select('id').eq('job_id', jobId).ilike('description', `%${COMPLETION_LABEL}%`).limit(1)
-      .then(({ data }) => setCompletionInvoice(!!data?.length));
+      .then(({ data }) => setCompletionInvoice(data?.[0]?.id || null));
   }, [jobId]);
   useEffect(() => {
     if (!jobId) return;
@@ -57,8 +57,10 @@ export default function InvoiceCard({ job, onSave, jobId }) {
     }
   }
 
+  const [saving, setSaving] = useState(false);
+
   function saveOnly() {
-    onSave({
+    return onSave({
       invoice_amount: amount ? roundMoney(String(amount).replace(/[^0-9.]/g, '')) : null,
       invoice_description: description || null,
       invoice_status: status,
@@ -66,9 +68,12 @@ export default function InvoiceCard({ job, onSave, jobId }) {
     });
   }
 
-  function generateInvoice() {
-    saveOnly();
-    router.push(`/jobs/${jobId}/invoice`);
+  // The invoice page reads what is saved, so the save has to finish first.
+  async function generateInvoice() {
+    setSaving(true);
+    const saved = await saveOnly();
+    setSaving(false);
+    if (saved !== false) router.push(`/jobs/${jobId}/invoice`);
   }
 
   const contractTotal = job.contract_price != null ? Number(job.contract_price) : null;
@@ -82,7 +87,7 @@ export default function InvoiceCard({ job, onSave, jobId }) {
     <div className="card">
       <h3>Invoice</h3>
       {completionInvoice && (
-        <div style={{ fontSize: 12.5, color: '#8a6d1d', marginBottom: 10 }}>This job bills once at completion. Send that invoice from Money, Invoices, so it is not billed twice.</div>
+        <div style={{ fontSize: 12.5, color: '#8a6d1d', marginBottom: 10 }}>This job bills once at completion. Send that invoice, not a second one here, so it is not billed twice.</div>
       )}
       <div className="two-col">
         <div>
@@ -108,7 +113,11 @@ export default function InvoiceCard({ job, onSave, jobId }) {
         </div>
       )}
       <div className="section-actions">
-        <button className="btn btn-primary btn-sm" onClick={generateInvoice}>Generate Invoice</button>
+        {completionInvoice && status === 'not_sent' ? (
+          <button className="btn btn-primary btn-sm" onClick={() => router.push(`/jobs/${jobId}/invoices/${completionInvoice}`)}>Open the completion invoice</button>
+        ) : (
+          <button className="btn btn-primary btn-sm" onClick={generateInvoice} disabled={saving}>{saving ? 'Saving…' : 'Generate Invoice'}</button>
+        )}
         <button className="btn btn-sm" onClick={saveOnly}>Save</button>
       </div>
     </div>

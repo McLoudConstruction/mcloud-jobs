@@ -2,6 +2,10 @@
 // One invoice: what is due, paying it, payment history and PDFs. Used for
 // draw invoices and for the single invoice kept on a job.
 import { useCallback, useEffect, useState } from 'react';
+import ProofEditor from './ProofEditor';
+import ProofView from './ProofView';
+import { loadProof } from '../../lib/invoiceProofData';
+import { paymentCall } from '../../lib/invoiceProof';
 import { supabase } from '../../lib/supabaseClient';
 import { readAppSettings } from '../../lib/appSettings';
 import { useDocumentAuth } from '../../lib/useDocumentAuth';
@@ -23,21 +27,23 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [justSent, setJustSent] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
 
   const load = useCallback(async () => {
-    const [job, money, invoices, payments, changes, settings] = await Promise.all([
+    const [job, money, invoices, payments, changes, settings, proof] = await Promise.all([
       supabase.from('jobs').select('*').eq('id', jobId).maybeSingle(),
       supabase.from('job_financials').select('contract_price, invoice_amount, invoice_status').eq('job_id', jobId).maybeSingle(),
       supabase.from('invoices').select('*').eq('job_id', jobId).order('created_at'),
       supabase.from('payments').select('*').eq('job_id', jobId),
       supabase.from('change_orders').select('*').eq('job_id', jobId),
       readAppSettings(supabase),
+      loadProof(jobId, invoiceId),
     ]);
     const invoice = invoiceId ? (invoices.data || []).find(i => i.id === invoiceId) : null;
     if (!job.data || (invoiceId && !invoice)) { setError('This invoice could not be found.'); return; }
     setRaw({
       job: { ...job.data, ...money.data }, invoice, invoices: invoices.data || [], payments: payments.data || [],
-      changeOrders: changes.data || [], contractPrice: money.data?.contract_price, settings: settings.data || {},
+      changeOrders: changes.data || [], contractPrice: money.data?.contract_price, settings: settings.data || {}, proof,
     });
   }, [jobId, invoiceId]);
 
@@ -89,6 +95,15 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
     }
   }
 
+  // A send or download must carry what is on screen, with nothing half saved.
+  async function ready() {
+    if (!(data.amount > 0)) { await notify('This invoice is $0.00. Enter the amount on the job and save it before sending.'); return false; }
+    if (unsaved) { await notify('Save the photos and completed work first.'); return false; }
+    if (raw.proof.error) { await notify(`The invoice photos did not load, so it is not ready: ${raw.proof.error}`); return false; }
+    return true;
+  }
+  const call = paymentCall(data, formatMoney);
+
   const receiptFor = id => buildReceipt({ job, payment: raw.payments.find(p => p.id === id), invoices: raw.invoices, settings: raw.settings });
 
   return (
@@ -97,8 +112,8 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
       back={<DocBackLink fallbackHref={isAdmin ? jobHref(jobId, invoiceId ? 'draws' : 'finalInvoice') : '/customerportal/invoices'} className="cx-btn cx-btn-small" />}
       actions={(
         <>
-          <button type="button" className="cx-btn cx-btn-small" onClick={() => downloadBillingPdf('invoice', data)}>Download PDF</button>
-          {isAdmin && <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={() => setModalOpen(true)}>{justSent ? 'Sent' : 'Send to Customer'}</button>}
+          <button type="button" className="cx-btn cx-btn-small" onClick={async () => { if (await ready()) downloadBillingPdf('invoice', data); }}>Download PDF</button>
+          {isAdmin && <button type="button" className="cx-btn cx-btn-small cx-btn-primary" onClick={async () => { if (await ready()) setModalOpen(true); }}>{justSent ? 'Sent' : 'Send to Customer'}</button>}
           {isAdmin && invoiceId && <button type="button" className="cx-btn cx-btn-small" onClick={syncQuickBooks} disabled={syncing}>{syncing ? 'Syncing…' : raw.invoice.qbo_invoice_id ? 'Re-sync QuickBooks' : 'Sync to QuickBooks'}</button>}
         </>
       )}
@@ -113,6 +128,7 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
         <p className="cx-kicker">{data.statusLabel}{data.status === 'paid' && data.paidLabel ? ` on ${data.paidLabel}` : ''}</p>
         <p className="cx-amount">{formatMoney(data.amountDue || data.amount)}</p>
         <p className="cx-muted">Dated {data.dateLabel}</p>
+        {call && <p><strong>{call}</strong></p>}
         {data.retainage && <p>{data.retainage.percent}% retainage{data.retainage.held ? ` (${formatMoney(data.retainage.held)} held)` : ''} applies to this invoice under your contract.</p>}
         {data.status === 'processing' && <div className="cx-notice" role="status">Your payment is on its way. Bank transfers take a few business days to clear. We email a receipt when it does.</div>}
         {data.status === 'paid' && <div className="cx-notice cx-notice-ok" role="status">This invoice has been paid. Thank you.</div>}
@@ -120,6 +136,12 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
           <div className="cx-pay cx-noprint"><PaymentFlow jobId={jobId} invoiceId={invoiceId} amountDue={data.amountDue} createdBy="customer" onSuccess={load} label={data.label} /></div>
         )}
       </section>
+
+      {data.proof && <ProofView proof={data.proof} />}
+      {isAdmin && raw.proof.error && <p className="cx-notice cx-notice-warn cx-noprint" role="alert">Invoice photos did not load: {raw.proof.error}</p>}
+      {isAdmin && raw.proof.available && !raw.proof.error && (
+        <ProofEditor key={raw.invoice?.id || 'single'} jobId={jobId} invoiceId={invoiceId} row={raw.proof.row} commercial={data.commercial} onSaved={load} onDirty={setUnsaved} />
+      )}
 
       {data.schedule.length > 0 && (
         <section className="cx-section">
@@ -170,6 +192,7 @@ export default function InvoicePage({ jobId, invoiceId = null }) {
           buildAttachment={() => billingPdfBase64('invoice', data)}
           defaultEmail={data.client.email}
           onSendSuccess={markSent}
+          completion={data.proof?.completed ? { label: data.label, amount: data.amountDue || data.amount, due: data.status !== 'paid' && data.status !== 'processing', commercial: data.commercial, photos: data.proof.photos.length } : null}
         />
       )}
     </Shell>

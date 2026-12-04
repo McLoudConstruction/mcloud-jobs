@@ -131,7 +131,7 @@
 
 /* Relative weeks. */
 .cp-weeks { list-style: none; margin: 8px 0 0; padding: 0; }
-.cp-weeks li { display: grid; grid-template-columns: 80px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.cp-weeks li { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .cp-wk { font: 500 13px/1.7 'McL Mono', monospace; color: var(--muted); }
 
 .cp-next-body { margin-top: 14px; max-width: 640px; }
@@ -173,7 +173,7 @@
   .cx-letter:has(.cp-dock) .cx-foot { padding-bottom: 128px; }
   .cp-go, .cx a.cp-go { padding: 0 16px; font-size: 15px; }
   .cp-work-media { margin-left: 0; }
-  .cp-weeks li { grid-template-columns: 64px 1fr; }
+  .cp-weeks li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 
 /* The staff app's global styles (labels, and the contact popup's .cp- classes)

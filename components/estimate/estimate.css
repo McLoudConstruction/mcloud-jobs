@@ -188,3 +188,21 @@ details[open] > summary .cx-caret { transform: rotate(225deg); }
 .cp-scope .cp-desc em { font-style: normal; opacity: 0.75; }
 .cp-offer { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed currentColor; border-radius: 8px; font-weight: 600; }
 .cp-saved .cp-mono { font-weight: 700; }
+
+/* Photos and completed work on invoices. */
+.cx .cx-proof-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cx-proof-photos { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.cx-proof-photos img, .cx-proof-pick img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+.cx-proof-photos span { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+.cx-proof-edit { border: 2px dashed var(--tan); }
+.cx label.cx-proof-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; }
+.cx .cx-proof-check input { width: 20px; height: 20px; margin: 0; }
+.cx label.cx-proof-field { display: block; margin: 10px 0; }
+.cx .cx-proof-field span { display: block; font-size: 13px; margin-bottom: 4px; }
+.cx .cx-proof-field input, .cx .cx-proof-field textarea { width: 100%; box-sizing: border-box; font: 16px/1.4 'McL Body', system-ui, sans-serif; padding: 10px; border: 1px solid var(--line); border-radius: 6px; margin: 0; }
+.cx .cx-proof-field input { max-width: 220px; }
+.cx-proof-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.cx-proof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.cx-proof-pick { position: relative; padding: 0; border: 3px solid transparent; border-radius: 9px; background: none; cursor: pointer; }
+.cx-proof-pick.is-on { border-color: var(--tan-dark); }
+.cx-proof-pick b { position: absolute; top: 4px; right: 4px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--tan-dark); color: #fff; font-size: 13px; line-height: 24px; }
