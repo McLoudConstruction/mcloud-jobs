@@ -46,7 +46,7 @@ export default function JobsBoard() {
     try { window.localStorage.setItem('mc-jobs-layout', next); } catch { /* private window */ }
   }
 
-  const builder = !!data?.settings?.feature_estimate_builder;
+  const builder = true;
   const counts = rows ? viewCounts(rows) : {};
   const shown = rows ? sortRows(filterRows(rows, view, search)) : [];
   const total = shown.reduce((sum, r) => sum + r.value, 0);

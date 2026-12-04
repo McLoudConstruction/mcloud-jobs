@@ -9,12 +9,13 @@ import EstimateSetupCard from '../EstimateSetupCard';
 import EstimateSendStatus from '../EstimateSendStatus';
 import CompareCard from './CompareCard';
 import GcChecklist from './GcChecklist';
+import GcPercent, { gcDefaults } from './GcPercent';
 import { wordingFromBook } from '../../lib/kitCosts';
 import OutsideTracking from '../OutsideTracking';
 import { compareChoices } from '../../lib/choiceCompare';
 import { authedFetch } from '../../lib/aiFetch';
 import { supabase } from '../../lib/supabaseClient';
-import { jobHref, settingsHref } from '../../lib/links';
+import { jobHref } from '../../lib/links';
 import { askConfirm, askText, notify } from '../../lib/dialogs';
 import { createSaver } from '../../lib/autosave';
 import { targetPrice, priceFollows, priceToSave } from '../../lib/estimatePrice';
@@ -113,7 +114,7 @@ export default function EstimateBuilder({ jobId }) {
   function savePrice(next, target, calc, { force = false } = {}) {
     const rules = editRules(next.job);
     // The checklist sets the general conditions price itself.
-    if (rules.locked || (target.kind === 'general' && next.gc?.length)) return next;
+    if (rules.locked || (target.kind === 'general' && (next.gc?.length || target.row.gc_config))) return next;
     const table = SOURCE_TABLE[target.kind];
     const writeCost = { projected_cost: Math.round(calc.cost * 100) / 100 };
     // A part with a blank cost is not priced from what is there so far.
@@ -187,10 +188,6 @@ export default function EstimateBuilder({ jobId }) {
   if (!data) return wrap(<div className="empty-state">Loading…</div>);
   const { job, settings } = data;
   const back = <Breadcrumb href={jobHref(jobId, 'cost')} label={job.customer_name || 'Job'} />;
-  if (!settings.feature_estimate_builder) {
-    return wrap(<>{back}<div className="card">The one screen estimate is switched off. An owner can turn it on in <Link href={settingsHref('Automation')}>Settings</Link>.</div></>);
-  }
-
   const rules = editRules(job);
   const targets = targetsOf(data);
   const target = targets.find(t => t.key === activeKey) || targets[0];
@@ -215,8 +212,17 @@ export default function EstimateBuilder({ jobId }) {
   const byChoice = gcByChoice(data.choices);
   const gcRow = byChoice ? data.gc?.find(r => r.choice_id === recommended?.id) : null;
   const bought = targets.filter(t => (t.kind === 'choice' ? t.id === recommended?.id : t.kind === 'option' ? t.row.included : t.kind === 'general' ? summary.generalConditionsApplies : true));
-  const costOf = t => (t.kind === 'general' && byChoice ? Number(gcRow?.cost) || 0 : calculate(data, t).cost);
+  // Percentage general conditions: the same share of the picked costs, plus the flat items.
+  const rule = general?.row.gc_config || null;
+  const workCost = bought.filter(t => t.kind !== 'general').reduce((s, t) => s + calculate(data, t).cost, 0);
+  const ruleCost = rule && summary.generalConditionsApplies
+    ? Math.round(workCost * Number(rule.percent)) / 100 + (Number(data.gc?.find(r => r.method === 'percent')?.cost) || 0) : 0;
+  const costOf = t => (t.kind === 'general' && rule ? ruleCost : t.kind === 'general' && byChoice ? Number(gcRow?.cost) || 0 : calculate(data, t).cost);
   const cost = bought.reduce((s, t) => s + costOf(t), 0);
+  // The new method applies once migration 220 has been run. A work day checklist
+  // already on an estimate stays until it is switched.
+  const oldChecklist = !rule && (data.gc || []).length > 0;
+  const percentCard = !!data.gcItems && !oldChecklist;
   const profit = summary.total - cost;
   const margin = summary.total > 0 ? (profit / summary.total) * 100 : null;
   const status = marginStatus(margin, Number(defaults.companyMarginPercent));
@@ -238,7 +244,7 @@ export default function EstimateBuilder({ jobId }) {
   const chip = t => (
     <button key={t.key} type="button" role="tab" aria-selected={t.key === target.key} className={`eb-chip ${t.key === target.key ? 'active' : ''}`} onClick={() => setActiveKey(t.key)}>
       <span>{t.label}</span>
-      <small>{t.kind === 'general' && byChoice ? 'By Choice' : Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
+      <small>{t.kind === 'general' && byChoice ? 'By Choice' : t.kind === 'general' && t.row.gc_config ? money(summary.generalConditions) : Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
     </button>
   );
 
@@ -326,13 +332,19 @@ export default function EstimateBuilder({ jobId }) {
     setActiveKey(`option:${row.id}`);
   });
   const addGeneral = () => structural(async () => {
+    if (data.gcItems) {
+      await db.saveGcPercent(jobId, gcDefaults(data, defaults.companyMarginPercent));
+      const made = (await db.loadBuilder(jobId)).groups.find(g => g.is_general_conditions);
+      if (made) setActiveKey(`general:${made.id}`);
+      return;
+    }
     const row = await db.createGroup(jobId, { label: 'General conditions', is_general_conditions: true, sort_order: 999 });
     setActiveKey(`general:${row.id}`);
   });
   const removeTarget = () => structural(async () => {
     if (!(await askConfirm(`Delete "${target.label}" with its scope and costs?`))) return;
     for (const i of items) saver.drop(`job_estimate_items|${i.id}`);
-    if (target.kind === 'general' && data.gc?.length) await db.clearGc(jobId);
+    if (target.kind === 'general' && (data.gc?.length || target.row.gc_config)) await db.clearGc(jobId);
     await db.removeRecord(SOURCE_TABLE[target.kind], target.id);
     saver.drop(`${SOURCE_TABLE[target.kind]}|${target.id}`);
     setActiveKey(null);
@@ -373,15 +385,27 @@ export default function EstimateBuilder({ jobId }) {
             <div className="eb-chips" role="tablist" aria-label="Options">
               {options.map(chip)}
               {!rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addOption} disabled={busy}>+ Option</button>}
-              {general ? chip(general) : !rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addGeneral} disabled={busy}>+ General conditions</button>}
+              {general ? chip(general) : !rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addGeneral} disabled={busy}>+ General Conditions</button>}
             </div>
           </div>
 
-          {target.kind === 'general' && data.gc !== null && (
+          {target.kind === 'general' && percentCard && (
+            <GcPercent key={`${target.id}|${data.gc?.[0]?.updated_at || 'new'}`} data={data} jobId={jobId} general={target} subtotal={summary.base + summary.optionsTotal}
+              companyMargin={defaults.companyMarginPercent} rules={rules} busy={busy} run={structural} onRemove={removeTarget} />
+          )}
+          {target.kind === 'general' && oldChecklist && data.gcItems && !rules.locked && (
+            <div className="eb-banner">This estimate uses the work day checklist.
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => structural(async () => {
+                if (!(await askConfirm('Switch to the percentage method? The work day checklist and its price are replaced.'))) return;
+                await db.saveGcPercent(jobId, gcDefaults(data, defaults.companyMarginPercent));
+              })}>Switch to percentage</button>
+            </div>
+          )}
+          {target.kind === 'general' && !percentCard && data.gc !== null && (
             <GcChecklist data={data} jobId={jobId} general={target} choices={choices} rules={rules} companyMargin={defaults.companyMarginPercent}
               busy={busy} run={structural} />
           )}
-          {!(target.kind === 'general' && data.gc?.length) && <div className="card" key={target.key}>
+          {!(target.kind === 'general' && (percentCard || data.gc?.length)) && <div className="card" key={target.key}>
             <div className="eb-title">
               {target.kind === 'base' || target.kind === 'general' ? <h3>{target.label}</h3> : (
                 <input className="eb-name" aria-label="Name" value={target.row.label || ''} disabled={rules.locked}
@@ -483,7 +507,7 @@ export default function EstimateBuilder({ jobId }) {
               </div>
             )}
           </div>}
-          {target.kind === 'general' && data.gc?.length > 0 && !rules.locked && (
+          {target.kind === 'general' && !percentCard && data.gc?.length > 0 && !rules.locked && (
             <div className="eb-actions"><button type="button" className="btn btn-sm" onClick={removeTarget} disabled={busy}>Delete general conditions</button></div>
           )}
         </div>

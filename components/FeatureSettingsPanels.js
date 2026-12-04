@@ -442,21 +442,15 @@ function SubPortalLayoutSettings() {
   );
 }
 
-const BUILDER_FIELDS = ['feature_estimate_builder'];
+const GC_FIELDS = ['gc_percent', 'gc_minimum'];
 
 function EstimateBuilderSettings() {
-  const s = useSection(BUILDER_FIELDS);
+  const s = useSection(GC_FIELDS);
   const v = s.values || {};
   return (
-    <SectionShell
-      title="One screen estimate"
-      intro="Scope, costs and price on one screen that saves as you type. Turning it on adds a button on each job's Sell pages. The current Scope, Cost and Pricing pages stay. While it is on, a blank margin or sales tax uses the company defaults from the price book."
-      section={s}
-    >
-      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, cursor: 'pointer' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={!!v.feature_estimate_builder} onChange={e => s.set('feature_estimate_builder', e.target.checked)} />
-        Use the one screen estimate
-      </label>
+    <SectionShell title="General Conditions" intro="Each new estimate starts with these. Both can be changed on the estimate." section={s}>
+      <label>Percent of picked work<input inputMode="decimal" value={v.gc_percent ?? ''} onChange={e => s.set('gc_percent', e.target.value.replace(/[^\d.]/g, ''))} /></label>
+      <label>Minimum for the percentage, in dollars<input inputMode="decimal" value={v.gc_minimum ?? ''} onChange={e => s.set('gc_minimum', e.target.value.replace(/[^\d.]/g, ''))} /></label>
     </SectionShell>
   );
 }

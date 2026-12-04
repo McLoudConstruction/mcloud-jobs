@@ -864,8 +864,8 @@ export default function JobDetailPage() {
             and Pricing without hunting for it. */}
         {tab === 'Sell' && ['scope', 'cost', 'pricing'].includes(section) && (
           <div className="tab-sections-actions" style={{ marginBottom: 18 }}>
-            <Link href={`/jobs/${id}/proposal`} className="btn btn-primary btn-sm">Generate Estimate Document →</Link>
-            {estimateBuilder.on && <Link href={`/jobs/${id}/estimate-builder`} className="btn btn-sm">One screen estimate</Link>}
+            <Link href={`/jobs/${id}/estimate-builder`} className="btn btn-primary btn-sm">Open Estimate →</Link>
+            <Link href={`/jobs/${id}/proposal`} className="btn btn-sm">Generate Estimate Document</Link>
             {(job.proposal_sent_at || hasClientContract(job)) && (
               <Link href={contractPathFor(job)} className="btn btn-sm">{hasClientContract(job) ? 'Their contract →' : 'View / Send Contract →'}</Link>
             )}

@@ -62,7 +62,7 @@ export default function LeadsBoard() {
         {jobs.length > 0 && (
           <>
             <h2 className="v2-kicker ld-sub">Jobs still at the lead stage ({jobs.length})</h2>
-            <JobRows rows={jobs} builder={!!data?.settings?.feature_estimate_builder} today={today} />
+            <JobRows rows={jobs} builder today={today} />
           </>
         )}
 

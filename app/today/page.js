@@ -85,7 +85,7 @@ export default function TodayPage() {
   if (loading || !session) return <LoadingScreen />;
 
   const jobsById = new Map((data?.jobs || []).map(j => [j.id, j]));
-  const builder = !!data?.settings?.feature_estimate_builder;
+  const builder = true;
   // Chat and website leads that nobody has contacted yet.
   const leads = dueInquiries(leadRows(data?.opportunities), today)
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
