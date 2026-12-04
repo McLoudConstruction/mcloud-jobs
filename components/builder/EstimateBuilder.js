@@ -12,6 +12,9 @@ import GcChecklist from './GcChecklist';
 import GcPercent, { gcDefaults } from './GcPercent';
 import WriteWithAI from './WriteWithAI';
 import VoiceNotes from '../VoiceNotes';
+import EstimateType from './EstimateType';
+import ScopeParts from './ScopeParts';
+import { isScopes, scopeLayout, previewPicks, startPatches } from '../../lib/estimateScopes';
 import { percentLines } from '../../lib/gcPercent';
 import { applySuggestions } from '../../lib/aiScope';
 import { unlockEstimate } from '../../lib/estimateUnlock';
@@ -28,7 +31,7 @@ import { targetPrice, priceFollows, priceToSave } from '../../lib/estimatePrice'
 import { builderTargets, itemsFor, scopeFields, editRules, meterSteps, nextChoiceLabel, SOURCE_TABLE } from '../../lib/estimateBuilder';
 import * as db from '../../lib/estimateBuilderData';
 import { checkReadiness } from '../../lib/readiness';
-import { estimateSummary, gcByChoice, isSigned } from '../../lib/estimateModel';
+import { estimateSummary, gcByChoice, isSigned, splitGroups } from '../../lib/estimateModel';
 import { describeTerms, effectiveTerms } from '../../lib/paymentTerms';
 import { marginStatus, COMPANY_MARGIN_PERCENT } from '../../lib/redesign/pricing';
 import { useContractMinimumSetting } from '../../lib/contractMinimum';
@@ -115,7 +118,7 @@ export default function EstimateBuilder({ jobId }) {
     };
   }, [saver]);
 
-  const targetsOf = d => builderTargets({ job: d.job, choices: d.choices, groups: d.groups, contractPrice: d.contractPrice });
+  const targetsOf = d => builderTargets({ job: d.job, choices: d.choices, groups: d.groups, contractPrice: d.contractPrice, scopes: d.scopes });
 
   // Writes a target's price and cost. A price set by hand is left alone.
   function savePrice(next, target, calc, { force = false } = {}) {
@@ -197,11 +200,20 @@ export default function EstimateBuilder({ jobId }) {
   const back = <Breadcrumb href={jobHref(jobId, 'cost')} label={job.customer_name || 'Job'} />;
   const rules = editRules(job);
   const targets = targetsOf(data);
-  const target = targets.find(t => t.key === activeKey) || targets[0];
+  const scopesOn = isScopes(job);
+  const layout = scopesOn ? scopeLayout(data.scopes, splitGroups(data.groups).options) : null;
+  // With several scopes the total previews every one of them.
+  const shown = layout ? previewPicks(layout) : null;
+  // An estimate switched to scopes always has one, but never show a blank screen.
+  const target = targets.find(t => t.key === activeKey) || targets[0]
+    || { key: 'base', kind: 'base', id: job.id, label: 'Estimate', row: job, price: 0, scope: [] };
+  const entry = layout && target.row.scope_id ? layout.list.find(l => l.scope.id === target.row.scope_id) : null;
+  const onlyWay = !!entry && target.row.role === 'choice' && entry.choices.length < 2;
   const calc = calculate(data, target);
   const items = itemsFor(target, data.items);
   const choices = targets.filter(t => t.kind === 'choice');
   const options = targets.filter(t => t.kind === 'option');
+  const isPicked = t => (shown ? shown.includes(t.id) : !!t.row.included);
   const general = targets.find(t => t.kind === 'general');
   const defaults = companyDefaults(settings);
   const floor = target.kind === 'base' ? minimum : 0;
@@ -214,11 +226,11 @@ export default function EstimateBuilder({ jobId }) {
   const recommended = choices.find(c => c.id === job.recommended_scope_option_id) || choices[0] || null;
   const summary = estimateSummary({
     job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings,
-    choiceId: recommended?.id || null, optionIds: options.filter(o => o.row.included).map(o => o.id),
+    choiceId: recommended?.id || null, optionIds: options.filter(isPicked).map(o => o.id),
   });
   const byChoice = gcByChoice(data.choices);
   const gcRow = byChoice ? data.gc?.find(r => r.choice_id === recommended?.id) : null;
-  const bought = targets.filter(t => (t.kind === 'choice' ? t.id === recommended?.id : t.kind === 'option' ? t.row.included : t.kind === 'general' ? summary.generalConditionsApplies : true));
+  const bought = targets.filter(t => (t.kind === 'choice' ? t.id === recommended?.id : t.kind === 'option' ? isPicked(t) : t.kind === 'general' ? summary.generalConditionsApplies : !scopesOn));
   // Percentage general conditions: the same share of the picked costs, plus the flat items.
   const rule = general?.row.gc_config || null;
   const workCost = bought.filter(t => t.kind !== 'general').reduce((s, t) => s + calculate(data, t).cost, 0);
@@ -241,6 +253,9 @@ export default function EstimateBuilder({ jobId }) {
   const terms = effectiveTerms(job, settings).terms;
 
   // The preview must show what was just typed.
+  const totalNote = scopesOn ? ', every scope' : choices.length || options.length ? ', as recommended' : '';
+  const type = scopesOn ? 'scopes' : choices.length ? 'choices' : 'single';
+  const canScopes = data.scopes !== null && !job.proposal_sent_at;
   const preview = async () => {
     if (await saver.flush()) router.push(`/jobs/${jobId}/proposal`);
     else await notify('Some changes are not saved yet. Press Retry first.');
@@ -248,10 +263,10 @@ export default function EstimateBuilder({ jobId }) {
   const first = String(job.customer_name || '').split(' ')[0];
   const marginLine = margin === null ? status.label : `${margin.toFixed(1)}%`;
 
-  const chip = t => (
+  const chip = (t, name) => (
     <button key={t.key} type="button" role="tab" aria-selected={t.key === target.key} className={`eb-chip ${t.key === target.key ? 'active' : ''}`} onClick={() => setActiveKey(t.key)}>
-      <span>{t.label}</span>
-      <small>{t.kind === 'general' && byChoice ? 'By Choice' : t.kind === 'general' && t.row.gc_config ? money(summary.generalConditions) : Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? ' · Selected' : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
+      <span>{name || t.label}</span>
+      <small>{t.kind === 'general' && byChoice ? 'By Choice' : t.kind === 'general' && t.row.gc_config ? money(summary.generalConditions) : Number(t.price) ? money(t.price) : 'No price'}{t.kind === 'choice' && t.id === job.recommended_scope_option_id ? ' · Recommended' : ''}{t.kind === 'option' && t.row.included ? (scopesOn ? ' · Starts selected' : ' · Selected') : ''}{t.kind === 'choice' && changesFor(t.id) ? ` · ${changesFor(t.id)} change${changesFor(t.id) === 1 ? '' : 's'}` : ''}</small>
     </button>
   );
 
@@ -348,12 +363,107 @@ export default function EstimateBuilder({ jobId }) {
     const row = await db.createGroup(jobId, { label: 'General conditions', is_general_conditions: true, sort_order: 999 });
     setActiveKey(`general:${row.id}`);
   });
+  // Several scopes.
+  const nextSort = rows => rows.reduce((m, r) => Math.max(m, Number(r.sort_order) || 0), 0) + 1;
+  const nextRowSort = () => nextSort(splitGroups(data.groups).options);
+  const toScopes = () => structural(async () => {
+    const note = choices.length ? ' The Choices become ways of doing it.' : '';
+    const name = (await askText(`Name the first scope, like Shower or Kitchen.${note}`))?.trim();
+    if (!name) return;
+    await db.startScopes(jobId, name);
+    if (!(await db.loadBuilder(jobId)).scopes?.length) await db.createScope(jobId, name, 0);
+    setActiveKey(null);
+  });
+  const fromScopes = to => structural(async () => {
+    if (layout.list.length > 1) throw new Error('Delete all but one scope first.');
+    const ways = layout.list[0]?.choices.length || 0;
+    if (to === 'single' && ways > 1) throw new Error('Delete all but one Choice in the scope first.');
+    await db.stopScopes(jobId);
+    if (to === 'choices' && ways < 2) {
+      const now = await db.loadBuilder(jobId);
+      await db.startChoices(jobId, { job: now.job, items: now.items, price: now.contractPrice });
+    }
+    setActiveKey(null);
+  });
+  const switchType = to => {
+    if (to === type) return;
+    if (to === 'scopes') {
+      if (data.scopes === null) { notify('Multiple scopes needs the latest database update.'); return; }
+      toScopes();
+    } else if (type === 'scopes') fromScopes(to);
+    else if (to === 'choices') addChoice();
+    else structural(async () => {
+      if (data.choices.length > 1) throw new Error('Delete all but one Choice first.');
+      if (data.scopes === null) throw new Error('This needs the latest database update.');
+      // Through scopes and back turns the one Choice into the single scope.
+      await db.startScopes(jobId, 'Scope');
+      await db.stopScopes(jobId);
+      setActiveKey(null);
+    });
+  };
+  const addScope = () => structural(async () => {
+    const name = (await askText('Name this scope'))?.trim();
+    if (!name) return;
+    const { row } = await db.createScope(jobId, name, nextSort(layout.list.map(l => l.scope)));
+    setActiveKey(`option:${row.id}`);
+  });
+  const addWay = on => structural(async () => {
+    const first = on.choices.length === 1 && on.choices[0].label === on.scope.label ? on.choices[0] : null;
+    const current = first ? (await askText(`What should the current way of doing ${on.scope.label} be called?`))?.trim() : '';
+    if (first && !current) return;
+    const name = (await askText(`Name the new Choice for ${on.scope.label}`))?.trim();
+    if (!name) return;
+    if (first) await db.persist(`estimate_groups|${first.id}`, { label: current });
+    const row = await db.createGroup(jobId, { label: name, sort_order: nextRowSort(), scope_id: on.scope.id, role: 'choice' });
+    setActiveKey(`option:${row.id}`);
+  });
+  const addAddon = on => structural(async () => {
+    const name = (await askText(on ? `Name this add-on for ${on.scope.label}` : 'Name this add-on for the whole project'))?.trim();
+    if (!name) return;
+    const row = await db.createGroup(jobId, { label: name, sort_order: nextRowSort(), scope_id: on?.scope.id || null, role: 'addon' });
+    setActiveKey(`option:${row.id}`);
+  });
+  function renameScope(on, label) {
+    saver.queue(`estimate_scopes|${on.scope.id}`, { label });
+    let next = { ...dataRef.current, scopes: dataRef.current.scopes.map(s => (s.id === on.scope.id ? { ...s, label } : s)) };
+    // A scope done one way carries the same name on that way.
+    const only = on.choices.length === 1 && on.choices[0].label === on.scope.label ? on.choices[0] : null;
+    if (only) {
+      saver.queue(`estimate_groups|${only.id}`, { label });
+      next = { ...next, groups: next.groups.map(g => (g.id === only.id ? { ...g, label } : g)) };
+    }
+    commit(next);
+  }
+  const deleteScope = on => structural(async () => {
+    if (!(await askConfirm(`Delete the ${on.scope.label} scope with its Choices, add-ons and costs?`))) return;
+    const gone = [...on.choices, ...on.addons].map(r => r.id);
+    for (const i of data.items.filter(i => gone.includes(i.group_id))) saver.drop(`job_estimate_items|${i.id}`);
+    for (const id of gone) saver.drop(`estimate_groups|${id}`);
+    saver.drop(`estimate_scopes|${on.scope.id}`);
+    await db.removeRecord('estimate_scopes', on.scope.id);
+    setActiveKey(null);
+  });
+  const startSelected = on => structural(async () => {
+    for (const p of startPatches(splitGroups(data.groups).options, target.id, on)) {
+      await db.persist(`estimate_groups|${p.id}`, { included: p.included, default_included: p.included });
+    }
+  });
+
   // What was reviewed under Write with AI goes onto the estimate.
   async function applyDraft({ scopes, gc }) {
     let done = false;
     await structural(async () => {
       // Starting Choices leaves an empty second one; the first new scope takes it.
       let spare = null;
+      // A new scope on an estimate that does not have scopes yet switches it over.
+      let fresh = null;
+      if (scopes.some(s => s.to === 'scope') && !scopesOn) {
+        const first = scopes.find(s => s.to === 'scope');
+        const empty = !choices.length && !Number(data.contractPrice) && !data.items.some(i => !i.group_id && !i.merged_from_group_id)
+          && !(job.scope_items || []).some(l => l.text?.trim());
+        await db.startScopes(jobId, empty ? first.title : job.job_type || 'Main scope');
+        if (empty && !(await db.loadBuilder(jobId)).scopes?.length) fresh = (await db.createScope(jobId, first.title, 0)).row;
+      }
       if (scopes.some(s => s.to === 'choice') && !choices.length) {
         await db.startChoices(jobId, { job, items: data.items, price: data.contractPrice });
         spare = (await db.loadBuilder(jobId)).choices[1] || null;
@@ -364,8 +474,15 @@ export default function EstimateBuilder({ jobId }) {
         let list = targetsOf(now);
         let to = list.find(t => t.key === scope.to);
         // Adding the first Choice turns the base scope into Choice A.
-        if (!to && scope.to === 'base') to = list.find(t => t.kind === 'choice');
-        if (scope.to === 'choice' && spare) {
+        if (!to && scope.to === 'base') to = list.find(t => t.kind === 'choice' || t.row.role === 'choice');
+        if (scope.to === 'scope') {
+          let row = fresh;
+          fresh = null;
+          if (!row) row = (await db.createScope(jobId, scope.title, nextSort(now.scopes || []))).row;
+          now = await db.loadBuilder(jobId);
+          list = targetsOf(now);
+          to = list.find(t => t.id === row.id);
+        } else if (scope.to === 'choice' && spare) {
           await db.persist(`estimate_scope_options|${spare.id}`, { label: `Choice B: ${scope.title}` });
           now = await db.loadBuilder(jobId);
           list = targetsOf(now);
@@ -373,7 +490,7 @@ export default function EstimateBuilder({ jobId }) {
           spare = null;
         } else if (scope.to === 'option' || scope.to === 'choice') {
           const row = scope.to === 'option'
-            ? await db.createGroup(jobId, { label: scope.title, sort_order: now.groups.length })
+            ? await db.createGroup(jobId, { label: scope.title, sort_order: nextSort(splitGroups(now.groups).options) })
             : await db.createChoice(jobId, { label: `${nextChoiceLabel(now.choices)}: ${scope.title}`, sort_order: now.choices.length });
           now = await db.loadBuilder(jobId);
           list = targetsOf(now);
@@ -445,13 +562,20 @@ export default function EstimateBuilder({ jobId }) {
 
       <div className="eb-layout">
         <div className="eb-main">
+          {data.scopes !== null && (
+            <EstimateType type={type} busy={busy} onPick={switchType}
+              fixed={rules.locked ? 'View only.' : job.proposal_sent_at ? 'This estimate has been sent, so its type stays as it is.' : ''} />
+          )}
           {!rules.locked && (
             <WriteWithAI jobId={jobId} projectType={job.project_type} targets={targets} activeKey={target.key} busy={busy} onApply={applyDraft}
-              note={aiNote} setNote={setAiNote} canOption canGc={!!data.gcItems && !oldChecklist}
+              note={aiNote} setNote={setAiNote} canOption canScope={scopesOn || (canScopes && !choices.length)} scopesMode={scopesOn} canGc={!!data.gcItems && !oldChecklist}
               gcLines={percentLines(data.gcItems || [], data.gc?.find(r => r.method === 'percent')?.lines).map(l => (rule ? l : { ...l, on: false }))} />
           )}
           <VoiceNotes jobId={jobId} onUseText={rules.locked ? null : text => setAiNote(n => (n.trim() ? `${n.trim()}\n${text}` : text))} />
-          <div className="card">
+          {layout ? (
+            <ScopeParts layout={layout} targets={targets} chip={chip} locked={rules.locked} busy={busy} general={general}
+              onRename={renameScope} onAddScope={addScope} onDeleteScope={deleteScope} onAddWay={addWay} onAddAddon={addAddon} onAddGeneral={addGeneral} />
+          ) : <div className="card">
             {choices.length > 0 && <div className="eb-group">Choices · pick one</div>}
             <div className="eb-chips" role="tablist" aria-label="Parts of the estimate">
               {choices.length ? choices.map(chip) : chip(targets[0])}
@@ -463,7 +587,7 @@ export default function EstimateBuilder({ jobId }) {
               {!rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addOption} disabled={busy}>+ Option</button>}
               {general ? chip(general) : !rules.locked && <button type="button" className="eb-chip eb-chip-add" onClick={addGeneral} disabled={busy}>+ General Conditions</button>}
             </div>
-          </div>
+          </div>}
 
           {target.kind === 'general' && percentCard && (
             <GcPercent key={`${target.id}|${data.gc?.[0]?.updated_at || 'new'}`} data={data} jobId={jobId} general={target} subtotal={summary.base + summary.optionsTotal}
@@ -483,11 +607,11 @@ export default function EstimateBuilder({ jobId }) {
           )}
           {!(target.kind === 'general' && (percentCard || data.gc?.length)) && <div className="card" key={target.key}>
             <div className="eb-title">
-              {target.kind === 'base' || target.kind === 'general' ? <h3>{target.label}</h3> : (
+              {target.kind === 'base' || target.kind === 'general' || onlyWay ? <h3>{target.label}</h3> : (
                 <input className="eb-name" aria-label="Name" value={target.row.label || ''} disabled={rules.locked}
                   onChange={e => editRow(target, { label: e.target.value })} />
               )}
-              {!rules.locked && target.kind !== 'base' && (
+              {!rules.locked && target.kind !== 'base' && !onlyWay && (
                 <div className="eb-actions">
                   {target.kind === 'choice' && <button type="button" className="btn btn-sm" onClick={copyThis} disabled={busy}>Copy Choice</button>}
                   {!(target.kind === 'choice' && choices.length < 2) && <button type="button" className="btn btn-sm" onClick={removeTarget} disabled={busy}>Delete</button>}
@@ -502,8 +626,8 @@ export default function EstimateBuilder({ jobId }) {
             )}
             {target.kind === 'option' && (
               <div className="eb-checks">
-                <label><input type="checkbox" checked={!!target.row.included} disabled={rules.locked}
-                  onChange={e => editRow(target, { included: e.target.checked, default_included: e.target.checked })} /> Recommended, starts selected (the client can turn it off)</label>
+                <label><input type="checkbox" checked={!!target.row.included} disabled={rules.locked || busy}
+                  onChange={e => (scopesOn ? startSelected(e.target.checked) : editRow(target, { included: e.target.checked, default_included: e.target.checked }))} /> Recommended, starts selected (the client can change it)</label>
               </div>
             )}
             {target.kind === 'general' && <div className="eb-sub">{data.gc === null ? '' : 'Or type it by hand here. '}Charged once, whatever else is picked.</div>}
@@ -602,7 +726,7 @@ export default function EstimateBuilder({ jobId }) {
             <div className="eb-sub">Payment terms: {terms ? describeTerms(terms, summary.total) : 'not set'}</div>
           </div>
           {!light && <div className="card eb-total">
-            <div className="eb-sub">Client total{choices.length || options.length ? ', as recommended' : ''}</div>
+            <div className="eb-sub">Client total{totalNote}</div>
             <div className="eb-big">{money(summary.total)}</div>
             <div className={`eb-status ${status.level}`}>{margin === null ? status.label : `Margin ${margin.toFixed(1)}% · ${status.label}`}</div>
             <div className="eb-sub">Your cost {money(cost)} · Profit {money(profit)}{summary.deposit ? ` · Deposit ${money(summary.deposit)}` : ''}</div>
@@ -621,7 +745,7 @@ export default function EstimateBuilder({ jobId }) {
       {light && (
         <div className="eb-dock" role="region" aria-label="Estimate total">
           <dl>
-            <div className="eb-dock-total"><dt>Client total{choices.length || options.length ? <span className="eb-wide">, as recommended</span> : ''}</dt><dd>{money(summary.total)}</dd></div>
+            <div className="eb-dock-total"><dt>Client total{totalNote ? <span className="eb-wide">{totalNote}</span> : ''}</dt><dd>{money(summary.total)}</dd></div>
             <div><dt>Your cost</dt><dd>{money(cost)}</dd></div>
             <div><dt>Profit</dt><dd>{money(profit)}</dd></div>
             <div className={`eb-dock-margin ${status.level}`}><dt>Margin{margin === null ? '' : <span className="eb-wide"> · {status.label}</span>}</dt><dd>{marginLine}</dd></div>

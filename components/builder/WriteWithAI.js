@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { authedFetch } from '../../lib/aiFetch';
 import { newSuggestions } from '../../lib/aiScope';
 
-export default function WriteWithAI({ jobId, projectType, targets, activeKey, gcLines, canGc, canOption, busy, onApply, note, setNote }) {
+export default function WriteWithAI({ jobId, projectType, targets, activeKey, gcLines, canGc, canOption, canScope, scopesMode, busy, onApply, note, setNote }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState(null);
@@ -24,7 +24,7 @@ export default function WriteWithAI({ jobId, projectType, targets, activeKey, gc
       if (!res.ok) throw new Error(body.error || 'Could not write the scope.');
       const many = body.scopes.length > 1;
       setDraft({
-        scopes: body.scopes.map(s => ({ ...s, to: many && canOption ? 'option' : current.key })),
+        scopes: body.scopes.map(s => ({ ...s, to: many && canScope ? 'scope' : many && canOption ? 'option' : current?.key || 'scope' })),
         gc: canGc ? newSuggestions(body.generalConditions, gcLines).map(s => ({ ...s, on: true })) : [],
       });
     } catch (err) {
@@ -63,8 +63,9 @@ export default function WriteWithAI({ jobId, projectType, targets, activeKey, gc
               <label className="eb-note">Put it on
                 <select value={s.to} onChange={e => setScope(i, { to: e.target.value })}>
                   {parts.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-                  {canOption && <option value="option">A new Option (client picks any)</option>}
-                  <option value="choice">A new Choice (client picks one)</option>
+                  {canScope && <option value="scope">A new scope (client picks any or all)</option>}
+                  {canOption && <option value="option">{scopesMode ? 'A new add-on for the whole project' : 'A new Option (client picks any)'}</option>}
+                  {!scopesMode && <option value="choice">A new Choice (client picks one)</option>}
                   <option value="skip">Leave it out</option>
                 </select>
               </label>

@@ -15,7 +15,7 @@ import { WORDMARK } from '../../../lib/brand/tokens';
 import { COMPANY_DEFAULTS, legalLine } from '../../../lib/companyProfile';
 import { ABOUT, processSteps } from '../../../lib/pdf/intro';
 import { Lines, Money, money, videoEmbed } from '../parts';
-import { FinePrint, Investment, Row, Status, isUpgrade, mediaFor, upgradeHead, upgradeTag } from '../EstimateView';
+import { FinePrint, Investment, Row, Status, isUpgrade, mediaFor, upgradeHead, upgradeTag, ScopePicks } from '../EstimateView';
 import usePagedScroll from './usePagedScroll';
 import Sheet from './Sheet';
 import Fit from './Fit';
@@ -141,7 +141,7 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
   const first = doc.choices[0] ? summarize(doc, { choiceId: doc.choices[0].id }).total : 0;
   return (
     <div className="ep-inner" data-price>
-      <Title warn={validity(doc)} hint={doc.choices.length && !readOnly ? 'Pick one. Your total updates as you choose.' : ''}>Your price</Title>
+      <Title warn={validity(doc)} hint={readOnly ? '' : doc.scopes ? 'Pick any or all. Your total updates as you go.' : doc.choices.length ? 'Pick one. Your total updates as you choose.' : ''}>Your price</Title>
       <div className={many ? 'ep-price' : 'ep-price ep-narrow'}>
         {many && (
           <div>
@@ -166,7 +166,13 @@ function Price({ doc, picks, readOnly, onOpen, totals, open }) {
                 </div>
               </section>
             )}
-            {doc.options.length > 0 && (
+            {doc.scopes && (
+              <section aria-label="Your scopes">
+                <div className="cp-head"><h3>Pick your scopes</h3><button type="button" className="ep-link" onClick={() => open('work')}>What&rsquo;s included &rsaquo;</button></div>
+                <ScopePicks doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} compact />
+              </section>
+            )}
+            {!doc.scopes && doc.options.length > 0 && (
               <section aria-label={optionsName}>
                 <div className="cp-head"><h3>{optionsName}</h3>{doc.choices.length ? <span className="cp-hint">Optional</span> : <button type="button" className="ep-link" onClick={() => open('work')}>What&rsquo;s included</button>}</div>
                 <div role="group" aria-label={optionsName}>

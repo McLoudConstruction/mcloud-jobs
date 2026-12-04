@@ -270,6 +270,63 @@ function Options({ doc, picks, readOnly, onOpen }) {
 }
 
 // paged: the page by page view names the Choice and the payment split.
+// Several scopes: each reads like a Choice does, and any or all can be picked.
+// A scope with more than one way of doing it takes one of them.
+export function ScopePicks({ doc, picks, readOnly, onOpen, compact = false }) {
+  const byId = new Map(doc.options.map(o => [o.id, o]));
+  const on = id => picks.optionIds.includes(id);
+  const anyScope = doc.options.some(o => o.role === 'choice' && on(o.id));
+  const project = doc.options.filter(o => !o.scopeId);
+  const toggle = (o, include) => { picks.toggleOption(o.id, include); if (include) onOpen?.({ id: o.id, text: o.label, kind: 'option' }); };
+  const row = (o, { kind, title, tag = '', price, description, waiting = '' }) => {
+    const length = durationLabel(o.durationDays);
+    return (
+      <Row key={o.id} kind={kind} name={kind === 'radio' ? `scope-${o.scopeId}` : `option-${o.id}`} on={on(o.id)}
+        disabled={readOnly || !!waiting || picks.busy === o.id || picks.busy === 'submit'}
+        onChange={e => toggle(o, kind === 'radio' ? true : e.target.checked)}
+        tag={tag} title={title} price={price} track={{ id: o.id, label: o.label }}
+        after={compact ? null : <IncludedFold lines={o.lines} />} media={compact ? null : mediaFor(o.lines)}>
+        {(description || length || waiting) && <span className="cp-desc">{description}{description && length ? ' ' : ''}{length && `${length} on site.`}{waiting && <em> {waiting}</em>}</span>}
+        {!compact && <Included lines={o.lines} />}
+      </Row>
+    );
+  };
+  const addOn = (o, waiting) => row(o, { kind: 'checkbox', tag: 'Add-on', title: o.name, price: `+${money(o.price || 0)}`, description: o.description, waiting });
+  return (
+    <section id={compact ? undefined : 'scopes'} aria-label="Your scopes">
+      {!compact && <Head id="scopes" title="Your project" hint="Pick any or all" />}
+      {doc.scopes.map(scope => {
+        const ways = scope.choiceIds.map(id => byId.get(id)).filter(Boolean);
+        const addons = scope.addonIds.map(id => byId.get(id)).filter(Boolean);
+        const picked = ways.find(w => on(w.id));
+        const many = ways.length > 1;
+        return (
+          <div key={scope.id} className="cp-scope">
+            {many && (
+              <div className="cp-head">
+                <h3>{scope.name}</h3>
+                <span className="cp-hint">Pick one{picked && !readOnly ? ' · ' : ''}{picked && !readOnly && <button type="button" className="cp-quiet cx-noprint" disabled={!!picks.busy} onClick={() => toggle(picked, false)}>Leave out</button>}</span>
+              </div>
+            )}
+            <div role={many ? 'radiogroup' : 'group'} aria-label={scope.name}>
+              {ways.map(o => row(o, many
+                ? { kind: 'radio', title: o.name, price: money(o.price || 0), description: o.description }
+                : { kind: 'checkbox', title: scope.name, price: money(o.price || 0), description: o.description || scope.description }))}
+              {addons.map(o => addOn(o, !picked && !readOnly ? `Add ${scope.name} first.` : ''))}
+            </div>
+          </div>
+        );
+      })}
+      {project.length > 0 && (
+        <div className="cp-scope">
+          <div className="cp-head"><h3>Add to the whole project</h3><span className="cp-hint">Optional</span></div>
+          <div role="group" aria-label="Add to the whole project">{project.map(o => row(o, { kind: 'checkbox', tag: 'Add-on', title: o.label, price: `+${money(o.price || 0)}`, description: o.description, waiting: !anyScope && !readOnly ? 'Pick a scope first.' : '' }))}</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Investment({ doc, totals, id = 'investment', paged = false }) {
   const rows = [];
   const named = c => (paged && c.name && c.name !== c.tag ? `${c.tag} · ${c.name}` : c.name || c.tag);
@@ -284,7 +341,7 @@ export function Investment({ doc, totals, id = 'investment', paged = false }) {
       <Head id={id} title="Your investment" hint={paged && totals.choice ? totals.choice.tag : ''} />
       {!doc.priced ? <p className="cp-sub">Your price is being finalized.</p> : (
         <>
-          {totals.needsChoice && <p className="cp-sub">Choose one of the Choices above to see your total.</p>}
+          {totals.needsChoice && <p className="cp-sub">{totals.needsScope ? 'Pick at least one scope to see your total.' : 'Choose one of the Choices above to see your total.'}</p>}
           <ul className="cp-led">
             {rows.map(([label, value], i) => <li key={i}><span>{label}</span><span className="cp-mono">{money(value || 0)}</span></li>)}
             {totals.generalConditionsApplies && gc && (
@@ -348,7 +405,7 @@ function Dock({ doc, totals, cta }) {
     <div className="cp-dock cx-noprint">
       <div className="cx-wrap cp-dock-row">
         <div className="cp-dock-total" aria-live="polite">
-          {waiting ? <span className="cp-dock-label">Pick a Choice</span> : (
+          {waiting ? <span className="cp-dock-label">{totals.needsScope ? 'Pick a scope' : 'Pick a Choice'}</span> : (
             <>
               <span className="cp-dock-label">Your total</span>
               <Money value={totals.total} className="cp-dock-amount" />
@@ -384,8 +441,12 @@ export default function EstimateView({ doc, picks, readOnly = false, nextSteps, 
       <div className={doc.choices.length || doc.options.length ? 'cp-deal' : undefined}>
         {(doc.choices.length > 0 || doc.options.length > 0) && (
           <div className="cp-deal-picks">
-            <Choices doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
-            <Options doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+            {doc.scopes ? <ScopePicks doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} /> : (
+              <>
+                <Choices doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+                <Options doc={doc} picks={picks} readOnly={readOnly} onOpen={onOpen} />
+              </>
+            )}
           </div>
         )}
         <div className="cp-deal-sum"><Investment doc={doc} totals={totals} /></div>

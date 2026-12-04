@@ -46,6 +46,7 @@ import NotificationSettingsCard from '../../../components/NotificationSettingsCa
 import CustomerInfoCard from '../../../components/CustomerInfoCard';
 import ProjectInfoCard from '../../../components/ProjectInfoCard';
 import ScopeCard from '../../../components/ScopeCard';
+import ScopesNotice from '../../../components/builder/ScopesNotice';
 import EstimateSetupCard from '../../../components/EstimateSetupCard';
 import EstimateActivityCard from '../../../components/EstimateActivityCard';
 import { useSettings } from '../../../lib/useSettings';
@@ -964,20 +965,28 @@ export default function JobDetailPage() {
             <EstimateActivityCard job={job} jobId={id} onChanged={loadJob} />
             <EstimateSendStatus job={job} />
             <EstimateSetupCard job={job} jobId={id} onSave={saveJob} onApplied={async () => { await loadJob(); setEstimateRev(r => r + 1); }} />
-            <ScopeCard key={`scope-${estimateRev}`} job={job} jobId={id} onSave={saveJob} />
+            {job.estimate_mode === 'scopes'
+              ? <ScopesNotice jobId={id} />
+              : <ScopeCard key={`scope-${estimateRev}`} job={job} jobId={id} onSave={saveJob} />}
             <TermsCard key={`terms-${estimateRev}`} job={job} onSave={saveJob} />
           </>
         )}
 
-        {tab === 'Sell' && section === 'cost' && (
-          <EstimateTab job={job} jobId={id} section="cost" />
+        {tab === 'Sell' && section === 'cost' && (job.estimate_mode === 'scopes'
+          ? <ScopesNotice jobId={id} />
+          : <EstimateTab job={job} jobId={id} section="cost" />
         )}
 
-        {tab === 'Sell' && section === 'pricing' && (
+        {tab === 'Sell' && section === 'pricing' && (job.estimate_mode === 'scopes' ? (
+          <>
+            <ScopesNotice jobId={id} />
+            <PriceCard job={job} jobId={id} onSave={saveJob} />
+          </>
+        ) : (
           <EstimateTab job={job} jobId={id} section="pricing">
             <PriceCard job={job} jobId={id} onSave={saveJob} />
           </EstimateTab>
-        )}
+        ))}
 
         {tab === 'Sketch' && (
           <PlansPanel jobId={id} embedded onDone={loadJob} />

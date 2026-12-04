@@ -1,5 +1,6 @@
 'use client';
 // The signed in estimate, for the customer and for staff previewing it.
+import { waitingForPick } from '../../lib/estimateDocument';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
@@ -107,7 +108,7 @@ export default function EstimatePage({ jobId, proposalId = null }) {
   const dock = hasDock(doc, !!approval);
   const expired = doc.daysLeft !== null && doc.daysLeft < 0;
   const onceReady = !isAdmin && !!signOnce && canSignOnce({ enabled: true, doc }) && !expired;
-  const savedPick = doc.choices.length === 0 || !!picks.savedChoiceId;
+  const savedPick = !waitingForPick(doc, picks.savedChoiceId, picks.optionIds);
   const query = signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds });
   const signHref = `/jobs/${jobId}/sign${query}${doc.proposalId ? `${query ? '&' : '?'}proposal=${doc.proposalId}` : ''}`;
   const cta = expired ? null : onceReady ? {

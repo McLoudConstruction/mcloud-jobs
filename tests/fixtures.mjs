@@ -46,3 +46,20 @@ export function commercial() {
     groups: [option('a1', 'Flooring upgrade', 4850, 1), option('a2', 'Ceiling and lighting', 3250, 2), option('a3', 'Door hardware', 1850, 3)],
   };
 }
+
+export function multiScope() {
+  const row = (id, label, price, sort, scope, role, included = false) => ({
+    id, label, price, sort_order: sort, scope_id: scope, role, included, description: `${label} in a sentence.`,
+    scope_items: [line(`${label} demolition`, null), line(`${label} install`, null)],
+  });
+  return {
+    now, settings, contractPrice: 0,
+    job: base({ project_number: 'MC-2026-0145', job_type: 'Bath and Kitchen', description: 'Shower, hall floor and kitchen counters.', estimate_mode: 'scopes' }),
+    scopes: [{ id: 's1', label: 'Shower', sort_order: 0 }, { id: 's2', label: 'Hall floor', sort_order: 1 }, { id: 's3', label: 'Kitchen counters', sort_order: 2 }],
+    groups: [
+      row('tile', 'Tile', 9000, 1, 's1', 'choice'), row('acrylic', 'Acrylic', 7000, 2, 's1', 'choice'), row('niche', 'Niche', 450, 3, 's1', 'addon'),
+      row('floor', 'Hall floor', 3000, 4, 's2', 'choice'), row('counter', 'Kitchen counters', 5000, 5, 's3', 'choice'), row('paint', 'Paint', 800, 6, null, 'addon'),
+      { id: 'gc', label: 'General Conditions', is_general_conditions: true, sort_order: 999, price: 0, gc_config: { percent: 5, minimum: 250, flat_price: 650 }, description: 'Dumpster and site protection.', scope_items: [line('Dumpster', null)] },
+    ],
+  };
+}

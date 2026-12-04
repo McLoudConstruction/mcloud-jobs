@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
-import { summarize } from '../../lib/estimateDocument';
+import { summarize, waitingForPick } from '../../lib/estimateDocument';
 import { approvalStage } from '../../lib/approval';
 import { canSignOnce, signQuery } from '../../lib/signOnce';
 import useSignOnce from './useSignOnce';
@@ -15,11 +15,11 @@ import { money } from './parts';
 function SubmitSelections({ doc, picks }) {
   const [confirming, setConfirming] = useState(false);
   const totals = summarize(doc, picks);
-  const waiting = doc.choices.length > 0 && !picks.savedChoiceId;
+  const waiting = waitingForPick(doc, picks.savedChoiceId, picks.optionIds);
   return (
     <>
       <p>Submit your selections to lock in your scope and price. The contract comes next.</p>
-      {waiting && <p className="cx-muted">Choose one of the Choices first.</p>}
+      {waiting && <p className="cx-muted">{doc.scopes ? 'Pick at least one scope first.' : 'Choose one of the Choices first.'}</p>}
       {!confirming ? (
         <button type="button" className="cx-btn cx-btn-primary" disabled={waiting || !!picks.busy} onClick={() => setConfirming(true)}>Submit my selections</button>
       ) : (
@@ -38,14 +38,14 @@ function SubmitSelections({ doc, picks }) {
 // One signature: on to the contract.
 function SignStep({ doc, job, picks, dock }) {
   const named = (job.signer_email || '').trim();
-  const waiting = doc.choices.length > 0 && !picks.savedChoiceId;
+  const waiting = waitingForPick(doc, picks.savedChoiceId, picks.optionIds);
   const query = signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds });
   const proposal = doc.proposalId ? `${query ? '&' : '?'}proposal=${doc.proposalId}` : '';
   return (
     <>
       <p>When you are ready, review the contract and sign it once. That approves the estimate and reserves your project. We confirm your start date after that.</p>
       {named && <p className="cx-muted">{job.signer_name || named} is the signer for this project. Others can read the estimate and ask questions.</p>}
-      {waiting && <p className="cx-muted">Choose one of the Choices first.</p>}
+      {waiting && <p className="cx-muted">{doc.scopes ? 'Pick at least one scope first.' : 'Choose one of the Choices first.'}</p>}
       {!dock && (
         <SignerOnly email={named}>
           {waiting || picks.busy ? <button type="button" className="cx-btn cx-btn-primary" disabled>Continue to contract</button>

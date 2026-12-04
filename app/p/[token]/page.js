@@ -1,6 +1,7 @@
 'use client';
 // The no-login estimate link. It can be read, compared and downloaded. Picks
 // and approval happen after signing in. A family link can also comment.
+import { waitingForPick } from '../../../lib/estimateDocument';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Shell from '../../../components/estimate/Shell';
@@ -49,7 +50,7 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
   const trying = doc.open && (doc.choices.length > 0 || doc.options.length > 0);
   const tryIt = !trying ? '' : signOnce ? 'Pick what you want above. The total updates as you go. ' : 'Try any combination here to see the total. Nothing is saved from this link. ';
   const questions = <p className="cx-muted" style={{ marginTop: 14 }}>Questions? Call {doc.company.phone || 'us'} or email <a href={`mailto:${doc.company.email}`}>{doc.company.email}</a>.</p>;
-  const waiting = doc.choices.length > 0 && !picks.choiceId;
+  const waiting = waitingForPick(doc, picks.choiceId, picks.optionIds);
   // The sticky bar carries the one primary button. Without one (a single scope
   // estimate), the button stays in the text above.
   const signHref = `/p/${token}/sign${signQuery({ choiceId: picks.choiceId, optionIds: picks.optionIds })}`;

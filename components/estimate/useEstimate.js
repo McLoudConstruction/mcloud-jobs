@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { loadEstimate } from '../../lib/estimateLoad';
 import { isSigned } from '../../lib/estimateModel';
 import { approvedSource } from '../../lib/approval';
+import { applyPick } from '../../lib/estimateScopes';
 
 export default function useEstimate({ jobId, proposalId = null, enabled }) {
   const [state, setState] = useState({ loading: true, job: null, proposal: null, doc: null, approval: null, legacy: false, error: '' });
@@ -89,13 +90,17 @@ export function useSelection({ doc, jobId, save, onSubmitted }) {
 
   async function toggleOption(id, include) {
     setError('');
-    const apply = on => setOptionIds(prev => (on ? [...new Set([...prev, id])] : prev.filter(x => x !== id)));
-    apply(include);
+    let before = null;
+    setOptionIds(prev => {
+      before = prev;
+      if (doc?.scopes) return applyPick(doc.options, prev, id, include);
+      return include ? [...new Set([...prev, id])] : prev.filter(x => x !== id);
+    });
     if (!save) return;
     setBusy(id);
     const { error: failed } = await supabase.rpc('toggle_estimate_alternate', { target_group_id: id, include_it: include });
     setBusy(null);
-    if (failed) { apply(!include); setError(failed.message); }
+    if (failed) { if (before) setOptionIds(before); setError(failed.message); }
   }
 
   async function submit() {

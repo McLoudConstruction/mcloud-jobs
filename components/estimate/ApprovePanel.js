@@ -3,7 +3,7 @@
 // contract is signed afterward.
 import { useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
-import { summarize } from '../../lib/estimateDocument';
+import { summarize, waitingForPick } from '../../lib/estimateDocument';
 import { NOTICE_TEXT, NOTICE_TITLE, NOTICE_VERSION } from '../../lib/noticeToOwner';
 import SignaturePad from '../SignaturePad';
 import { money } from './parts';
@@ -41,7 +41,7 @@ export default function ApprovePanel({ doc, job, picks, onApproved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const totals = summarize(doc, picks);
-  const waiting = doc.choices.length > 0 && !picks.savedChoiceId;
+  const waiting = waitingForPick(doc, picks.savedChoiceId, picks.optionIds);
 
   async function approve(signature) {
     if (!signature) return;
@@ -66,7 +66,7 @@ export default function ApprovePanel({ doc, job, picks, onApproved }) {
     return (
       <>
         <p>Happy with the plan? Approve your estimate here. Your contract comes next.</p>
-        {waiting && <p className="cx-muted">Choose one of the Choices first.</p>}
+        {waiting && <p className="cx-muted">{doc.scopes ? 'Pick at least one scope first.' : 'Choose one of the Choices first.'}</p>}
         <button type="button" className="cx-btn cx-btn-primary" disabled={waiting || !!picks.busy || totals.total <= 0} onClick={() => setReviewing(true)}>Review and approve</button>
       </>
     );

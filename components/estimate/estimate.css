@@ -182,3 +182,7 @@ details[open] > summary .cx-caret { transform: rotate(225deg); }
 .cx.cx-slim .cx-quiet:disabled { opacity: .5; cursor: default; }
 .cx-slim .cx-foot { margin-top: 24px; font-size: 11px; }
 .cx-slim .cx-foot-contact { font-size: 12px; }
+
+/* Estimates with several scopes */
+.cp-scope { margin-top: 18px; }
+.cp-scope .cp-desc em { font-style: normal; opacity: 0.75; }

@@ -95,7 +95,7 @@ export default function Walkthrough({ jobId, session }) {
       try {
         const full = await loadBuilder(jobId);
         if (!live) return;
-        const list = builderTargets({ job: full.job, choices: full.choices, groups: full.groups, contractPrice: full.contractPrice });
+        const list = builderTargets({ job: full.job, choices: full.choices, groups: full.groups, contractPrice: full.contractPrice, scopes: full.scopes });
         setTargets(list);
         setTargetKey(list[0]?.key || '');
       } catch { /* offline: picked up when adding */ }
@@ -169,7 +169,7 @@ export default function Walkthrough({ jobId, session }) {
       const data = await loadBuilder(jobId);
       const rules = editRules(data.job);
       if (rules.locked) throw new Error(rules.reason);
-      const list = builderTargets({ job: data.job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice });
+      const list = builderTargets({ job: data.job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, scopes: data.scopes });
       const target = list.find(t => t.key === targetKey) || (list.length === 1 ? list[0] : null);
       if (!target) throw new Error('Choose which part of the estimate these go on.');
       const fresh = pendingLines(draftRef.current, data.book);
