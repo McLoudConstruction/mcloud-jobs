@@ -10,8 +10,9 @@ import { reviewBeforeSend } from '../lib/sendPreview';
 
 export default function SendDocModal({ open, onClose, docLabel, docType, customerName, docElementId, pdfFilename, defaultEmail, jobId, projectType, onPrint, onSendSuccess, buildAttachment, documentUrl, estimateLink, signOnce, signerEmail, clientContract, completion }) {
   const [email, setEmail] = useState(defaultEmail || '');
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false); // locks both buttons after a successful send, for the life of this page visit
+  // Which button was pressed: 'link' or 'pdf'. Only that one shows progress.
+  const [sending, setSending] = useState(null);
+  const [sent, setSent] = useState(null); // locks both buttons after a successful send, for the life of this page visit
   const [result, setResult] = useState(null);
   const [mounted, setMounted] = useState(false);
   const [notifyList, setNotifyList] = useState([]);
@@ -80,7 +81,8 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
 
   async function send(withAttachment) {
     if (sent || sending) return; // already sent this visit, or a send is already in flight — block accidental double-send
-    setSending(true);
+    const method = withAttachment ? 'pdf' : 'link';
+    setSending(method);
     setResult(null);
     try {
       const { data: job } = jobId ? await supabase.from('jobs').select('*').eq('id', jobId).maybeSingle() : { data: null };
@@ -134,12 +136,12 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
       const recipientNote = recipientCount > 1 ? ` and ${notifyList.length} other contact${notifyList.length === 1 ? '' : 's'} on the notification list` : '';
       const where = linked ? ' with a link to the estimate.' : ` — they'll find it waiting in the Customer Portal.`;
       setResult({ ok: true, message: withAttachment ? `Sent to ${email}${recipientNote}, with the PDF attached.` : `Sent to ${email}${recipientNote}${where}` });
-      setSent(true);
+      setSent(method);
       if (onSendSuccess) onSendSuccess();
     } catch (err) {
       setResult({ ok: false, message: err.message });
     } finally {
-      setSending(false);
+      setSending(null);
     }
   }
 
@@ -190,11 +192,11 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-          <button className="btn btn-primary btn-sm" onClick={() => send(false)} disabled={sending || sent || !email.trim()}>
-            {sent ? '✓ Sent' : sending ? 'Working…' : linked ? 'Email the estimate link' : 'Send to Customer Portal (email notification only)'}
+          <button className="btn btn-primary btn-sm" onClick={() => send(false)} disabled={!!sending || !!sent || !email.trim()}>
+            {sent === 'link' ? '✓ Sent' : sending === 'link' ? 'Sending…' : linked ? 'Email the estimate link' : 'Send to Customer Portal (email notification only)'}
           </button>
-          <button className="btn btn-sm" onClick={() => send(true)} disabled={sending || sent || !email.trim()}>
-            {sent ? '✓ Sent' : sending ? 'Working…' : 'Email with PDF Attached'}
+          <button className="btn btn-sm" onClick={() => send(true)} disabled={!!sending || !!sent || !email.trim()}>
+            {sent === 'pdf' ? '✓ Sent' : sending === 'pdf' ? 'Sending…' : 'Email with PDF Attached'}
           </button>
         </div>
       </div>

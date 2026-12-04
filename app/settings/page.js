@@ -496,7 +496,8 @@ function SettingsPageInner() {
           <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 14 }}>
             Where notification-level events (a contract signed, a work order accepted, and similar — anything
             that already shows up in the bell/Inbox) get emailed the moment they happen. Leave blank to turn
-            these emails off without losing the in-app notifications themselves.
+            these emails off without losing the in-app notifications. This address is also copied on the
+            email the platform sends to customers and subcontractors, except sign in links and codes.
           </div>
           <label>Send to</label>
           <input
