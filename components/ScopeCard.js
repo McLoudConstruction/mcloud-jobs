@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import AIScopeGenerator from './AIScopeGenerator';
-import VoiceScopeRecorder from './VoiceScopeRecorder';
+import VoiceNotes from './VoiceNotes';
 import AssemblyPicker from './AssemblyPicker';
 import EstimateGuardrailBanner from './EstimateGuardrailBanner';
 import ScopeOptionsCard from './ScopeOptionsCard';
@@ -34,7 +34,6 @@ export default function ScopeCard({ job, jobId, onSave }) {
 
   const append = newItems => setItems(prev => appendLines(prev, newItems));
   function save() { onSave({ scope_items: linesForSave(items) }); }
-  const typed = items.filter(l => l.text.trim());
 
   async function saveTradeActions(tradeActions) {
     const { error } = await supabase.from('job_scope_actions').insert(tradeActions.map(a => ({ ...a, job_id: jobId })));
@@ -126,12 +125,7 @@ export default function ScopeCard({ job, jobId, onSave }) {
               onGenerate={append}
               onTradeActions={saveTradeActions}
             />
-            <VoiceScopeRecorder
-              projectType={job.project_type}
-              jobId={jobId}
-              existingItems={typed.map(l => l.text)}
-              onGenerate={append}
-            />
+            <VoiceNotes jobId={jobId} />
             <ScopeLines lines={items} onChange={setItems} jobId={jobId} sourceKind="job" sourceId={jobId} disabled={false} />
             <div className="section-actions">
               <button className="btn btn-primary btn-sm" onClick={save}>Save scope</button>

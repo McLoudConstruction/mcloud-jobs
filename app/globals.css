@@ -3005,3 +3005,10 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 }
 .loading-screen img{ width: min(340px, 66vw); height: auto; }
 @media print{ .loading-screen{ display: none; } }
+
+/* Write with AI and voice notes on the one screen estimate */
+.eb-ai-scope { border-top: 1px solid var(--panel-line); padding: 10px 0; }
+.eb-ai-gc { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+.eb-ai-gc input { width: auto; margin-top: 3px; }
+.voice-note { border-top: 1px solid var(--panel-line); padding: 10px 0; }
+.voice-note audio { width: 100%; }

@@ -10,6 +10,12 @@ import EstimateSendStatus from '../EstimateSendStatus';
 import CompareCard from './CompareCard';
 import GcChecklist from './GcChecklist';
 import GcPercent, { gcDefaults } from './GcPercent';
+import WriteWithAI from './WriteWithAI';
+import VoiceNotes from '../VoiceNotes';
+import { percentLines } from '../../lib/gcPercent';
+import { applySuggestions } from '../../lib/aiScope';
+import { unlockEstimate } from '../../lib/estimateUnlock';
+import { appendLines } from '../../lib/scopeItems';
 import { wordingFromBook } from '../../lib/kitCosts';
 import OutsideTracking from '../OutsideTracking';
 import { compareChoices } from '../../lib/choiceCompare';
@@ -22,7 +28,7 @@ import { targetPrice, priceFollows, priceToSave } from '../../lib/estimatePrice'
 import { builderTargets, itemsFor, scopeFields, editRules, meterSteps, nextChoiceLabel, SOURCE_TABLE } from '../../lib/estimateBuilder';
 import * as db from '../../lib/estimateBuilderData';
 import { checkReadiness } from '../../lib/readiness';
-import { estimateSummary, gcByChoice } from '../../lib/estimateModel';
+import { estimateSummary, gcByChoice, isSigned } from '../../lib/estimateModel';
 import { describeTerms, effectiveTerms } from '../../lib/paymentTerms';
 import { marginStatus, COMPANY_MARGIN_PERCENT } from '../../lib/redesign/pricing';
 import { useContractMinimumSetting } from '../../lib/contractMinimum';
@@ -67,6 +73,7 @@ export default function EstimateBuilder({ jobId }) {
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupRev, setSetupRev] = useState(0);
   const [taxNote, setTaxNote] = useState('');
+  const [aiNote, setAiNote] = useState('');
   const dataRef = useRef(null);
   const follows = useRef({});
   const saverRef = useRef(null);
@@ -341,6 +348,65 @@ export default function EstimateBuilder({ jobId }) {
     const row = await db.createGroup(jobId, { label: 'General conditions', is_general_conditions: true, sort_order: 999 });
     setActiveKey(`general:${row.id}`);
   });
+  // What was reviewed under Write with AI goes onto the estimate.
+  async function applyDraft({ scopes, gc }) {
+    let done = false;
+    await structural(async () => {
+      // Starting Choices leaves an empty second one; the first new scope takes it.
+      let spare = null;
+      if (scopes.some(s => s.to === 'choice') && !choices.length) {
+        await db.startChoices(jobId, { job, items: data.items, price: data.contractPrice });
+        spare = (await db.loadBuilder(jobId)).choices[1] || null;
+      }
+      for (const scope of scopes) {
+        // Read again each time: the part may have just been made or added to.
+        let now = await db.loadBuilder(jobId);
+        let list = targetsOf(now);
+        let to = list.find(t => t.key === scope.to);
+        // Adding the first Choice turns the base scope into Choice A.
+        if (!to && scope.to === 'base') to = list.find(t => t.kind === 'choice');
+        if (scope.to === 'choice' && spare) {
+          await db.persist(`estimate_scope_options|${spare.id}`, { label: `Choice B: ${scope.title}` });
+          now = await db.loadBuilder(jobId);
+          list = targetsOf(now);
+          to = list.find(t => t.id === spare.id);
+          spare = null;
+        } else if (scope.to === 'option' || scope.to === 'choice') {
+          const row = scope.to === 'option'
+            ? await db.createGroup(jobId, { label: scope.title, sort_order: now.groups.length })
+            : await db.createChoice(jobId, { label: `${nextChoiceLabel(now.choices)}: ${scope.title}`, sort_order: now.choices.length });
+          now = await db.loadBuilder(jobId);
+          list = targetsOf(now);
+          to = list.find(t => t.id === row.id);
+        }
+        if (!to) throw new Error(`"${scope.title}" could not be placed.`);
+        await db.persist(`${SOURCE_TABLE[to.kind]}|${to.id}`, { scope_items: appendLines(to.row.scope_items, scope.lines) });
+        if (scope.actions?.length) {
+          const forOption = to.kind === 'option';
+          const { error } = await supabase.from(forOption ? 'estimate_group_actions' : 'job_scope_actions')
+            .insert(scope.actions.map(a => ({ ...a, job_id: jobId, ...(forOption ? { group_id: to.id } : {}) })));
+          if (error) throw new Error(`The scope was added, but not its trade list: ${error.message}`);
+        }
+      }
+      if (gc.length && data.gcItems) {
+        const now = await db.loadBuilder(jobId);
+        const group = now.groups.find(g => g.is_general_conditions);
+        const saved = now.gc?.find(r => r.method === 'percent');
+        const start = gcDefaults(now, defaults.companyMarginPercent);
+        await db.saveGcPercent(jobId, {
+          percent: group?.gc_config?.percent ?? start.percent, minimum: group?.gc_config?.minimum ?? start.minimum,
+          margin: group?.estimate_margin_percent ?? start.margin,
+          lines: applySuggestions(percentLines(now.gcItems, saved?.lines), gc),
+        });
+      }
+      done = true;
+    });
+    return done;
+  }
+  const unlock = () => structural(async () => {
+    if (!(await askConfirm('Unlock this estimate? The scope and price go back to what they were before the customer submitted, and the customer can pick again.'))) return;
+    await unlockEstimate(jobId);
+  });
   const removeTarget = () => structural(async () => {
     if (!(await askConfirm(`Delete "${target.label}" with its scope and costs?`))) return;
     for (const i of items) saver.drop(`job_estimate_items|${i.id}`);
@@ -364,7 +430,11 @@ export default function EstimateBuilder({ jobId }) {
           {saveState.status === 'error' && (<><span className="error-text">Not saved: {saveState.message}</span> <button type="button" className="btn btn-sm" onClick={() => saver.retry()}>Retry</button></>)}
         </div>
       </div>
-      {rules.reason && <div className="eb-banner">{rules.reason}</div>}
+      {rules.reason && (
+        <div className="eb-banner">{rules.reason}
+          {job.estimate_groups_submitted_at && !isSigned(job) && !job.estimate_approved_at && <button type="button" className="btn btn-sm" onClick={unlock} disabled={busy}>Unlock to revise</button>}
+        </div>
+      )}
       <div className="eb-actions" style={{ margin: '0 0 12px' }}>
         <button type="button" className="btn btn-sm" aria-expanded={setupOpen} onClick={toggleSetup}>{setupOpen ? 'Close setup' : 'Job kit, payment terms and validity'}</button>
       </div>
@@ -375,6 +445,12 @@ export default function EstimateBuilder({ jobId }) {
 
       <div className="eb-layout">
         <div className="eb-main">
+          {!rules.locked && (
+            <WriteWithAI jobId={jobId} projectType={job.project_type} targets={targets} activeKey={target.key} busy={busy} onApply={applyDraft}
+              note={aiNote} setNote={setAiNote} canOption canGc={!!data.gcItems && !oldChecklist}
+              gcLines={percentLines(data.gcItems || [], data.gc?.find(r => r.method === 'percent')?.lines).map(l => (rule ? l : { ...l, on: false }))} />
+          )}
+          <VoiceNotes jobId={jobId} onUseText={rules.locked ? null : text => setAiNote(n => (n.trim() ? `${n.trim()}\n${text}` : text))} />
           <div className="card">
             {choices.length > 0 && <div className="eb-group">Choices · pick one</div>}
             <div className="eb-chips" role="tablist" aria-label="Parts of the estimate">

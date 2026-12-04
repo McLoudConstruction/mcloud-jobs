@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import AIScopeGenerator from './AIScopeGenerator';
-import VoiceScopeRecorder from './VoiceScopeRecorder';
 import AssemblyPicker from './AssemblyPicker';
 import ScopeLines from './ScopeLines';
 import { withLineIds, linesForSave, appendLines } from '../lib/scopeItems';
@@ -79,12 +78,6 @@ export default function ScopeBuilder({ jobId, groupId, projectType, initialItems
             hideTrigger
             onGenerate={append}
             onTradeActions={saveTradeActions}
-          />
-          <VoiceScopeRecorder
-            projectType={projectType}
-            jobId={jobId}
-            existingItems={items.filter(l => l.text.trim()).map(l => l.text)}
-            onGenerate={append}
           />
         </>
       )}

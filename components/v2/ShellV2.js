@@ -1,6 +1,7 @@
 'use client';
 // The new layout: a sidebar of places on a computer, a bottom bar on a phone,
 // search everywhere and one New button.
+import VoiceNoteRecorder from '../VoiceNoteRecorder';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -55,6 +56,7 @@ export default function ShellV2({ children }) {
   const dropRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [voiceJob, setVoiceJob] = useState(null); // the job being recorded for
 
   useEffect(() => startPhotoQueueWatchers(), []);
   useEffect(() => { setMenuOpen(false); setNewOpen(false); setDropOpen(false); setCommand(null); }, [pathname]);
@@ -118,6 +120,7 @@ export default function ShellV2({ children }) {
     // Everything about a job lives inside that job. A receipt is the one thing
     // that can start from anywhere, since it is often in hand before the job is open.
     ...(canJobs ? (jobId ? [
+      { key: 'voice', label: 'Voice note', sub: 'Record it, play it back on the estimate', run: () => setVoiceJob(jobId) },
       { key: 'walk', label: 'Start walkthrough', sub: 'Rooms, photos and priced items', run: () => router.push(`/jobs/${jobId}/walkthrough`) },
       { key: 'photo', label: 'Photo', sub: 'Add photos to this job', run: () => router.push(jobHref(jobId, 'photos')) },
       { key: 'log', label: 'Daily log', sub: 'Staff only note for today', run: () => router.push(jobHref(jobId, 'internalUpdates')) },
@@ -230,6 +233,7 @@ export default function ShellV2({ children }) {
         </BottomSheet>
       </div>
 
+      {voiceJob && <VoiceNoteRecorder jobId={voiceJob} open onClose={() => setVoiceJob(null)} />}
       <CommandBar open={command !== null} initial={command || ''} role={role} onClose={() => setCommand(null)} />
     </div>
   );
