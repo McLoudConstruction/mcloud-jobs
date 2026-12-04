@@ -12,7 +12,7 @@ export default function ProofView({ proof }) {
         <ul className="cx-proof-photos">
           {proof.photos.map(p => (
             <li key={p.id}>
-              <a href={p.url} target="_blank" rel="noopener noreferrer"><img src={p.thumbUrl} alt={p.caption || 'Photo of the completed work'} /></a>
+              <a href={p.link || p.url} target="_blank" rel="noopener noreferrer"><img src={p.thumbUrl} alt={p.caption || 'Photo of the completed work'} /></a>
               <span>{[p.caption, p.dateLabel].filter(Boolean).join(' · ')}</span>
             </li>
           ))}
