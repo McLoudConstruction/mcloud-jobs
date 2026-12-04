@@ -14,6 +14,7 @@ import WriteWithAI from './WriteWithAI';
 import VoiceNotes from '../VoiceNotes';
 import EstimateType from './EstimateType';
 import ScopeParts from './ScopeParts';
+import BundleCard from './BundleCard';
 import { isScopes, scopeLayout, previewPicks, startPatches } from '../../lib/estimateScopes';
 import { percentLines } from '../../lib/gcPercent';
 import { applySuggestions } from '../../lib/aiScope';
@@ -226,7 +227,7 @@ export default function EstimateBuilder({ jobId }) {
   const recommended = choices.find(c => c.id === job.recommended_scope_option_id) || choices[0] || null;
   const summary = estimateSummary({
     job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings,
-    choiceId: recommended?.id || null, optionIds: options.filter(isPicked).map(o => o.id),
+    bundles: data.bundles, choiceId: recommended?.id || null, optionIds: options.filter(isPicked).map(o => o.id),
   });
   const byChoice = gcByChoice(data.choices);
   const gcRow = byChoice ? data.gc?.find(r => r.choice_id === recommended?.id) : null;
@@ -246,7 +247,7 @@ export default function EstimateBuilder({ jobId }) {
   const margin = summary.total > 0 ? (profit / summary.total) * 100 : null;
   const status = marginStatus(margin, Number(defaults.companyMarginPercent));
   const readiness = checkReadiness({
-    job, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings, taggedPhotos: photos, preparer: { photo_storage_path: photoPath },
+    job, bundles: data.bundles, choices: data.choices, groups: data.groups, contractPrice: data.contractPrice, settings, taggedPhotos: photos, preparer: { photo_storage_path: photoPath },
     unpricedCosts: data.items.filter(i => i.needs_price && !i.merged_from_group_id).length,
     gcOpen: (data.gc || []).filter(r => r.price === null).length,
   });
@@ -443,6 +444,26 @@ export default function EstimateBuilder({ jobId }) {
     await db.removeRecord('estimate_scopes', on.scope.id);
     setActiveKey(null);
   });
+  function changeBundle(bundle, patch) {
+    const next = { ...patch };
+    if ('value' in next) {
+      next.value = String(next.value).replace(/[^\d.]/g, '').replace(/^(\d*\.?\d{0,2}).*$/, '$1');
+      if ((next.kind || bundle.kind) === 'percent' && Number(next.value) > 100) next.value = '100';
+    }
+    saver.queue(`estimate_bundles|${bundle.id}`, 'value' in next ? { ...next, value: Number(next.value) || 0 } : next);
+    commit({ ...dataRef.current, bundles: dataRef.current.bundles.map(b => (b.id === bundle.id ? { ...b, ...next } : b)) });
+  }
+  const addBundle = () => structural(async () => {
+    await db.createBundle(jobId, {
+      label: 'Bundle savings', sort_order: nextSort(data.bundles),
+      scope_ids: layout.list.length === 2 ? layout.list.map(l => l.scope.id) : [],
+    });
+  });
+  const deleteBundle = bundle => structural(async () => {
+    if (!(await askConfirm(`Delete ${bundle.label || 'this bundle'}?`))) return;
+    saver.drop(`estimate_bundles|${bundle.id}`);
+    await db.removeRecord('estimate_bundles', bundle.id);
+  });
   const startSelected = on => structural(async () => {
     for (const p of startPatches(splitGroups(data.groups).options, target.id, on)) {
       await db.persist(`estimate_groups|${p.id}`, { included: p.included, default_included: p.included });
@@ -589,6 +610,10 @@ export default function EstimateBuilder({ jobId }) {
             </div>
           </div>}
 
+          {layout && data.bundles !== null && (layout.list.length > 1 || data.bundles.length > 0) && (
+            <BundleCard bundles={data.bundles} layout={layout} rows={splitGroups(data.groups).options} shown={shown} locked={rules.locked} busy={busy}
+              onChange={changeBundle} onAdd={addBundle} onDelete={deleteBundle} />
+          )}
           {target.kind === 'general' && percentCard && (
             <GcPercent key={`${target.id}|${data.gc?.[0]?.updated_at || 'new'}`} data={data} jobId={jobId} general={target} subtotal={summary.base + summary.optionsTotal}
               companyMargin={defaults.companyMarginPercent} rules={rules} busy={busy} run={structural} onRemove={removeTarget} />
@@ -729,6 +754,7 @@ export default function EstimateBuilder({ jobId }) {
             <div className="eb-sub">Client total{totalNote}</div>
             <div className="eb-big">{money(summary.total)}</div>
             <div className={`eb-status ${status.level}`}>{margin === null ? status.label : `Margin ${margin.toFixed(1)}% · ${status.label}`}</div>
+            {summary.savings > 0 && <div className="eb-sub">After {money(summary.savings)} bundle savings</div>}
             <div className="eb-sub">Your cost {money(cost)} · Profit {money(profit)}{summary.deposit ? ` · Deposit ${money(summary.deposit)}` : ''}</div>
             <div className="eb-actions">
               <button type="button" className="btn btn-primary btn-sm" onClick={preview}>Preview and send</button>
@@ -750,6 +776,7 @@ export default function EstimateBuilder({ jobId }) {
             <div><dt>Profit</dt><dd>{money(profit)}</dd></div>
             <div className={`eb-dock-margin ${status.level}`}><dt>Margin{margin === null ? '' : <span className="eb-wide"> · {status.label}</span>}</dt><dd>{marginLine}</dd></div>
             <div><dt>Tax on materials</dt><dd>{money(bought.reduce((s, t) => s + calculate(data, t).salesTax, 0))}</dd></div>
+            {summary.savings > 0 ? <div><dt>Bundle savings</dt><dd>{money(summary.savings)}</dd></div> : null}
             {summary.deposit ? <div><dt>Deposit</dt><dd>{money(summary.deposit)}</dd></div> : null}
           </dl>
           <button type="button" className="v2-btn v2-primary" onClick={preview}>{first ? `Preview and send to ${first}` : 'Preview and send'}</button>

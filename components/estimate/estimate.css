@@ -186,3 +186,5 @@ details[open] > summary .cx-caret { transform: rotate(225deg); }
 /* Estimates with several scopes */
 .cp-scope { margin-top: 18px; }
 .cp-scope .cp-desc em { font-style: normal; opacity: 0.75; }
+.cp-offer { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed currentColor; border-radius: 8px; font-weight: 600; }
+.cp-saved .cp-mono { font-weight: 700; }

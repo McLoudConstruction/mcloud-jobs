@@ -15,7 +15,7 @@ import { WORDMARK } from '../../../lib/brand/tokens';
 import { COMPANY_DEFAULTS, legalLine } from '../../../lib/companyProfile';
 import { ABOUT, processSteps } from '../../../lib/pdf/intro';
 import { Lines, Money, money, videoEmbed } from '../parts';
-import { FinePrint, Investment, Row, Status, isUpgrade, mediaFor, upgradeHead, upgradeTag, ScopePicks } from '../EstimateView';
+import { FinePrint, Investment, Row, Status, isUpgrade, mediaFor, upgradeHead, upgradeTag, ScopePicks, Savings } from '../EstimateView';
 import usePagedScroll from './usePagedScroll';
 import Sheet from './Sheet';
 import Fit from './Fit';
@@ -342,6 +342,7 @@ function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go, pr
             {!totals.choice && !doc.choices.length && totals.base > 0 && <li><span>{doc.options.length ? 'Base scope' : 'Project total'}</span><span className="cp-mono">{money(totals.base)}</span></li>}
             {totals.generalConditionsApplies && totals.general && <li><span>{totals.general.label}</span><span className="cp-mono">{money(totals.generalConditions)}</span></li>}
             {totals.selected.map(o => <li key={o.id}><span>{o.label}</span><span className="cp-mono">{money(o.price || 0)}</span></li>)}
+            <Savings totals={totals} />
             {totals.needsChoice ? <li><span>Choose one of the Choices to see your total.</span><span /></li>
               : <li className="cp-total"><span>Total</span><Money value={totals.total} className="cp-mono" /></li>}
             {!totals.needsChoice && totals.deposit > 0 && <li><span>Deposit due at approval{due?.percent ? <em>{due.percent}%</em> : null}</span><span className="cp-mono">{money(totals.deposit)}</span></li>}

@@ -3,7 +3,7 @@
 // from type, ruled section heads and hairline rows (see proposal-redesign-spec).
 // The math is summarize() in lib/estimateDocument.js and is not repeated here.
 import { useMemo, useState } from 'react';
-import { summarize, compareChoices } from '../../lib/estimateDocument';
+import { summarize, compareChoices, offersFor } from '../../lib/estimateDocument';
 import { durationLabel } from '../../lib/estimateModel';
 import { cleanTitle, hasDock, ctaLabel, includedNames, paragraphs } from '../../lib/proposalLetter';
 import { ABOUT, processSteps } from '../../lib/pdf/intro';
@@ -295,6 +295,7 @@ export function ScopePicks({ doc, picks, readOnly, onOpen, compact = false }) {
   return (
     <section id={compact ? undefined : 'scopes'} aria-label="Your scopes">
       {!compact && <Head id="scopes" title="Your project" hint="Pick any or all" />}
+      {!readOnly && offersFor(doc, summarize(doc, picks)).map(o => <p key={o.id} className="cp-offer">{o.text}.</p>)}
       {doc.scopes.map(scope => {
         const ways = scope.choiceIds.map(id => byId.get(id)).filter(Boolean);
         const addons = scope.addonIds.map(id => byId.get(id)).filter(Boolean);
@@ -327,6 +328,10 @@ export function ScopePicks({ doc, picks, readOnly, onOpen, compact = false }) {
   );
 }
 
+export function Savings({ totals }) {
+  return totals.bundles.map(b => <li key={b.id} className="cp-saved"><span>{b.label}<span className="cp-subline">Bundle savings</span></span><span className="cp-mono">{money(b.amount)} off</span></li>);
+}
+
 export function Investment({ doc, totals, id = 'investment', paged = false }) {
   const rows = [];
   const named = c => (paged && c.name && c.name !== c.tag ? `${c.tag} · ${c.name}` : c.name || c.tag);
@@ -351,6 +356,7 @@ export function Investment({ doc, totals, id = 'investment', paged = false }) {
               </li>
             )}
             {totals.selected.map(o => <li key={o.id}><span>{o.label}</span><span className="cp-mono">{money(o.price || 0)}</span></li>)}
+            <Savings totals={totals} />
             <li className="cp-total"><span>Total</span><Money value={totals.total} className="cp-mono" /></li>
           </ul>
           {totals.total > 0 && totals.schedule.length > 0 && (

@@ -53,6 +53,8 @@ export default function useEstimate({ jobId, proposalId = null, enabled }) {
     const channel = supabase.channel(`estimate-view-${jobId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'estimate_groups', filter: `job_id=eq.${jobId}` }, soon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'estimate_scope_options', filter: `job_id=eq.${jobId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'estimate_scopes', filter: `job_id=eq.${jobId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'estimate_bundles', filter: `job_id=eq.${jobId}` }, soon)
       .subscribe();
     return () => { clearTimeout(timer); supabase.removeChannel(channel); };
   }, [enabled, jobId, load]);

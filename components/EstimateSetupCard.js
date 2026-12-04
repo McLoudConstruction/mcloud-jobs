@@ -32,7 +32,7 @@ export default function EstimateSetupCard({ job, jobId, onSave, onApplied }) {
   const [revision, setRevision] = useState(0);
 
   const load = useCallback(async () => {
-    const [choices, groups, media, preparer, staff, snippets, unpriced, openGc] = await Promise.all([
+    const [choices, groups, media, preparer, staff, snippets, unpriced, openGc, bundles] = await Promise.all([
       supabase.from('estimate_scope_options').select('*').eq('job_id', jobId).order('sort_order'),
       supabase.from('estimate_groups').select('*').eq('job_id', jobId).order('sort_order'),
       supabase.from('estimate_line_media').select('id', { count: 'exact', head: true }).eq('job_id', jobId).not('photo_id', 'is', null),
@@ -41,11 +41,12 @@ export default function EstimateSetupCard({ job, jobId, onSave, onApplied }) {
       supabase.from('estimate_snippets').select('*').eq('active', true).order('sort_order'),
       supabase.from('job_estimate_items').select('id', { count: 'exact', head: true }).eq('job_id', jobId).eq('needs_price', true).is('merged_from_group_id', null),
       supabase.from('estimate_gc').select('id', { count: 'exact', head: true }).eq('job_id', jobId).is('price', null),
+      supabase.from('estimate_bundles').select('*').eq('job_id', jobId),
     ]);
     setData({
       choices: choices.data || [], groups: groups.data || [], taggedPhotos: media.count || 0,
       preparer: preparer.data?.[0] || null, staff: (staff.data || []).filter(s => s.status === 'active'), snippets: snippets.data || [],
-      unpricedCosts: unpriced.count || 0, gcOpen: openGc.count || 0,
+      unpricedCosts: unpriced.count || 0, gcOpen: openGc.count || 0, bundles: bundles.data || [],
     });
   }, [jobId]);
 
@@ -61,8 +62,8 @@ export default function EstimateSetupCard({ job, jobId, onSave, onApplied }) {
   const { choices, groups, preparer } = data;
   const picks = sortedChoices(job, choices);
   const selection = initialSelection({ job, choices, groups });
-  const summary = estimateSummary({ job, choices, groups, settings, contractPrice: job.contract_price, choiceId: selection.choiceId, optionIds: selection.optionIds });
-  const readiness = checkReadiness({ job, choices, groups, settings, contractPrice: job.contract_price, taggedPhotos: data.taggedPhotos, preparer, unpricedCosts: data.unpricedCosts, gcOpen: data.gcOpen });
+  const summary = estimateSummary({ job, bundles: data.bundles, choices, groups, settings, contractPrice: job.contract_price, choiceId: selection.choiceId, optionIds: selection.optionIds });
+  const readiness = checkReadiness({ job, bundles: data.bundles, choices, groups, settings, contractPrice: job.contract_price, taggedPhotos: data.taggedPhotos, preparer, unpricedCosts: data.unpricedCosts, gcOpen: data.gcOpen });
 
   async function save(patch) {
     setError('');
