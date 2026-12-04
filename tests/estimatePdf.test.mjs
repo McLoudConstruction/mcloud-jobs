@@ -6,7 +6,8 @@ import { renderEstimatePdf } from '../lib/pdf/estimatePdf.js';
 import { createShell, PAGE } from '../lib/pdf/shell.js';
 import { evenBreaks } from '../lib/pdf/table.js';
 import { processSteps } from '../lib/pdf/intro.js';
-import { bathChoices, kitchen } from './fixtures.mjs';
+import { bathChoices, kitchen, multiBath } from './fixtures.mjs';
+import { extractText, getDocumentProxy } from 'unpdf';
 
 const pages = async input => (await PDFDocument.load(await renderEstimatePdf(buildEstimateDocument(input)))).getPageCount();
 const withLines = count => {
@@ -63,4 +64,18 @@ test('a long project summary does not push the introduction onto a second page',
   const input = bathChoices();
   const long = { ...input, job: { ...input.job, description: words.repeat(14) } };
   assert.equal(await pages(long), await pages(bathChoices()));
+});
+
+test('add-ons print on an estimate that has Choices', async () => {
+  const extras = multiBath().groups.filter(g => !g.is_general_conditions);
+  const bytes = await renderEstimatePdf(buildEstimateDocument({ ...bathChoices(), groups: extras }));
+  const { text } = await extractText(await getDocumentProxy(bytes), { mergePages: true });
+  // Tracked labels come out of the PDF with a space between letters.
+  const flat = text.replace(/\s+/g, '');
+  assert.match(flat, /ADD-ONSATAGLANCE/);
+  for (const [i, extra] of extras.entries()) {
+    assert.ok(flat.includes(extra.label.replace(/\s+/g, '')), extra.label);
+    assert.ok(flat.includes(`ADD-ON${i + 1}`));
+  }
+  assert.match(flat, /19,850\.00/);
 });
