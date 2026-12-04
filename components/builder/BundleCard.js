@@ -2,6 +2,7 @@
 // Savings the client gets for taking certain scopes together.
 import { appliedBundles, bundleOverlaps, offerText } from '../../lib/estimateBundles';
 import { money } from './CostLines';
+import MathInput from '../MathInput';
 
 export default function BundleCard({ bundles, layout, rows, shown, locked, busy, onChange, onAdd, onDelete }) {
   const scopes = layout.list.map(l => ({ id: l.scope.id, name: l.scope.label }));
@@ -42,7 +43,7 @@ export default function BundleCard({ bundles, layout, rows, shown, locked, busy,
               })}
             </div>
             <div className="eb-grid3">
-              <label>Savings<input inputMode="decimal" value={b.value || ''} disabled={locked} onChange={e => onChange(b, { value: e.target.value })} /></label>
+              <label>Savings<MathInput value={b.value || ''} disabled={locked} onChange={v => onChange(b, { value: v })} /></label>
               <label>Kind
                 <select value={b.kind} disabled={locked} onChange={e => onChange(b, { kind: e.target.value, value: '' })}>
                   <option value="amount">Dollars off</option>

@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ShowerCalc from './ShowerCalc';
+import MathInput from '../MathInput';
+import { wasteOf, measuredQty, quantityPatch, wastePatch, dropWaste } from '../../lib/waste';
 import MaterialImageChooser from '../MaterialImageChooser';
 import { supabase } from '../../lib/supabaseClient';
 import { SERVICES_OFFERED, COST_TYPES } from '../../lib/constants';
@@ -37,6 +39,8 @@ function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook })
   const [calc, setCalc] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [bookNote, setBookNote] = useState('');
+  const [addingWaste, setAddingWaste] = useState(false);
+  const [wasteText, setWasteText] = useState('');
   const [alsoBook, setAlsoBook] = useState(false);
   const save = useRef(onSaveToBook);
   save.current = onSaveToBook;
@@ -55,12 +59,15 @@ function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook })
 
   function setType(next) {
     if (next === 'material') onChange({ category: 'material', unit_label: null });
-    else onChange({ category: 'labor', cost_type: next, ...(material ? { unit_label: next === 'supervision' ? null : SERVICES_OFFERED[0] } : {}) });
+    else onChange({ category: 'labor', cost_type: next, ...(material ? { unit_label: next === 'supervision' ? null : SERVICES_OFFERED[0], ...dropWaste(item) } : {}) });
   }
   const margin = value => {
     const n = value.trim() === '' ? null : Number(value);
     if (n === null || (Number.isFinite(n) && n >= 0 && n < 100)) onChange({ margin_percent: n });
   };
+
+  const waste = material ? wasteOf(item) : null;
+  const showWaste = material && !locked && (!!waste || addingWaste);
 
   return (
     <div className="eb-line" onKeyDown={e => { if (e.key === 'Escape' && open && !choosing) { e.stopPropagation(); setOpen(false); e.currentTarget.querySelector('.eb-more')?.focus(); } }}>
@@ -69,7 +76,7 @@ function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook })
           <input data-col="description" value={text(item.description)} disabled={locked} onChange={e => onChange({ description: e.target.value })} />
         </label>
         <label><span>{sub ? 'Qty' : QTY[type]}</span>
-          <input data-col="quantity" inputMode="decimal" value={text(item.quantity)} disabled={locked} onChange={e => onChange({ quantity: e.target.value, qty_source: null })} />
+          <MathInput data-col="quantity" value={text(material ? measuredQty(item) : item.quantity)} disabled={locked} onChange={v => onChange(material ? quantityPatch(item, v) : { quantity: v, qty_source: null })} />
         </label>
         {ledger && (
           <label className="eb-unit"><span>Unit</span>
@@ -79,7 +86,7 @@ function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook })
           </label>
         )}
         <label><span>{ledger ? 'Your cost' : COST[type]}</span>
-          <input data-col="cost" inputMode="decimal" value={text(item.unit_price)} disabled={locked} onChange={e => onChange({ unit_price: e.target.value })} />
+          <MathInput data-col="cost" value={text(item.unit_price)} disabled={locked} onChange={v => onChange({ unit_price: v })} />
         </label>
         <div className="eb-num"><span>{ledger ? 'Client sees' : 'Sells for'}</span><b>{money(price?.sell)}</b></div>
         <button type="button" className="btn btn-sm eb-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? 'Close' : 'Details'}</button>
@@ -90,7 +97,15 @@ function Line({ item, price, locked, ledger, onChange, onDelete, onSaveToBook })
         {` · margin ${Math.round((price?.margin || 0) * 10) / 10}%${item.margin_percent !== null && item.margin_percent !== undefined ? ' (set here)' : ''}`}
         {item.qty_source?.kind === 'shower' ? ' · quantity from shower size' : ''}
         {alsoBook ? ' · changes also update the price book' : ''}
+        {waste ? <b>{` · buy ${text(item.quantity)}${item.unit_label ? ` ${item.unit_label}` : ''} (${text(waste.net) || 0} + ${waste.percent}% waste)`}</b> : null}
         {item.needs_price && <span className="error-text"> · needs your cost{!locked && <> <button type="button" className="scope-line-link" onClick={() => onChange({ needs_price: false })}>No charge</button></>}</span>}
+        {material && !locked && !showWaste && <> · <button type="button" className="scope-line-link" onClick={() => setAddingWaste(true)}>Add waste %</button></>}
+        {showWaste && (
+          <span className="eb-waste">
+            <label>Waste %<MathInput value={text(waste ? waste.percent : wasteText)} autoFocus={addingWaste && !waste} onChange={v => { setAddingWaste(true); setWasteText(v); onChange(wastePatch(item, { percent: v })); }} /></label>
+            {waste && <label><input type="checkbox" checked={waste.roundUp !== false} onChange={e => onChange(wastePatch(item, { roundUp: e.target.checked }))} />Round up to whole</label>}
+          </span>
+        )}
       </div>
       {open && (
         <div className="eb-drawer">

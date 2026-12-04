@@ -74,7 +74,8 @@ import BlackoutDatesCard from '../../../components/BlackoutDatesCard';
 import PlansPanel from '../../../components/PlansPanel';
 import { normalizeJobLink, JOB_DESTINATIONS, stageLanding, stageTab, billingDestination } from '../../../lib/links';
 import { attachCost } from '../../../lib/costFields';
-import { askConfirm } from '../../../lib/dialogs';
+import { askConfirm, askText } from '../../../lib/dialogs';
+import { useStaffAuth } from '../../../lib/staffAuthContext';
 import JobHoldCard from '../../../components/JobHoldCard';
 import { JobHeader, JobRail, AreaTabs } from '../../../components/v2/JobFrame';
 import { useTimeline, NextUpCard, MoneySection, Composer, Timeline, JobContext } from '../../../components/v2/JobHome';
@@ -198,6 +199,7 @@ export default function JobDetailPage() {
   const [changeOrders, setChangeOrders] = useState([]);
   const [flash, setFlash] = useState('');
   const minStatus = useContractMinimum(job);
+  const staff = useStaffAuth();
   const [inviting, setInviting] = useState(false);
   const [inviteResult, setInviteResult] = useState('');
   const [closingLost, setClosingLost] = useState(false);
@@ -518,19 +520,33 @@ export default function JobDetailPage() {
     const idx = STAGE_ORDER.indexOf(job.stage);
     if (idx === -1 || idx >= STAGE_ORDER.length - 1) return;
     const next = STAGE_ORDER[idx + 1];
+    // An owner can override the minimum right here. The override is saved in the
+    // same write as the approval; the database checks that it is an owner.
+    let override = null;
     if (next === 'approved' && minStatus.needsOverride) {
-      setFlash(`Under the ${minStatus.kind} contract minimum (${fmtMoney(minStatus.price)} vs ${fmtMoney(minStatus.minimum)}). An owner must override it before this can be approved.`);
-      setTimeout(() => setFlash(''), 8000);
-      return;
+      const under = `Under the ${minStatus.kind} contract minimum (${fmtMoney(minStatus.price)} vs ${fmtMoney(minStatus.minimum)}).`;
+      if (staff.role !== 'owner') {
+        setFlash(`${under} An owner must override it before this can be approved.`);
+        setTimeout(() => setFlash(''), 8000);
+        return;
+      }
+      const reason = await askText(`${under}${minStatus.price > 0 ? '' : ' This job has no price, so no invoices will be created.'}\n\nOverride the minimum and approve the job? Add a reason if you like, then press OK.`);
+      if (reason === null) return;
+      override = {
+        min_override_at: new Date().toISOString(),
+        min_override_by: staff.fullName || staff.email || 'Owner',
+        min_override_price: minStatus.price,
+        min_override_note: reason.trim() || null,
+      };
     }
     // The new layout has its own stage names. Where two old stages share one,
     // the old names are the only way to tell them apart.
     const newName = stage => stageLabel(displayStage(stage));
     const useNew = layout.on && newName(job.stage) !== newName(next);
     const names = useNew ? [newName(job.stage), newName(next)] : [STAGE_LABELS[job.stage], STAGE_LABELS[next]];
-    if (!(await askConfirm(`Move this job from ${names[0]} to ${names[1]}?`))) return;
+    if (!override && !(await askConfirm(`Move this job from ${names[0]} to ${names[1]}?`))) return;
 
-    const patch = { stage: next, ...(next === 'approved' && !job.approved_at ? { approved_at: new Date().toISOString() } : {}) };
+    const patch = { stage: next, ...(next === 'approved' && !job.approved_at ? { approved_at: new Date().toISOString() } : {}), ...override };
 
     if (next === 'approved' && !job.project_number) {
       try {

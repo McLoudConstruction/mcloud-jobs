@@ -3023,3 +3023,13 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .eb-bundle { padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px; }
 .eb-bundle-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
 .eb-bundle .eb-checks { display: block; }
+
+/* Answer shown under a number box while a sum is typed. */
+.mc-math { display: block; font-size: 12px; font-style: normal; color: var(--ink-soft); }
+.mc-math.bad { color: #c0524f; }
+input[aria-invalid="true"] { border-color: #c0524f; }
+.eb-waste { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 8px; }
+.v2 .eb-waste input:not([type="checkbox"]), .eb-waste input:not([type="checkbox"]) { width: 64px; margin: 0; padding: 4px 8px; }
+.v2 .eb-waste label, .eb-waste label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.eb-waste input[type="checkbox"] { width: auto; margin: 0; }
+.eb-waste .mc-math { display: inline; }

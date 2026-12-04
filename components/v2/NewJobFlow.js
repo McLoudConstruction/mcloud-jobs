@@ -1,17 +1,17 @@
 'use client';
-// New job in three short steps: where, who and what, then the walkthrough.
+// New job in three short steps: customer and address, job details, then the walkthrough.
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
 import { useRequireAuth } from '../../lib/useAuth';
 import AppShell from '../AppShell';
 import PlacesAutocompleteInput from '../PlacesAutocompleteInput';
-import { EMPTY_JOB, STEPS, RESIDENTIAL_TYPES, stepProblem, sameAddress } from '../../lib/newJob';
+import { EMPTY_JOB, STEPS, RESIDENTIAL_TYPES, stepProblem, sameAddress, samePerson, addressFromContact } from '../../lib/newJob';
 import { createJob } from '../../lib/createJob';
 import { addressFromProperty, PROPERTY_ADDRESS_COLUMNS } from '../../lib/propertyAddress';
 import { COMMERCIAL_JOB_TYPES, formatPhone } from '../../lib/constants';
 import { jobHref } from '../../lib/links';
-import { notify } from '../../lib/dialogs';
+import { notify, askConfirm } from '../../lib/dialogs';
 
 export default function NewJobFlow() {
   const { session, loading } = useRequireAuth();
@@ -50,16 +50,25 @@ export default function NewJobFlow() {
     });
   }, [session]);
 
-  // People already on file with a name like the one being typed.
-  const typed = `${form.first_name} ${form.last_name}`.trim();
+  // People already on file matching the name, email or phone being typed.
+  const clean = v => String(v || '').replace(/[%,()*]/g, ' ').trim();
+  const typed = clean(`${form.first_name} ${form.last_name}`);
+  const typedEmail = clean(form.customer_email);
+  const typedPhone = form.customer_phone.replace(/\D/g, '').length >= 10 ? form.customer_phone : '';
+  const search = [
+    typed.length >= 3 && `name.ilike.*${typed}*`,
+    typedEmail.length >= 5 && `contact_email.ilike.*${typedEmail}*`,
+    typedPhone && `contact_phone.eq."${typedPhone}"`,
+  ].filter(Boolean).join(',');
   useEffect(() => {
-    if (contact || typed.length < 3) { setMatches([]); return; }
+    if (contact || !search) { setMatches([]); return; }
+    let live = true;
     const timer = setTimeout(() => {
-      supabase.from('contacts').select('*').ilike('name', `%${typed.replace(/[%,]/g, ' ')}%`).limit(4)
-        .then(({ data }) => setMatches(data || []));
+      supabase.from('contacts').select('*').or(search).limit(5)
+        .then(({ data }) => { if (live) setMatches(data || []); });
     }, 250);
-    return () => clearTimeout(timer);
-  }, [typed, contact]);
+    return () => { live = false; clearTimeout(timer); };
+  }, [search, contact]);
 
   // Properties on file with a name like the one being typed.
   const propertyTerm = form.project_type === 'commercial' && !form.property_id ? form.property_name.replace(/[%,()*]/g, ' ').trim() : '';
@@ -89,10 +98,11 @@ export default function NewJobFlow() {
 
   const set = (key, value) => { setForm(f => ({ ...f, [key]: value })); setError(''); };
   const person = (key, value) => { setContact(null); set(key, value); };
+  const email = value => { setForm(f => ({ ...f, customer_email: value, shared_email: false })); setError(''); };
   const commercial = form.project_type === 'commercial';
   const here = sameAddress(jobs, form);
 
-  function useContact(c) {
+  function linkContact(c) {
     setContact(c);
     setMatches([]);
     setForm(f => ({
@@ -100,7 +110,40 @@ export default function NewJobFlow() {
       first_name: c.first_name || f.first_name, last_name: c.last_name || f.last_name,
       company: c.management_company || f.company,
       customer_email: c.contact_email || f.customer_email, customer_phone: c.contact_phone || f.customer_phone,
+      shared_email: false,
+      ...addressFromContact(c, f),
     }));
+    setError('');
+  }
+
+  // Before leaving the first step, settle who this is, so the job links to one
+  // person in People. Returns false to stay on the step.
+  async function settlePerson() {
+    if (contact || form.shared_email) return true;
+    let same = samePerson(matches, form);
+    const typedAddress = form.customer_email.trim();
+    if (!same && typedAddress) {
+      const { data: found, error: findError } = await supabase.rpc('crm_find_people_by_email', { p_email: typedAddress });
+      if (findError) throw new Error(`Could not check People for this email: ${findError.message}`);
+      const owner = (found || [])[0];
+      if (owner) {
+        const { data: row, error: rowError } = await supabase.from('contacts').select('*').eq('id', owner.id).single();
+        if (rowError) throw new Error(rowError.message);
+        same = samePerson([row], form);
+        if (!same) {
+          if (await askConfirm(`${row.name || 'Someone'} in People already has the email ${typedAddress}.\n\nLink this job to ${row.name || 'that person'}?`)) {
+            // Their details replace the name just typed.
+            linkContact(row);
+            return true;
+          }
+          if (!(await askConfirm(`Save ${form.first_name} ${form.last_name} as a separate person who shares that email?`))) return false;
+          setForm(f => ({ ...f, shared_email: true }));
+          return true;
+        }
+      }
+    }
+    if (same) { setContact(same); setMatches([]); }
+    return true;
   }
 
   async function next(e) {
@@ -108,6 +151,13 @@ export default function NewJobFlow() {
     const problem = stepProblem(step, form);
     if (problem) { setError(problem); return; }
     setError('');
+    if (step === 0) {
+      setSaving(true);
+      try { if (await settlePerson()) setStep(1); }
+      catch (err) { setError(err.message); }
+      setSaving(false);
+      return;
+    }
     if (step < STEPS.length - 1) { setStep(step + 1); return; }
     setSaving(true);
     try {
@@ -159,9 +209,23 @@ export default function NewJobFlow() {
                   {form.property_id && <div className="v2-muted" role="status">{form.project_street ? 'Linked to this property. Check the address below.' : 'Linked to this property. It has no address on file, so enter it below.'}</div>}
                 </>
               )}
+              {commercial && field('company', 'Company')}
+              <div className="v2-field-row two">
+                <label className="v2-field"><span>First name</span><input value={form.first_name} onChange={e => person('first_name', e.target.value)} autoComplete="off" autoFocus={!commercial} /></label>
+                <label className="v2-field"><span>Last name</span><input value={form.last_name} onChange={e => person('last_name', e.target.value)} autoComplete="off" /></label>
+              </div>
+              {matches.length > 0 && (
+                <div className="v2-matches">
+                  <div className="v2-muted">Already in your contacts:</div>
+                  {matches.map(c => <button key={c.id} type="button" className="v2-sheet-row" onClick={() => linkContact(c)}><b>{c.name}</b><small>{[c.contact_email, c.contact_phone].filter(Boolean).join(' · ')}</small></button>)}
+                </div>
+              )}
+              {contact && <div className="v2-muted" role="status">Linked to {contact.name}.</div>}
+              <label className="v2-field"><span>Phone</span><input type="tel" inputMode="tel" value={form.customer_phone} onChange={e => set('customer_phone', formatPhone(e.target.value))} /></label>
+              <label className="v2-field"><span>Email</span><input type="email" inputMode="email" value={form.customer_email} onChange={e => email(e.target.value)} /></label>
               <label className="v2-field">
                 <span>Street address</span>
-                <PlacesAutocompleteInput value={form.project_street} onChange={v => set('project_street', v)} autoFocus
+                <PlacesAutocompleteInput value={form.project_street} onChange={v => set('project_street', v)}
                   onPlaceSelected={p => setForm(f => ({ ...f, project_street: p.street || f.project_street, project_city: p.city || f.project_city, project_state: p.state || f.project_state, project_zip: p.zip || f.project_zip }))} />
               </label>
               {field('project_unit', 'Unit or suite')}
@@ -181,20 +245,6 @@ export default function NewJobFlow() {
 
           {step === 1 && (
             <>
-              {commercial && field('company', 'Company', { autoFocus: true })}
-              <div className="v2-field-row two">
-                <label className="v2-field"><span>First name</span><input value={form.first_name} onChange={e => person('first_name', e.target.value)} autoComplete="off" autoFocus={!commercial} /></label>
-                <label className="v2-field"><span>Last name</span><input value={form.last_name} onChange={e => person('last_name', e.target.value)} autoComplete="off" /></label>
-              </div>
-              {matches.length > 0 && (
-                <div className="v2-matches">
-                  <div className="v2-muted">Already in your contacts:</div>
-                  {matches.map(c => <button key={c.id} type="button" className="v2-sheet-row" onClick={() => useContact(c)}><b>{c.name}</b><small>{[c.contact_email, c.contact_phone].filter(Boolean).join(' · ')}</small></button>)}
-                </div>
-              )}
-              {contact && <div className="v2-muted" role="status">Linked to {contact.name}.</div>}
-              <label className="v2-field"><span>Phone</span><input type="tel" inputMode="tel" value={form.customer_phone} onChange={e => set('customer_phone', formatPhone(e.target.value))} /></label>
-              {field('customer_email', 'Email', { type: 'email', inputMode: 'email' })}
               <div className="v2-field">
                 <span>Job type</span>
                 <div className="v2-chips" role="group" aria-label="Job type">
@@ -227,7 +277,7 @@ export default function NewJobFlow() {
           {error && <div className="v2-error" role="alert">{error}</div>}
           <div className="v2-flow-actions">
             {step > 0 && <button type="button" className="v2-btn" onClick={() => { setStep(step - 1); setError(''); }}>Back</button>}
-            <button type="submit" className="v2-btn v2-primary" disabled={saving}>{step < STEPS.length - 1 ? 'Next' : saving ? 'Creating…' : 'Create job'}</button>
+            <button type="submit" className="v2-btn v2-primary" disabled={saving}>{saving ? (step === 0 ? 'Checking…' : 'Creating…') : step < STEPS.length - 1 ? 'Next' : 'Create job'}</button>
           </div>
           <p className="v2-muted">Nothing gets sent. No portal invite and no email until you choose.</p>
         </form>

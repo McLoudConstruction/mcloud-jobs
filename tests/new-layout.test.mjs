@@ -157,13 +157,14 @@ test('timeline is newest first and filterable', () => {
 
 test('new job: each step asks only for what it needs', () => {
   const form = { ...EMPTY_JOB };
-  assert.match(stepProblem(0, form), /street/);
-  assert.equal(stepProblem(0, { ...form, project_street: '12 Oak St' }), '');
+  assert.match(stepProblem(0, form), /name/);
   const who = { ...form, first_name: 'Jane', last_name: 'Doe' };
-  assert.match(stepProblem(1, who), /phone number or an email/);
-  assert.equal(stepProblem(1, { ...who, customer_phone: '555' }), '');
-  assert.match(stepProblem(1, { ...who, customer_email: 'nope' }), /email address/);
-  assert.match(stepProblem(1, { ...who, project_type: 'commercial', customer_phone: '555' }), /company/);
+  assert.match(stepProblem(0, who), /phone number or an email/);
+  assert.match(stepProblem(0, { ...who, customer_phone: '555' }), /street/);
+  assert.equal(stepProblem(0, { ...who, customer_phone: '555', project_street: '12 Oak St' }), '');
+  assert.match(stepProblem(0, { ...who, customer_email: 'nope' }), /email address/);
+  assert.match(stepProblem(0, { ...who, project_type: 'commercial', customer_phone: '555' }), /company/);
+  assert.equal(stepProblem(1, form), '');
   assert.equal(stepProblem(2, form), '');
   assert.match(stepProblem(2, { ...form, walkTime: '09:00' }), /date/);
 });

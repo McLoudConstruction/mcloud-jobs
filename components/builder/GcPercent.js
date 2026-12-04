@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { percentLines, percentPrice, flatCost, missingCost } from '../../lib/gcPercent';
 import * as db from '../../lib/estimateBuilderData';
 import { money } from './CostLines';
+import MathInput from '../MathInput';
 
 const num = v => (String(v).trim() === '' ? null : Number(v));
 const digits = v => v.replace(/[^\d.]/g, '');
@@ -55,8 +56,8 @@ export default function GcPercent({ data, jobId, general, subtotal, companyMargi
           </label>
           {treatment === 'flat' && (
             <>
-              <label><span>Qty</span><input inputMode="decimal" value={l.qty ?? 1} disabled={locked || !l.on} onChange={e => set(l.key, { qty: digits(e.target.value) })} /></label>
-              <label><span>Your cost each</span><input inputMode="decimal" value={l.unit_cost ?? ''} disabled={locked || !l.on} onChange={e => set(l.key, { unit_cost: digits(e.target.value) })} /></label>
+              <label><span>Qty</span><MathInput value={l.qty ?? 1} disabled={locked || !l.on} onChange={v => set(l.key, { qty: digits(v) })} /></label>
+              <label><span>Your cost each</span><MathInput value={l.unit_cost ?? ''} disabled={locked || !l.on} onChange={v => set(l.key, { unit_cost: digits(v) })} /></label>
               {l.on && missing.includes(l) && <div className="error-text eb-gc-note">Needs your cost</div>}
             </>
           )}
@@ -72,9 +73,9 @@ export default function GcPercent({ data, jobId, general, subtotal, companyMargi
     <div className="card">
       <h3>General Conditions</h3>
       <div className="eb-grid3">
-        <label>Percent of picked work<input inputMode="decimal" value={form.percent} disabled={locked} onChange={e => change({ percent: digits(e.target.value) })} /></label>
-        <label>Minimum for the percentage<input inputMode="decimal" value={form.minimum} disabled={locked} onChange={e => change({ minimum: digits(e.target.value) })} /></label>
-        <label>Margin % on flat items<input inputMode="decimal" value={form.margin} disabled={locked} onChange={e => change({ margin: digits(e.target.value) })} /></label>
+        <label>Percent of picked work<MathInput value={form.percent} disabled={locked} onChange={v => change({ percent: digits(v) })} /></label>
+        <label>Minimum for the percentage<MathInput value={form.minimum} disabled={locked} onChange={v => change({ minimum: digits(v) })} /></label>
+        <label>Margin % on flat items<MathInput value={form.margin} disabled={locked} onChange={v => change({ margin: digits(v) })} /></label>
       </div>
       {group('percent', 'Covered by the percentage')}
       {group('flat', 'Flat charges')}
