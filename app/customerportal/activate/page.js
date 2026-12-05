@@ -6,6 +6,7 @@ import { takeReturnPath } from '../../../lib/returnPath';
 import { useSettings } from '../../../lib/useSettings';
 import { companyProfile } from '../../../lib/companyProfile';
 import AuthScreen from '../../../components/AuthScreen';
+import PasswordInput from '../../../components/PasswordInput';
 
 export default function ActivatePage() {
   return (
@@ -118,9 +119,9 @@ function ActivatePageInner() {
           <label htmlFor="activateEmail">Email</label>
           <input id="activateEmail" type="email" value={validation.email} disabled />
           <label htmlFor="activatePassword" style={{ marginTop: 10 }}>Password</label>
-          <input id="activatePassword" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={6} required autoFocus />
+          <PasswordInput id="activatePassword" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} minLength={6} required autoFocus />
           <label htmlFor="activateConfirm" style={{ marginTop: 10 }}>Confirm password</label>
-          <input id="activateConfirm" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={6} required />
+          <PasswordInput id="activateConfirm" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={6} required />
           {error && <div className="error-text">{error}</div>}
           <button className="btn btn-primary" type="submit" disabled={submitting} style={{ width: '100%', justifyContent: 'center', marginTop: 18 }}>
             {submitting ? 'Setting up…' : 'Create Account'}

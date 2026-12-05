@@ -8,7 +8,8 @@ import { createPortal } from 'react-dom';
 import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { useStaffAuth } from '../lib/staffAuthContext';
-import { BLOCK_M_PATH, BLOCK_M_BOX, WORDMARK } from '../lib/brand/tokens';
+import PasswordInput from './PasswordInput';
+import { WORDMARK } from '../lib/brand/tokens';
 import { judge, sessionSignedAt, isPhone } from '../lib/sessionGuard';
 import { deviceUnlockAvailable, hasDeviceUnlock, setUpDeviceUnlock, unlockWithDevice } from '../lib/deviceUnlock';
 
@@ -168,14 +169,13 @@ function LockScreen({ uid, email, onOpen, onSignOut }) {
             {saved && <button type="button" className="app-lock-main" onClick={withDevice}>Unlock with Face ID or fingerprint</button>}
             <form onSubmit={withPassword}>
               <label htmlFor="app-lock-password">Password</label>
-              <input id="app-lock-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
+              <PasswordInput id="app-lock-password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
               <button type="submit" className={saved ? 'app-lock-second' : 'app-lock-main'} disabled={busy}>{busy ? 'Checking…' : 'Unlock'}</button>
             </form>
             <button type="button" className="app-lock-quiet" onClick={onSignOut}>Sign out</button>
           </>
         )}
         {error && <div className="app-lock-error" role="alert">{error}</div>}
-        <svg className="login-mark" viewBox={`0 0 ${BLOCK_M_BOX.width} ${BLOCK_M_BOX.height}`} aria-hidden="true"><path d={BLOCK_M_PATH} fill="currentColor" /></svg>
       </div>
     </dialog>,
     document.body,

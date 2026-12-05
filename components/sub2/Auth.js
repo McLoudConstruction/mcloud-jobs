@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import OutShell from './OutShell';
 import { useLang } from './lang';
 import { Segmented } from './ui';
+import PasswordInput from '../PasswordInput';
 import { supabase } from '../../lib/supabaseClient';
 
 export function LandingScreen() {
@@ -97,7 +98,7 @@ function Login({ words }) {
       <form onSubmit={submit} noValidate>
         <label htmlFor="email">{t('email')}</label>
         <input id="email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
-        {mode === 'password' && <><label htmlFor="password">{t('password')}</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></>}
+        {mode === 'password' && <><label htmlFor="password">{t('password')}</label><PasswordInput id="password" showLabel={t('showPassword')} hideLabel={t('hidePassword')} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></>}
         {error && <p className="sb-error" role="alert">{error}</p>}
         {notice && <p className="sb-ok" role="status">{notice}</p>}
         <div className="sb-actions"><button type="submit" className="sb-btn primary big" style={{ width: '100%' }} disabled={busy}>{busy ? t('sending') : t(mode === 'link' ? 'emailLink' : 'signIn')}</button></div>
@@ -150,7 +151,7 @@ export function ResetScreen() {
       {state === 'ok' && (
         <form onSubmit={save} noValidate>
           <label htmlFor="newPassword">{t('newPassword')}</label>
-          <input id="newPassword" type="password" autoComplete="new-password" value={value} onChange={e => setValue(e.target.value)} />
+          <PasswordInput id="newPassword" showLabel={t('showPassword')} hideLabel={t('hidePassword')} autoComplete="new-password" value={value} onChange={e => setValue(e.target.value)} />
           {error && <p className="sb-error" role="alert">{error}</p>}
           <div className="sb-actions"><button type="submit" className="sb-btn primary big" disabled={busy}>{busy ? t('saving') : t('setPassword')}</button></div>
         </form>

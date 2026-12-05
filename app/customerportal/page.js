@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import AuthScreen from '../../components/AuthScreen';
+import PasswordInput from '../../components/PasswordInput';
 import { useRouter } from 'next/navigation';
 import { saveReturnPath, takeReturnPath } from '../../lib/returnPath';
 import { passkeysSupported, signInWithPasskey } from '../../lib/passkeyClient';
@@ -104,7 +105,7 @@ export default function PortalLoginPage() {
                 <label htmlFor="pwEmail">Email</label>
                 <input id="pwEmail" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
                 <label htmlFor="password">Password</label>
-                <input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+                <PasswordInput id="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
                 {error && <div className="error-text">{error}</div>}
                 <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: '100%', justifyContent: 'center', marginTop: 18 }}>
                   {loading ? 'Signing in…' : 'Sign in'}

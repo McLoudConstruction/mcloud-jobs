@@ -15,7 +15,7 @@ test('sign in links stop at the hourly limit', async () => {
 
 test('wildcards in an address are matched literally, and a log error never blocks', async () => {
   const c = client({ count: 99, error: { message: 'down' } });
-  assert.equal(await tooManyLinks(c.q, ' a_b%@x.com ', Date.parse('2026-12-03T12:00:00Z')), false);
+  assert.equal(await tooManyLinks(c.q, ' a_b%@x.com ', { now: Date.parse('2026-12-03T12:00:00Z') }), false);
   assert.equal(c.seen.pattern, 'a\\_b\\%@x.com');
   assert.equal(c.seen.since, '2026-12-03T11:00:00.000Z');
 });

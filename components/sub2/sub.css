@@ -253,5 +253,7 @@
 .cx.cx-sub.sb-card { min-height: 0; padding: 0; background: transparent; }
 .cx-sub .sb-card-lang { display: flex; justify-content: flex-end; }
 .cx-sub .sb-card-call { margin: 14px 0 0; font-size: 13.5px; text-align: center; }
-.login-card:has(.sb-card) { background: #fff; }
-.login-card:has(.sb-card) .login-mark { color: #1c1b19; }
+.login-card .cx.cx-sub { --line: #cdc4b1; }
+.login-card .cx-sub input:not([type='checkbox']):not([type='radio']):not([type='file']) { background: #f6f3ec; }
+.login-card .cx-sub .sb-btn.primary { background: #2b2a28; border-color: #2b2a28; }
+.login-card .cx-sub .sb-btn:not(.primary), .login-card .cx-sub .sb-door, .login-card .cx-sub .sb-seg, .login-card .cx-sub .sb-seg button:not([aria-pressed='true']) { background: #f6f3ec; }
