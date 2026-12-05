@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { useStaffAuth } from '../lib/staffAuthContext';
+import { BLOCK_M_PATH, BLOCK_M_BOX, WORDMARK } from '../lib/brand/tokens';
 import { judge, sessionSignedAt, isPhone } from '../lib/sessionGuard';
 import { deviceUnlockAvailable, hasDeviceUnlock, setUpDeviceUnlock, unlockWithDevice } from '../lib/deviceUnlock';
 
@@ -154,7 +155,7 @@ function LockScreen({ uid, email, onOpen, onSignOut }) {
   return createPortal(
     <dialog ref={dialog} className="app-lock" aria-label="McLoud Jobs is locked" onCancel={e => e.preventDefault()}>
       <div className="app-lock-card">
-        <img src="/loading-logo.png" alt="McLoud Construction" />
+        <img src={WORDMARK.src} alt={WORDMARK.alt} width={WORDMARK.width} height={WORDMARK.height} />
         {offer ? (
           <>
             <p>Use Face ID or your fingerprint to unlock next time?</p>
@@ -174,6 +175,7 @@ function LockScreen({ uid, email, onOpen, onSignOut }) {
           </>
         )}
         {error && <div className="app-lock-error" role="alert">{error}</div>}
+        <svg className="login-mark" viewBox={`0 0 ${BLOCK_M_BOX.width} ${BLOCK_M_BOX.height}`} aria-hidden="true"><path d={BLOCK_M_PATH} fill="currentColor" /></svg>
       </div>
     </dialog>,
     document.body,

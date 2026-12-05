@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
+import AuthScreen from '../../components/AuthScreen';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,8 +28,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="login-wrap">
-      <div className="login-card">
+    <AuthScreen>
         <h1>McLoud Jobs</h1>
         <p className="sub">{idle ? 'You were signed out after 12 hours without activity. Sign in to continue.' : 'Sign in to manage projects, estimates, and updates.'}</p>
         <form onSubmit={handleSubmit}>
@@ -41,7 +41,6 @@ export default function LoginPage() {
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-      </div>
-    </div>
+    </AuthScreen>
   );
 }

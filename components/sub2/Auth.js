@@ -31,7 +31,7 @@ export function LandingScreen() {
 
   const door = (title, sub) => <span><strong>{title}</strong><small>{sub}</small></span>;
   return (
-    <OutShell words={words}>
+    <OutShell words={words} signIn>
       <h1 className="sb-title">{t('portalName')}</h1>
       <p>{t('landingSub')}</p>
       <Link className="sb-door" href="/sub-portal/login?role=admin">{door(t('imAdmin'), t('imAdminSub'))}</Link>
@@ -110,7 +110,7 @@ function Login({ words }) {
 
 export function LoginScreen() {
   const words = useLang();
-  return <OutShell words={words}><Suspense fallback={null}><Login words={words} /></Suspense></OutShell>;
+  return <OutShell words={words} signIn><Suspense fallback={null}><Login words={words} /></Suspense></OutShell>;
 }
 
 export function ResetScreen() {
@@ -143,7 +143,7 @@ export function ResetScreen() {
   }
 
   return (
-    <OutShell words={words}>
+    <OutShell words={words} signIn>
       <h1 className="sb-title">{t('resetTitle')}</h1>
       {state === 'bad' && <><p className="sb-error" role="alert">{t('resetBad')}</p><p><Link className="sb-btn" href="/sub-portal/login">{t('backToSignIn')}</Link></p></>}
       {state === 'done' && <p className="sb-ok" role="status">{t('resetDone')}</p>}
