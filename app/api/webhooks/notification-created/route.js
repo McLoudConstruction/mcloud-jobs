@@ -1,5 +1,6 @@
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { sendMail } from '../../../../lib/sendMail';
+import { pushStaffNotification } from '../../../../lib/pushSend';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { buildOwnerNotificationEmail } from '../../../../lib/emailTemplates';
 
@@ -29,6 +30,8 @@ export async function POST(request) {
   if (!message) return Response.json({ error: 'Missing message.' }, { status: 400 });
 
   const admin = getAdminClient();
+  // Push goes out whether or not the notification email below is set up.
+  await pushStaffNotification(admin, body.id);
   const { data: settings } = await admin.from('app_settings').select('notification_email').eq('id', 1).maybeSingle();
   const to = settings?.notification_email;
   // Notification emails are opt-in via Settings → Automation — a blank
@@ -43,13 +46,13 @@ export async function POST(request) {
 
   try {
     const { subject, html, text } = buildOwnerNotificationEmail({ message, jobNumber });
-    const { provider } = await sendMail({ to, subject, html, text, jobId: jobId || undefined, noInbox: true });
+    const { provider, messageId } = await sendMail({ to, subject, html, text, jobId: jobId || undefined, noInbox: true });
     // This was the one email in the app that never showed up in
     // Communications Log — every other send (docs, invites, cron
     // follow-ups, sub approve/decline) already logs on both success and
     // failure. Closing that gap here rather than leaving the owner's own
     // copy-email as the one unaudited channel.
-    await logCommunication({ category: 'owner_notification', toEmail: to, subject, jobId: jobId || null, sentBy: 'system (notification trigger)', status: 'sent', provider });
+    await logCommunication({ category: 'owner_notification', toEmail: to, subject, jobId: jobId || null, sentBy: 'system (notification trigger)', status: 'sent', provider, messageId });
     return Response.json({ sent: true });
   } catch (err) {
     console.error('Failed to email owner about notification:', err.message);

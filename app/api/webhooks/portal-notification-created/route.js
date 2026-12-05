@@ -1,5 +1,6 @@
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { sendMail } from '../../../../lib/sendMail';
+import { pushSubNotification } from '../../../../lib/pushSend';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { buildMessageReceivedEmail, buildRfpAwardedEmail, buildRfpReminderEmail, buildPaymentFailedEmail, buildPortalAlertEmail } from '../../../../lib/emailTemplates';
 import { jobGreeting } from '../../../../lib/names';
@@ -56,6 +57,8 @@ export async function POST(request) {
   if (category === 'review_request') return Response.json({ skipped: true, reason: 'Review invitations are emailed separately.' });
 
   const admin = getAdminClient();
+  // Subcontractors get a push as well as the email. Customers never do.
+  if (recipientKind === 'subcontractor') await pushSubNotification(admin, body.id);
   const logCategory = category || 'portal_notification';
   let to = null;
   let payload = null;
@@ -100,8 +103,8 @@ export async function POST(request) {
       return Response.json({ error: `Unknown recipient_kind: ${recipientKind}` }, { status: 400 });
     }
 
-    const { provider } = await sendMail({ to, ...payload, jobId: jobId || undefined, category: logCategory });
-    await logCommunication({ category: logCategory, toEmail: to, subject: payload.subject, jobId: jobId || null, sentBy: 'system (portal notification)', status: 'sent', provider });
+    const { provider, messageId } = await sendMail({ to, ...payload, jobId: jobId || undefined, category: logCategory });
+    await logCommunication({ category: logCategory, toEmail: to, subject: payload.subject, jobId: jobId || null, sentBy: 'system (portal notification)', status: 'sent', provider, messageId });
     return Response.json({ sent: true });
   } catch (err) {
     console.error('Failed to email portal notification recipient:', err.message);

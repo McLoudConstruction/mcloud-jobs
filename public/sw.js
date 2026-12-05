@@ -54,3 +54,32 @@ self.addEventListener('fetch', event => {
     );
   }
 });
+
+// Web push, for staff and subcontractor logins.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data.json(); } catch { /* show the plain notice below */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'McLoud Construction', {
+    body: data.body || 'You have a new notification.',
+    icon: '/icon-192.png',
+    tag: data.tag,
+    data: { url: data.url },
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  let target = new URL(event.notification.data?.url || '/', self.location.origin);
+  // Only places inside this app.
+  if (target.origin !== self.location.origin) target = new URL('/', self.location.origin);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      try {
+        const focused = await client.focus();
+        if (await focused.navigate(target.href)) return;
+      } catch { /* try the next one, or open a new window */ }
+    }
+    await self.clients.openWindow(target.href);
+  })());
+});

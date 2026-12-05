@@ -31,8 +31,8 @@ export async function POST(request) {
     const failed = [];
     async function send(to, email, category) {
       try {
-        const { provider } = await sendMail({ to, ...email, category, sentBy: user?.email || null });
-        await logCommunication({ category, toEmail: to, subject: email.subject, sentBy: user?.email || null, status: 'sent', provider });
+        const { provider, messageId } = await sendMail({ to, ...email, category, sentBy: user?.email || null });
+        await logCommunication({ category, toEmail: to, subject: email.subject, sentBy: user?.email || null, status: 'sent', provider, messageId });
         sent.push(to);
       } catch (err) {
         await logCommunication({ category, toEmail: to, subject: email.subject, sentBy: user?.email || null, status: 'failed', errorMessage: err.message });

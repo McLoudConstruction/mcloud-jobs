@@ -32,8 +32,8 @@ async function emailLink(admin, { to, url, jobId, user, expiresAt }) {
   const log = { category: CATEGORY, toEmail: to, subject: mail.subject, jobId, sentBy: user.email };
   try {
     // A reply from the family member goes to the homeowner who sent it.
-    const { provider, subject } = await sendMail({ to, ...mail, jobId, category: CATEGORY, replyTo: isStaff ? undefined : user.email });
-    await logCommunication({ ...log, subject, provider });
+    const { provider, subject, messageId } = await sendMail({ to, ...mail, jobId, category: CATEGORY, replyTo: isStaff ? undefined : user.email });
+    await logCommunication({ ...log, subject, provider, messageId });
   } catch (err) {
     await logCommunication({ ...log, status: 'failed', errorMessage: err.message });
     return fail('The email could not be sent. You can still copy the link.', 502);

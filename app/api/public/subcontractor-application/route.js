@@ -163,8 +163,8 @@ export async function POST(request) {
     if (contactEmail) {
       try {
         const { subject, html, text } = buildSubApplicationReceivedEmail({ companyName });
-        const { provider } = await sendMail({ to: contactEmail, subject, html, text, category: 'sub_application_received' });
-        await logCommunication({ category: 'sub_application_received', toEmail: contactEmail, subject, status: 'sent', provider });
+        const { provider, messageId } = await sendMail({ to: contactEmail, subject, html, text, category: 'sub_application_received' });
+        await logCommunication({ category: 'sub_application_received', toEmail: contactEmail, subject, status: 'sent', provider, messageId });
       } catch (mailErr) {
         await logCommunication({ category: 'sub_application_received', toEmail: contactEmail, status: 'failed', errorMessage: mailErr.message });
         console.error('Failed to send subcontractor application confirmation:', mailErr.message);

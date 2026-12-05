@@ -21,9 +21,9 @@ export async function POST(request) {
       return Response.json({ error: 'No recipient email is on file for this job yet.' }, { status: 400 });
     }
 
-    const { provider, subject: taggedSubject } = await sendMail(body);
+    const { provider, subject: taggedSubject, messageId } = await sendMail(body);
 
-    await logCommunication({ ...logMeta, subject: taggedSubject || logMeta.subject, status: 'sent', provider });
+    await logCommunication({ ...logMeta, subject: taggedSubject || logMeta.subject, status: 'sent', provider, messageId });
 
     // sendMail() files job-tagged sends onto the job's email thread itself.
 
