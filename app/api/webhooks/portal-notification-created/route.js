@@ -103,8 +103,8 @@ export async function POST(request) {
       return Response.json({ error: `Unknown recipient_kind: ${recipientKind}` }, { status: 400 });
     }
 
-    const { provider } = await sendMail({ to, ...payload, jobId: jobId || undefined, category: logCategory });
-    await logCommunication({ category: logCategory, toEmail: to, subject: payload.subject, jobId: jobId || null, sentBy: 'system (portal notification)', status: 'sent', provider });
+    const { provider, messageId } = await sendMail({ to, ...payload, jobId: jobId || undefined, category: logCategory });
+    await logCommunication({ category: logCategory, toEmail: to, subject: payload.subject, jobId: jobId || null, sentBy: 'system (portal notification)', status: 'sent', provider, messageId });
     return Response.json({ sent: true });
   } catch (err) {
     console.error('Failed to email portal notification recipient:', err.message);

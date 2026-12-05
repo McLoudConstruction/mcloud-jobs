@@ -40,7 +40,7 @@ export async function POST(request, { params }) {
       const mail = codeEmail(code);
       try {
         const sent = await sendMail({ to: data.email, ...mail, jobId: data.job_id, sensitive: true, category: 'sign_code' });
-        await logCommunication({ category: 'sign_code', toEmail: data.email, subject: sent.subject || mail.subject, jobId: data.job_id, status: 'sent', provider: sent.provider });
+        await logCommunication({ category: 'sign_code', toEmail: data.email, subject: sent.subject || mail.subject, jobId: data.job_id, messageId: sent.messageId, status: 'sent', provider: sent.provider });
       } catch (err) {
         await logCommunication({ category: 'sign_code', toEmail: data.email, subject: mail.subject, jobId: data.job_id, status: 'failed', errorMessage: err.message });
         return fail('We could not send the code. Please try again, or contact us.', 502);

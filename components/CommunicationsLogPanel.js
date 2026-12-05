@@ -1,8 +1,11 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { statusFor, viewedAfter } from '../lib/deliveryStatus';
 
 const PAGE_SIZE = 50;
+
+const TONES = { good: '#3a6b45', wait: 'var(--ink-soft)', bad: '#a13f3f' };
 
 const CATEGORY_LABELS = {
   general: 'General',
@@ -35,8 +38,19 @@ function fmtDateTime(v) {
   return new Date(v).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+function StatusCell({ row, delivery, viewed }) {
+  const state = statusFor(row, delivery);
+  return (
+    <td title={state.detail || undefined}>
+      <span style={{ fontSize: 11, fontWeight: 600, color: TONES[state.tone] }}>{state.label}</span>
+      {viewed && <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>Estimate viewed {fmtDateTime(viewed)}</div>}
+    </td>
+  );
+}
+
 export default function CommunicationsLogPanel() {
   const [rows, setRows] = useState([]);
+  const [extra, setExtra] = useState({ deliveries: {}, opens: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -73,6 +87,22 @@ export default function CommunicationsLogPanel() {
     setLoading(false);
   }, []);
 
+  // Delivery results and estimate opens for the lines on screen. Either one
+  // failing leaves the plain Sent or Failed.
+  useEffect(() => {
+    let live = true;
+    const ids = rows.map(r => r.provider_message_id).filter(Boolean);
+    const jobIds = [...new Set(rows.map(r => r.job_id).filter(Boolean))];
+    const oldest = rows.length ? rows[rows.length - 1].sent_at : null;
+    Promise.all([
+      ids.length ? supabase.from('email_deliveries').select('provider_message_id, status, detail').in('provider_message_id', ids) : { data: [] },
+      jobIds.length ? supabase.from('estimate_engagement_events').select('job_id, created_at').eq('event', 'open').in('viewer', ['customer', 'link']).in('job_id', jobIds).gte('created_at', oldest).order('created_at').limit(1000) : { data: [] },
+    ]).then(([d, o]) => {
+      if (live) setExtra({ deliveries: Object.fromEntries((d.data || []).map(x => [x.provider_message_id, x])), opens: o.data || [] });
+    });
+    return () => { live = false; };
+  }, [rows]);
+
   useEffect(() => {
     supabase.from('communications_log').select('category').then(({ data }) => {
       if (data) setCategories(Array.from(new Set(data.map(r => r.category))).sort());
@@ -102,7 +132,8 @@ export default function CommunicationsLogPanel() {
     <div>
       <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 14 }}>
         Every email the system has sent — document notifications, portal and staff invites, work orders,
-        review requests, and the automated follow-ups and schedule reminders — with who it went to, when, and whether it succeeded.
+        review requests, and the automated follow-ups and schedule reminders — with who it went to, when, and what happened to it.
+        Sent means it left the app. Delivered means the recipient's mail server accepted it.
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -138,7 +169,7 @@ export default function CommunicationsLogPanel() {
                 <th style={{ width: 150 }}>Type</th>
                 <th style={{ width: 130 }}>Job</th>
                 <th style={{ width: 150 }}>Sent By</th>
-                <th style={{ width: 80 }}>Status</th>
+                <th style={{ width: 130 }}>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -155,11 +186,7 @@ export default function CommunicationsLogPanel() {
                   <td>{categoryLabel(r.category)}</td>
                   <td>{r.jobs ? `#${r.jobs.project_number}` : '—'}</td>
                   <td style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.sent_by || '—'}</td>
-                  <td>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: r.status === 'sent' ? '#3a6b45' : '#a13f3f' }}>
-                      {r.status === 'sent' ? 'Sent' : 'Failed'}
-                    </span>
-                  </td>
+                  <StatusCell row={r} delivery={extra.deliveries[r.provider_message_id]} viewed={viewedAfter(r, extra.opens)} />
                 </tr>
               ))}
             </tbody>

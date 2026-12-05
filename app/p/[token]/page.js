@@ -39,7 +39,12 @@ function Estimate({ doc, token, family, signOnce, expired, namedSigner }) {
   const tracking = useEngagement({
     ready: true,
     watch: view.paged,
-    send: events => fetch(`/api/public/share/${token}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }), keepalive: true }),
+    send: async events => {
+      // Staff signed in on this device are previewing, not the customer.
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user?.app_metadata?.role === 'admin') return;
+      await fetch(`/api/public/share/${token}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }), keepalive: true });
+    },
   });
 
   async function download() {

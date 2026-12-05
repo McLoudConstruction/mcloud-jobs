@@ -47,8 +47,8 @@ export async function POST(request) {
         totalLabel: formatMoney(data.after), description: data.description, approvedLabel: data.approval?.atLabel || data.approvedLabel,
       });
       const filename = changeOrderPdfName(data);
-      const { provider } = await sendMail({ to: user.email, subject, html, text, category: 'change_order_approved', jobId: job.id, attachmentBase64: Buffer.from(bytes).toString('base64'), attachmentFilename: filename });
-      await logCommunication({ category: 'change_order_approved', toEmail: user.email, subject, jobId: job.id, sentBy: 'system (change order approval)', status: 'sent', provider });
+      const { provider, messageId } = await sendMail({ to: user.email, subject, html, text, category: 'change_order_approved', jobId: job.id, attachmentBase64: Buffer.from(bytes).toString('base64'), attachmentFilename: filename });
+      await logCommunication({ category: 'change_order_approved', toEmail: user.email, subject, jobId: job.id, sentBy: 'system (change order approval)', messageId, status: 'sent', provider });
     } catch (err) {
       await admin.from('change_orders').update({ approval_email_sent_at: null }).eq('id', co.id);
       throw err;

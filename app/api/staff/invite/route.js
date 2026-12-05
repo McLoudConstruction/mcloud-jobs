@@ -103,8 +103,8 @@ export async function POST(request) {
         actionLink: login.actionLink,
       });
       try {
-        const { provider } = await sendMail({ to: email, subject, html, text, sentBy: caller.email, sensitive: true, category: 'staff_invite' });
-        await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'sent', provider });
+        const { provider, messageId } = await sendMail({ to: email, subject, html, text, sentBy: caller.email, sensitive: true, category: 'staff_invite' });
+        await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'sent', provider, messageId });
       } catch (sendErr) {
         await logCommunication({ category: 'staff_invite', toEmail: email, subject, sentBy: caller.email, status: 'failed', errorMessage: sendErr.message, provider: 'unknown' });
         return Response.json({ success: true, userId, warning: `Account added, but the invite email failed: ${sendErr.message}. Use Resend invite to try again.` });
