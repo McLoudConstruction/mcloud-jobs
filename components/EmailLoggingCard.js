@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
+import { settingsHref } from '../lib/links';
 
-// Settings > Integrations: turn on email logging for each connected Google or
+// Settings, Email and alerts: turn on email logging for each connected Google or
 // Microsoft account. Once on, sent and received mail is scanned on the daily
 // sync (or on demand here) and every message involving a saved Person,
 // Property or Company address is logged on that record. Mail with no match
@@ -74,7 +76,7 @@ export default function EmailLoggingCard() {
     }
   }
 
-  if (!accounts || accounts.length === 0) return null;
+  if (!accounts) return null;
 
   return (
     <div className="card">
@@ -83,6 +85,10 @@ export default function EmailLoggingCard() {
         Logs sent and received email on the matching Person, Property or Company, using the email addresses saved on each record. Only emails that involve a saved address are stored. Everything else in the inbox is left alone. Runs automatically once a day.
       </div>
 
+      {accounts.length === 0 && !error && (
+        <div className="set-note">Connect Google or Microsoft under <Link href={settingsHref('connections')}>Connections</Link> first.</div>
+      )}
+
       {accounts.map(a => (
         <div key={a.provider} style={{ padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -90,7 +96,7 @@ export default function EmailLoggingCard() {
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>{NAMES[a.provider]} mail{a.email ? `: ${a.email}` : ''}</div>
               {!a.hasMailScope && (
                 <div style={{ fontSize: 12, color: '#a13f3f', marginTop: 4 }}>
-                  This connection does not have mail access yet. Disconnect and connect {NAMES[a.provider]} again above, then come back here.
+                  This connection does not have mail access yet. Disconnect and connect {NAMES[a.provider]} again under Connections, then come back here.
                 </div>
               )}
               {a.hasMailScope && a.enabled && (

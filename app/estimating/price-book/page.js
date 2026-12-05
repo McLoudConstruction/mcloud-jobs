@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { useRequireAuth } from '../../../lib/useAuth';
 import AppShell from '../../../components/AppShell';
-import GcRates from '../../../components/GcRates';
 import PriceBookLight from '../../../components/v2/PriceBookLight';
 import { askConfirm } from '../../../lib/dialogs';
 import { COST_TYPES } from '../../../lib/constants';
 import { nameKey, parseAmount } from '../../../lib/priceBook';
 import LoadingScreen from '../../../components/LoadingScreen';
+import { useStaffAuth } from '../../../lib/staffAuthContext';
+import { canAccessPath } from '../../../lib/permissions';
+import { settingsHref } from '../../../lib/links';
 
 const TYPES = [{ value: 'material', label: 'Material' }, ...COST_TYPES];
 const EMPTY = { name: '', cost_type: 'material', unit: '', unit_cost: '', margin_percent: '', trade: '' };
@@ -16,10 +18,9 @@ const PAGE = 1000;
 
 export default function PriceBookPage() {
   const { session, loading } = useRequireAuth();
+  const { role } = useStaffAuth();
   const [items, setItems] = useState(null);
   const [defaults, setDefaults] = useState({ marginPercent: 25, taxPercent: 0 });
-  const [defaultsForm, setDefaultsForm] = useState({ margin: '', tax: '' });
-  const [defaultsNote, setDefaultsNote] = useState('');
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [showRemoved, setShowRemoved] = useState(false);
@@ -46,23 +47,10 @@ export default function PriceBookPage() {
     const margin = data?.default_margin_percent ?? 25;
     const tax = data?.default_material_tax_percent ?? null;
     setDefaults({ marginPercent: Number(margin), taxPercent: tax === null ? 0 : Number(tax) });
-    setDefaultsForm({ margin: String(Number(margin)), tax: tax === null ? '' : String(Number(tax)) });
   }, []);
 
   useEffect(() => { if (session) { load(); loadDefaults(); } }, [session, load, loadDefaults]);
 
-  async function writeDefaults(values) {
-    const margin = parseAmount(values.margin);
-    const tax = parseAmount(values.tax);
-    if (margin === null || !(margin >= 0 && margin < 100)) { setDefaultsNote('Margin must be 0 to under 100.'); return false; }
-    if (tax !== null && !(tax >= 0 && tax < 100)) { setDefaultsNote('Tax must be 0 to under 100.'); return false; }
-    const { data, error: err } = await supabase.from('app_settings').update({ default_margin_percent: margin, default_material_tax_percent: tax }).eq('id', 1).select('id');
-    if (err || !data?.length) { setDefaultsNote(`Not saved: ${err?.message || 'you do not have access to settings.'}`); return false; }
-    setDefaultsNote('Saved.');
-    stamp();
-    await loadDefaults();
-    return true;
-  }
   // Clears the margins set item by item, so every item follows the company margin.
   async function useDefaultEverywhere() {
     const own = (items || []).filter(i => i.active && i.margin_percent !== null);
@@ -121,13 +109,12 @@ export default function PriceBookPage() {
   return (
     <AppShell>
       <PriceBookLight
-        items={items} shown={shown} types={TYPES} defaults={defaults} defaultsForm={defaultsForm} setDefaultsForm={setDefaultsForm}
-        defaultsNote={defaultsNote} setDefaultsNote={setDefaultsNote} writeDefaults={writeDefaults} useDefaultEverywhere={useDefaultEverywhere}
+        items={items} shown={shown} types={TYPES} defaults={defaults} canSetDefaults={canAccessPath(role, settingsHref('estimates'))}
+        useDefaultEverywhere={useDefaultEverywhere}
         search={search} setSearch={setSearch} type={type} setType={setType} showRemoved={showRemoved} setShowRemoved={setShowRemoved}
         form={form} set={set} addItem={addItem} adding={adding} error={error} limit={limit} setLimit={setLimit}
         saveItem={saveItem} reload={load} savedAt={savedAt}
       />
-      <div className="container container-wide lt"><GcRates /></div>
     </AppShell>
   );
 }

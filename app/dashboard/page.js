@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useRequireAuth } from '../../lib/useAuth';
 import { useSettings, widgetEnabled } from '../../lib/useSettings';
 import AppShell from '../../components/AppShell';
+import DashboardCustomize from '../../components/DashboardCustomize';
 import MobileFab from '../../components/MobileFab';
 import RouteBuilderModal from '../../components/RouteBuilderModal';
 import ManualRouteBuilderModal from '../../components/ManualRouteBuilderModal';
@@ -294,7 +295,10 @@ export default function DashboardPage() {
       <div className="container">
         <div className="top-actions">
           <h2 style={{ margin: 0, color: 'var(--heading)' }}>Dashboard</h2>
-          {!isMobile && <Link href="/jobs/new" className="btn btn-primary">+ New Opportunity</Link>}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <DashboardCustomize />
+            {!isMobile && <Link href="/jobs/new" className="btn btn-primary">+ New Opportunity</Link>}
+          </div>
         </div>
 
         {isMobile && (
@@ -317,7 +321,7 @@ export default function DashboardPage() {
               // quadrant only exists when its widget is on, so the
               // divider logic is computed from the visible list's actual
               // shape rather than nth-child (which would misplace borders
-              // whenever one quadrant is toggled off in Settings).
+              // whenever one quadrant is toggled off).
               const quadrants = [
                 show('cash') && {
                   key: 'cash', label: 'Cash', tiles: [

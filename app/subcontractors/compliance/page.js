@@ -110,7 +110,7 @@ export default function ComplianceOverviewPage() {
         </div>
         {enforcement && (
           <div style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '4px 0 14px' }}>
-            Enforcement: <b>{enforcement.label}</b>. Change this and the required documents in Settings.
+            Enforcement: <b>{enforcement.label}</b>. Change this and the required documents in Settings, Subcontractors.
           </div>
         )}
 

@@ -144,7 +144,7 @@ export default function SendEmailButton({ to, name = '', firstName = '', company
           ))}
           {templates && templates.length === 0 && !loadError && (
             <div style={{ fontSize: 12, color: 'var(--ink-soft)', padding: '4px 8px 8px' }}>
-              No templates yet. Add some under Settings, Email Templates.
+              No templates yet. Add some under Settings, Email and alerts.
             </div>
           )}
           <button

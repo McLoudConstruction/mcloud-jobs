@@ -129,8 +129,8 @@ export default function StaffPhotoEditor({ userId, name, email, onSaved }) {
   }
 
   return (
-    <div className="card">
-      <h3>Photo and bio</h3>
+    <div className="set-sub">
+      <h4>Photo and bio</h4>
       <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Customers see these on estimates you prepare.</div>
       {!source ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>

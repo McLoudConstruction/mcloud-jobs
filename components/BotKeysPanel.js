@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { askConfirm } from '../lib/dialogs';
 
-// Settings > Bots (owner only). Create, list and revoke the keys that outside
+// Settings, Team and access (owner only). Create, list and revoke the keys that outside
 // bots use to reach the sales side of the platform, and see what they did.
 //
 // Everything here goes through the database functions from migration 161
@@ -131,7 +131,7 @@ export default function BotKeysPanel() {
   return (
     <div className="card">
       <div className="section-actions" style={{ marginTop: 0, marginBottom: 14, justifyContent: 'space-between' }}>
-        <h3 style={{ margin: 0 }}>Bot Access (Sales only)</h3>
+        <h3 style={{ margin: 0 }}>Bot keys (sales only)</h3>
         <button className="btn btn-primary btn-sm" type="button" onClick={() => setFormOpen(o => !o)}>
           {formOpen ? 'Cancel' : 'New bot key'}
         </button>

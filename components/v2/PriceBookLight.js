@@ -11,6 +11,8 @@ import PriceBookImport from '../PriceBookImport';
 import BookWording, { hasWording } from '../BookWording';
 import { PriceHistory, priceMoney as money } from '../PriceBookRow';
 import SectionHead from './SectionHead';
+import Link from 'next/link';
+import { settingsHref } from '../../lib/links';
 
 const typeLabel = t => (t === 'material' ? 'Material' : costTypeLabel(t));
 const unitHint = t => (t === 'material' ? 'ea' : t === 'subcontractor' ? 'job' : 'hour');
@@ -49,25 +51,6 @@ function useUsage(ready) {
   return usage;
 }
 const usedText = (usage, id) => (!usage ? '' : usage.get(id) ? `Used on ${usage.get(id)} ${usage.get(id) === 1 ? 'estimate' : 'estimates'}` : 'Not used yet');
-
-function Token({ label, value, onSave }) {
-  const [draft, setDraft] = useState(null);
-  const cancelled = useRef(false);
-  if (draft === null) {
-    return <button type="button" className="lt-token" aria-label={`${label}, ${value || 0} percent. Change`} onClick={() => { cancelled.current = false; setDraft(value); }}>{value || 0}%</button>;
-  }
-  return (
-    <input className="lt-token" autoFocus inputMode="decimal" aria-label={`${label}, percent`} value={draft} onChange={e => setDraft(e.target.value)} onFocus={e => e.target.select()}
-      onBlur={async () => {
-        if (cancelled.current || draft === value) { setDraft(null); return; }
-        if (await onSave(draft)) setDraft(null);
-      }}
-      onKeyDown={e => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); }
-      }} />
-  );
-}
 
 function TradeSelect({ value, onChange, label, blank = 'None' }) {
   return (
@@ -159,7 +142,7 @@ function PhoneRow({ item, defaults, onSave, usage, open, onToggle }) {
 }
 
 export default function PriceBookLight(p) {
-  const { items, shown, types, defaults, defaultsForm, form, set, limit } = p;
+  const { items, shown, types, defaults, form, set, limit } = p;
   const narrow = useNarrow();
   const usage = useUsage(!!items);
   const [trade, setTrade] = useState('');
@@ -172,14 +155,6 @@ export default function PriceBookLight(p) {
     ? itemPrice({ cost_type: form.cost_type, unit_cost: parseAmount(form.unit_cost), margin_percent: parseAmount(form.margin_percent) }, defaults)
     : null;
 
-  const saveDefault = key => async value => {
-    const next = { ...defaultsForm, [key]: value };
-    p.setDefaultsForm(next);
-    p.setDefaultsNote('');
-    const ok = await p.writeDefaults(next);
-    if (!ok) p.setDefaultsForm(defaultsForm);
-    return true;
-  };
 
   async function add() {
     if (!form.name.trim()) return;
@@ -219,12 +194,11 @@ export default function PriceBookLight(p) {
 
       <div className="lt-sentence">
         <p>
-          New items get a <Token label="Default margin" value={defaultsForm.margin} onSave={saveDefault('margin')} /> margin, and estimates add{' '}
-          <Token label="Sales tax on materials" value={defaultsForm.tax} onSave={saveDefault('tax')} /> sales tax on materials unless I change it on the job.
+          New items get a {defaults.marginPercent}% margin, and estimates add {defaults.taxPercent}% sales tax on materials unless changed on the job.
+          {p.canSetDefaults && <> <Link className="lt-text" href={settingsHref('estimates')}>Change in Settings</Link></>}
         </p>
         {own > 0 && <button type="button" className="lt-text" onClick={p.useDefaultEverywhere}>Apply {defaults.marginPercent}% to all items…</button>}
       </div>
-      {p.defaultsNote && p.defaultsNote !== 'Saved.' && <div className="lt-error" role="alert">{p.defaultsNote}</div>}
 
       <section aria-labelledby="pb-all">
         <SectionHead id="pb-all" title={p.showRemoved ? 'Removed items' : 'All items'} count={items ? list.length : null}>

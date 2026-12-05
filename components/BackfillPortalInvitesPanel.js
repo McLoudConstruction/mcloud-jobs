@@ -105,14 +105,14 @@ export default function BackfillPortalInvitesPanel() {
     await load();
   }
 
-  if (loading) return <div className="card"><h3>Portal Activation — Not Yet Invited</h3><div className="empty-state">Checking who still needs an invite…</div></div>;
+  if (loading) return <div className="card"><h3>Not yet invited to the portal</h3><div className="empty-state">Checking who still needs an invite…</div></div>;
 
   const candidates = summary?.candidates || [];
   const allVisibleSelected = candidates.length > 0 && candidates.every(c => selected.has(c.email));
 
   return (
     <div className="card">
-      <h3>Portal Activation — Not Yet Invited</h3>
+      <h3>Not yet invited to the portal</h3>
       <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 14 }}>
         Every active job whose customer hasn't set up a portal account yet, one row per opportunity —
         nothing sends unless you pick it. Check off a few and send them together, or send one at a time.

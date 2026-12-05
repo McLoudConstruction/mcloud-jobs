@@ -550,7 +550,7 @@ export default function JobCalendarPage() {
   const weeks = useMemo(() => buildWeeks(monthDate), [monthDate]);
 
   // Personal calendar events (Google/Microsoft) synced in via
-  // Settings → Integrations, cached in external_busy_events and
+  // Settings, Connections, cached in external_busy_events and
   // overlaid here so the office can see when someone's got something
   // personal going on, without seeing full calendar details.
   useEffect(() => {

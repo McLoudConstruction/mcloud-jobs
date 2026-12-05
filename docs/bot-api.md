@@ -18,7 +18,7 @@ A bot can never delete anything. Deleting is owner only, in the app. A PATCH rep
 ## Setup (owner, once)
 
 1. Run `supabase-migration-161-bot-sales-api.sql` in the Supabase SQL Editor (after migration 160), then `supabase-migration-162-owner-delete-and-touch-timeline.sql` (adds outreach history), then `supabase-migration-163-staff-touch-log.sql` (easier logging, plus staff can log touches by hand), then 164 and 165 (follow up lists, touches without a property), then `supabase-migration-166-bot-sales-people-companies.sql` (people, companies, prospect updates, follow up lists for bots).
-2. In the app go to Settings, then the Bots tab, then New bot key. Give it a name (shown on everything it creates), a requests per minute limit, and optionally an expiry date.
+2. In the app go to Settings, then Team and access, then New bot key. Give it a name (shown on everything it creates), a requests per minute limit, and optionally an expiry date.
 3. Copy the key. It is shown once. It looks like `mcb_` followed by 64 characters.
 4. To cut a bot off, press Revoke on its card. It stops working at once.
 
@@ -348,6 +348,6 @@ Rejected requests (422) count toward your rate limit, so fix the request instead
 
 ## Staff view
 
-Settings, then Bots, shows each key with its last use, 24 hour call count, prospects, people and companies added, touches logged, and a recent activity list. Everything a bot adds is marked in the database with `created_by_bot_id`, so it can be reviewed or removed by an owner. Every change a bot makes to an existing record is saved in the audit log with the value before and after.
+Settings, then Team and access, shows each key with its last use, 24 hour call count, prospects, people and companies added, touches logged, and a recent activity list. Everything a bot adds is marked in the database with `created_by_bot_id`, so it can be reviewed or removed by an owner. Every change a bot makes to an existing record is saved in the audit log with the value before and after.
 
 Every touch a bot logs, every sequence email, and mail from a connected mailbox shows in the Touches section of the Person, Property and Company popups. A touch on a person also shows on their property and company, labeled with the person's name.

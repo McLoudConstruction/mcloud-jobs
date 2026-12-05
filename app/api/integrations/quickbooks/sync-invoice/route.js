@@ -19,7 +19,7 @@ export async function POST(request) {
     .eq('staff_id', auth.staffId)
     .eq('provider', 'quickbooks')
     .single();
-  if (!connection) return NextResponse.json({ error: 'QuickBooks is not connected — connect it in Settings → Integrations first.' }, { status: 400 });
+  if (!connection) return NextResponse.json({ error: 'QuickBooks is not connected. Connect it in Settings, Connections first.' }, { status: 400 });
 
   const { data: draw } = await admin.from('invoices').select('*, jobs(customer_name)').eq('id', invoiceId).single();
   if (!draw) return NextResponse.json({ error: 'Invoice not found.' }, { status: 404 });

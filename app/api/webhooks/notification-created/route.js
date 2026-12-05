@@ -34,7 +34,7 @@ export async function POST(request) {
   await pushStaffNotification(admin, body.id);
   const { data: settings } = await admin.from('app_settings').select('notification_email').eq('id', 1).maybeSingle();
   const to = settings?.notification_email;
-  // Notification emails are opt-in via Settings → Automation — a blank
+  // Notification emails are opt-in via Settings, Email and alerts — a blank
   // address means "off," not a misconfiguration, so this isn't an error.
   if (!to) return Response.json({ skipped: true, reason: 'No notification_email configured.' });
 

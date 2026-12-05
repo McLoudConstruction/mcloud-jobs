@@ -1,4 +1,5 @@
 'use client';
+import { settingsHref } from '../lib/links';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '../lib/supabaseClient';
@@ -612,7 +613,7 @@ export default function MapRouteBuilderCore({ onClose, onRouteChanged, onRouteSa
     const found = await searchPlaces(homeAddress, TOKEN, null, 'address,poi');
     setHomeBusy(false);
     const hit = found[0];
-    if (!hit) { setError('Could not find your home address on the map. Check it in Settings.'); return; }
+    if (!hit) { setError('Could not find your home address on the map. Check it in Settings, My account.'); return; }
     chooseStart(homeAddress, { lat: hit.lat, lng: hit.lng });
   }
 
@@ -1444,7 +1445,7 @@ export default function MapRouteBuilderCore({ onClose, onRouteChanged, onRouteSa
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {homeAddress
                 ? <button type="button" className="btn btn-sm" onClick={useHome} disabled={homeBusy || !TOKEN} title={homeAddress}>{homeBusy ? 'Finding home…' : 'Start at home'}</button>
-                : <a className="btn btn-sm" href="/settings" style={{ textDecoration: 'none' }}>Set home address</a>}
+                : <a className="btn btn-sm" href={settingsHref('account')} style={{ textDecoration: 'none' }}>Set home address</a>}
               <button type="button" className="btn btn-sm" onClick={useMyLocation}>Start at my location</button>
               {startPoint && <button type="button" className="btn btn-sm" onClick={() => { clearStart(); }}>Clear start</button>}
             </div>

@@ -1,18 +1,16 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { DEFAULT_TZ, slotLabel } from '../lib/consultSlots';
-import { askConfirm } from '../lib/dialogs';
+import { DEFAULT_TZ } from '../lib/consultSlots';
 
-// Settings > Consultations (owner only).
+// Settings, Sales and website (owner only).
 //
 // Controls what the website chat assistant may offer a visitor:
 //   • whether it can book consultations at all
 //   • the weekly hours, how long a consultation is, the buffer between them,
 //     how much notice it needs, how far ahead it offers, and the most per day
 //   • blackout periods (vacations, holidays, a morning you are busy)
-// and shows the consultations it has booked and the recent chats, so you can
-// see what visitors ask and where it needs help.
+// Booked consultations are under Calendar and the chats are under Inbox.
 //
 // Everything reads and writes the tables from migration 181 under the admin
 // row level security policies, so this screen being hidden from other roles is
@@ -61,9 +59,6 @@ export default function ConsultAvailabilityPanel() {
   const [saved, setSaved] = useState(null);
   const [form, setForm] = useState(null);
   const [blackouts, setBlackouts] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [chats, setChats] = useState([]);
-  const [openChat, setOpenChat] = useState(null); // { id, messages }
   const [error, setError] = useState('');
   const [flash, setFlash] = useState('');
   const [busy, setBusy] = useState(false);
@@ -92,23 +87,8 @@ export default function ConsultAvailabilityPanel() {
     setForm(row ? { ...row, weekly_hours: { ...row.weekly_hours } } : null);
 
     const today = todayIn(zone);
-    const [bo, bk, ch] = await Promise.all([
-      supabase.from('consult_blackouts').select('*').gte('end_date', today).order('start_date'),
-      supabase
-        .from('consult_bookings')
-        .select('*, opportunities(contact_name, contact_phone, contact_email, address, project)')
-        .eq('status', 'booked')
-        .gte('starts_at', new Date(Date.now() - 6 * 3600 * 1000).toISOString())
-        .order('starts_at'),
-      supabase
-        .from('chat_conversations')
-        .select('id, started_at, last_message_at, user_message_count, escalated, escalation_reason, page_path, opportunity_id')
-        .order('last_message_at', { ascending: false })
-        .limit(25),
-    ]);
+    const bo = await supabase.from('consult_blackouts').select('*').gte('end_date', today).order('start_date');
     setBlackouts(bo.data || []);
-    setBookings(bk.data || []);
-    setChats(ch.data || []);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -181,32 +161,11 @@ export default function ConsultAvailabilityPanel() {
     load();
   }
 
-  async function cancelBooking(b) {
-    if (!(await askConfirm('Cancel this consultation? The time opens up again. Let the customer know yourself.'))) return;
-    const { error: cancelError } = await supabase.from('consult_bookings').update({ status: 'canceled' }).eq('id', b.id);
-    if (cancelError) { setError(cancelError.message); return; }
-    if (b.opportunity_id) {
-      await supabase
-        .from('opportunities')
-        .update({ bid_walk_scheduled_at: null })
-        .eq('id', b.opportunity_id)
-        .eq('bid_walk_scheduled_at', b.starts_at);
-    }
-    toast('Consultation canceled');
-    load();
-  }
-
-  async function toggleChat(id) {
-    if (openChat?.id === id) { setOpenChat(null); return; }
-    const { data } = await supabase.from('chat_conversations').select('messages').eq('id', id).maybeSingle();
-    setOpenChat({ id, messages: data?.messages || [] });
-  }
-
   if (error && !form) return <div className="error-text" style={{ marginTop: 16 }}>{error}</div>;
   if (!form) return <div style={{ ...muted, marginTop: 16 }}>Loading…</div>;
 
   return (
-    <div style={{ marginTop: 16 }}>
+    <div>
       {error && <div className="error-text" style={{ marginBottom: 12 }}>{error}</div>}
 
       {/* ── Booking rules ─────────────────────────────────────────── */}
@@ -286,7 +245,7 @@ export default function ConsultAvailabilityPanel() {
         <h3>Blackout periods</h3>
         <div style={{ ...muted, maxWidth: 640, marginBottom: 12 }}>
           Days or times the assistant will never offer, such as a vacation, a holiday, or a morning you are tied up.
-          Bookings already made are not canceled; cancel those below.
+          Bookings already made are not canceled. Cancel those under Calendar, Consultations.
         </div>
 
         {blackouts.length === 0 && <div style={{ ...muted, marginBottom: 12 }}>No upcoming blackout periods.</div>}
@@ -334,68 +293,6 @@ export default function ConsultAvailabilityPanel() {
             <button className="btn btn-primary btn-sm" onClick={addBlackout} disabled={busy || !bStart}>Add blackout</button>
           </div>
         </div>
-      </div>
-
-      {/* ── Booked consultations ─────────────────────────────────── */}
-      <div className="card" style={{ marginTop: 16 }}>
-        <h3>Consultations booked by the chat</h3>
-        {bookings.length === 0 && <div style={muted}>None upcoming.</div>}
-        {bookings.map(b => {
-          // Calls booked from an estimate carry their details in the note.
-          const o = b.opportunities || (b.note ? { contact_name: b.note } : {});
-          return (
-            <div key={b.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid var(--line)' }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{slotLabel(new Date(b.starts_at), tz)}</div>
-                <div>{o.contact_name || 'Unknown'}{o.project ? `, ${o.project}` : ''}</div>
-                <div style={muted}>
-                  {[o.address, o.contact_phone, o.contact_email].filter(Boolean).join(' · ')}
-                </div>
-              </div>
-              <button type="button" className="btn btn-sm btn-danger" onClick={() => cancelBooking(b)}>Cancel</button>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ── Recent chats ──────────────────────────────────────────── */}
-      <div className="card" style={{ marginTop: 16 }}>
-        <h3>Recent chats</h3>
-        <div style={{ ...muted, maxWidth: 640, marginBottom: 10 }}>
-          The last 25 conversations. Read a few each week: the questions it could not answer are what to add to its knowledge.
-        </div>
-        {chats.length === 0 && <div style={muted}>No chats yet.</div>}
-        {chats.map(c => (
-          <div key={c.id} style={{ borderTop: '1px solid var(--line)', padding: '8px 0' }}>
-            <button
-              type="button"
-              onClick={() => toggleChat(c.id)}
-              style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 10, width: '100%', justifyContent: 'space-between', alignItems: 'center' }}
-              aria-expanded={openChat?.id === c.id}
-            >
-              <span>
-                {new Date(c.last_message_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz })}
-                <span style={{ ...muted, marginLeft: 8 }}>
-                  {c.user_message_count} message{c.user_message_count === 1 ? '' : 's'}{c.page_path ? ` · ${c.page_path}` : ''}
-                </span>
-              </span>
-              <span style={{ display: 'inline-flex', gap: 6 }}>
-                {c.opportunity_id && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'rgba(58,107,69,0.15)', color: '#3a6b45' }}>Lead</span>}
-                {c.escalated && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'rgba(155,119,61,0.15)', color: 'var(--accent)' }}>Needs a person</span>}
-              </span>
-            </button>
-            {c.escalated && c.escalation_reason && <div style={{ ...muted, marginTop: 2 }}>{c.escalation_reason}</div>}
-            {openChat?.id === c.id && (
-              <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
-                {openChat.messages.map((m, i) => (
-                  <div key={i} style={{ fontSize: 13, whiteSpace: 'pre-wrap', padding: '6px 10px', borderRadius: 6, background: m.role === 'user' ? 'rgba(0,0,0,0.05)' : 'transparent', border: m.role === 'user' ? 'none' : '1px solid var(--line)' }}>
-                    <strong>{m.role === 'user' ? 'Visitor' : 'Assistant'}:</strong> {m.content}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
       </div>
     </div>
   );

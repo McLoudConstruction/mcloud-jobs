@@ -8,10 +8,10 @@ import { displayNameFor } from '../lib/userDisplay';
 import StaffPhotoEditor from './StaffPhotoEditor';
 import StaffAvatar from './StaffAvatar';
 import PushCard from './PushCard';
+import HomeAddressCard from './HomeAddressCard';
 
-// The signed-in person's own account: name, login email, role, password.
-// Shown on /settings/account (open to every staff role) and as the Account
-// tab inside Settings (Owner).
+// Settings, My account: the signed-in person's own profile, home address,
+// device notifications and password. Open to every staff role.
 export default function AccountPanel() {
   const router = useRouter();
   const { session, role, fullName, photoPath, email, refresh } = useStaffAuth();
@@ -83,17 +83,14 @@ export default function AccountPanel() {
   return (
     <>
       <div className="card">
-        <div className="account-hero">
+        <h3>Profile</h3>
+        <div className="account-hero" style={{ marginBottom: 16 }}>
           <StaffAvatar name={fullName} email={email} photoPath={photoPath} size={56} />
           <div>
             <div className="account-hero-name">{shownName || 'Your account'}</div>
             <div className="account-hero-sub">{[role && (ROLE_LABELS[role] || role), email].filter(Boolean).join(' · ')}</div>
           </div>
         </div>
-      </div>
-
-      <div className="card">
-        <h3>Profile</h3>
         <div className="form-group">
           <label>Name</label>
           {editing ? (
@@ -127,14 +124,17 @@ export default function AccountPanel() {
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label>Role</label>
           <div>{role ? (ROLE_LABELS[role] || role) : ''}</div>
-          <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 4 }}>Your role, email signature and access are managed by an Owner in Settings, Users.</div>
+          <div className="set-note">Your role, email signature and access are managed by an Owner in Settings, Team and access.</div>
         </div>
+        <StaffPhotoEditor userId={session?.user?.id} name={fullName} email={email} onSaved={refresh} />
       </div>
 
-      <StaffPhotoEditor userId={session?.user?.id} name={fullName} email={email} onSaved={refresh} />
+      <HomeAddressCard />
+
+      <PushCard token={session?.access_token} />
 
       <div className="card">
-        <h3>Change password</h3>
+        <h3>Password and sign out</h3>
         <div className="form-group">
           <label>New password</label>
           <input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} />
@@ -154,14 +154,11 @@ export default function AccountPanel() {
           <button className="btn btn-primary" onClick={savePassword} disabled={savingPw || !pw}>{savingPw ? 'Saving…' : 'Change password'}</button>
           {pwMsg && <span className="saved-flash">{pwMsg}</span>}
         </div>
+        <div className="set-sub">
+          <button type="button" className="btn" onClick={signOut}>Sign out</button>
+        </div>
       </div>
 
-      <PushCard token={session?.access_token} />
-
-      <div className="card">
-        <h3>Session</h3>
-        <button className="btn" onClick={signOut}>Sign out</button>
-      </div>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { blockNonStaff } from '../../../lib/staffGuard';
 
 // Any signed-in staff member can search — this only returns public stock
 // photo results, nothing sensitive. Requires an owner to have saved an
-// Unsplash API key in Settings → Integrations first.
+// Unsplash API key in Settings, Connections first.
 export async function GET(request) {
   const blocked = await blockNonStaff(request);
   if (blocked) return blocked;
@@ -15,7 +15,7 @@ export async function GET(request) {
 
   const admin = getAdminClient();
   const { data: cred } = await admin.from('integration_credentials').select('api_key_enc').eq('provider', 'unsplash').single();
-  if (!cred) return NextResponse.json({ error: 'Image search is not configured yet — add an Unsplash API key in Settings → Integrations.' }, { status: 400 });
+  if (!cred) return NextResponse.json({ error: 'Image search is not configured yet. It needs an Unsplash API key.' }, { status: 400 });
 
   const apiKey = decrypt(cred.api_key_enc);
   const params = new URLSearchParams({ query: q.trim(), per_page: '15', orientation: 'squarish' });

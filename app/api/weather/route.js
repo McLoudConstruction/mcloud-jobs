@@ -5,7 +5,7 @@ import { blockNonStaff } from '../../../lib/staffGuard';
 
 // Any signed-in staff member can view weather — it's not sensitive data,
 // same as the other dashboard widgets. Requires an owner to have saved
-// an OpenWeatherMap API key in Settings → Integrations first.
+// an OpenWeatherMap API key in Settings, Connections first.
 export async function GET(request) {
   const blocked = await blockNonStaff(request);
   if (blocked) return blocked;
@@ -16,7 +16,7 @@ export async function GET(request) {
 
   const admin = getAdminClient();
   const { data: cred } = await admin.from('integration_credentials').select('api_key_enc, config').eq('provider', 'weather').single();
-  if (!cred) return NextResponse.json({ error: 'Weather is not configured yet — add an API key in Settings → Integrations.' }, { status: 400 });
+  if (!cred) return NextResponse.json({ error: 'Weather is not configured yet. Add an API key in Settings, Connections.' }, { status: 400 });
 
   const apiKey = decrypt(cred.api_key_enc);
   const query = zip
@@ -26,7 +26,7 @@ export async function GET(request) {
     : cred.config?.zip
     ? `zip=${encodeURIComponent(cred.config.zip)},us`
     : null;
-  if (!query) return NextResponse.json({ error: 'No location set — add a zip code in Settings → Integrations, or pass ?zip= / ?lat=&lon=.' }, { status: 400 });
+  if (!query) return NextResponse.json({ error: 'No location set. Add a zip code in Settings, Connections, or pass ?zip= / ?lat=&lon=.' }, { status: 400 });
 
   const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?${query}&units=imperial&appid=${apiKey}`);
   if (!res.ok) return NextResponse.json({ error: `Weather lookup failed: ${await res.text()}` }, { status: 502 });

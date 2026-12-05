@@ -5,7 +5,7 @@ import MapboxPlaceSearch from './MapboxPlaceSearch';
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
-// Settings card: the signed-in person's home address. The Route Builder's
+// Settings, My account: the signed-in person's home address. The Route Builder's
 // "Use home" button fills the Starting location from it.
 export default function HomeAddressCard() {
   const [saved, setSaved] = useState('');
@@ -44,9 +44,9 @@ export default function HomeAddressCard() {
 
   return (
     <div className="card">
-      <h3>My home address</h3>
+      <h3>Home address</h3>
       <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 14 }}>
-        Used by the Route Builder. On Sales &gt; Create Sales Route, the &ldquo;Use home&rdquo; button fills the
+        Used by the Route Builder, where the &ldquo;Use home&rdquo; button fills the
         Starting location with this address. It belongs to your login only.
       </div>
       {!loaded ? (

@@ -1,6 +1,6 @@
 # Integrations setup
 
-Covers Settings → Integrations: Google Calendar, Microsoft Calendar, QuickBooks
+Covers Settings → Connections: Google Calendar, Microsoft Calendar, QuickBooks
 Online, Resend, and Weather. Run **migration 087** first
 (`supabase-migration-087-integrations.sql`, Supabase SQL Editor).
 
@@ -46,7 +46,7 @@ GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 ```
 
-7. In Settings → Integrations, click **Connect** next to Google Calendar.
+7. In Settings → Connections, click **Connect** next to Google Calendar.
 
 ---
 
@@ -71,7 +71,7 @@ MICROSOFT_CLIENT_ID=...
 MICROSOFT_CLIENT_SECRET=...
 ```
 
-7. In Settings → Integrations, click **Connect** next to Microsoft Calendar.
+7. In Settings → Connections, click **Connect** next to Microsoft Calendar.
 
 ---
 
@@ -104,7 +104,7 @@ company first, if you'd rather not connect the real books right away.)
 QBO_DEFAULT_ITEM_NAME=Your Item Name
 ```
 
-5. In Settings → Integrations, click **Connect** next to QuickBooks Online.
+5. In Settings → Connections, click **Connect** next to QuickBooks Online.
 6. On a draw invoice's document page, an admin will see a **"Sync to
    QuickBooks"** button — it creates (or updates, on re-sync) the matching
    customer and invoice in QBO.
@@ -119,7 +119,7 @@ using for Vercel DNS — `mcloudconstruction.com`, likely under a subdomain
 like `send.mcloudconstruction.com`, same pattern as the existing setup).
 
 1. Resend dashboard → **API Keys → Create API Key**.
-2. In Settings → Integrations, paste it into the Resend field and **Save**.
+2. In Settings → Connections, paste it into the Resend field and **Save**.
 
 Once saved, all app email (estimates, contracts, invoices, automations)
 sends through Resend instead of the SMTP server. Removing the key falls
@@ -130,9 +130,9 @@ back to SMTP automatically — nothing else needs to change.
 ## 6. Weather
 
 1. Create a free account at [OpenWeatherMap](https://openweathermap.org/api)
-   → **API keys** tab → copy the default key (new keys can take up to an
+   → **Services** tab → copy the default key (new keys can take up to an
    hour to activate).
-2. In Settings → Integrations, paste it into the Weather field, optionally
+2. In Settings → Connections, paste it into the Weather field, optionally
    set a default zip code, and **Save**.
 
 ---
@@ -144,7 +144,7 @@ back to SMTP automatically — nothing else needs to change.
   run per day regardless of the schedule set — if you're on Hobby, either
   upgrade to Pro or rely on the manual button below.
 - Manually anytime via the **"Sync calendar now"** button in Settings →
-  Integrations.
+  Connections.
 
 What it does each run, per connected staff member:
 - **Push**: any job with a Scheduled Start Date in the last 30 days or the
@@ -197,7 +197,7 @@ manage from Settings, no redeploy required to add or change it.
      of the page source.
    - **API restrictions**: restrict to just Maps JavaScript API + Places
      API (New).
-5. In Settings → Integrations → **API keys**, paste it into the Google
+5. In Settings → Connections → **Services**, paste it into the Google
    Maps field and **Save**. Any signed-in staff member (not just the
    owner) can then use address autocomplete — only saving/removing the
    key itself is owner-only, same as the other API keys on this page.
@@ -231,7 +231,7 @@ addresses saved on it. Needs a connected Google or Microsoft account (section
 (`supabase-migration-154-crm-email-log.sql`, Supabase SQL Editor). Run the
 migration BEFORE deploying this code.
 
-1. Settings, Integrations, **Email logging**, pick how far back to read, then
+1. Settings, Email and alerts, **Email logging**, pick how far back to read, then
    **Turn on**. Press **Sync now** to start the first read. A long history is
    read in pieces, so press it again until it says there is nothing more.
 2. After that it runs by itself with the daily sync.

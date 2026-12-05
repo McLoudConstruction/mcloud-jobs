@@ -30,9 +30,9 @@ export default function GcRates() {
   };
 
   return (
-    <div className="card">
-      <h3>General conditions rates</h3>
-      <div className="eb-sub">Your cost for each line of the checklist. A blank rate is filled by the first cost you type on an estimate.</div>
+    <div className="set-sub">
+      <h4>Rates</h4>
+      <div className="eb-sub">Your cost for each line of the checklist. A blank rate is filled by the first cost you type on an estimate. Rates save when you leave a field.</div>
       {rules.map(r => (
         <div key={r.key} className="kit-cost">
           <b>{r.label}</b>

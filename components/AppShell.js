@@ -86,7 +86,8 @@ export default function AppShell({ children }) {
   const here = locate(pathname);
   const place = here && places.find(p => p.key === here.place.key);
   // The row of pages only shows on a place's own pages, not inside one record.
-  const showPages = place && place.pages.length > 1 && place.pages.some(p => p.href === pathname);
+  // Settings has its own list of sections.
+  const showPages = place && place.key !== 'settings' && place.pages.length > 1 && place.pages.some(p => p.href === pathname);
   const name = displayNameFor(fullName, email);
   const jobId = jobIdFromPath(pathname);
   const canJobs = canAccessPath(role, '/jobs');

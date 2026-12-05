@@ -5,7 +5,7 @@ import { getAdminClient } from '../../../../lib/supabaseAdmin';
 // (jobs.customer_email / billing_email, plus job_portal_access rows with
 // portal_access = true) that doesn't already have an activated portal
 // account. Used to preview and drive the one-time (or occasional) bulk
-// backfill from Settings → Communications Log — actually sending is a
+// backfill from Contacts, Portal invites — actually sending is a
 // separate call per email to /api/portal/create-invite, made from the
 // client in a loop, so this endpoint never has to run long enough to risk
 // a serverless timeout on its own.

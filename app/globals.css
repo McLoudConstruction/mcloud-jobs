@@ -17,7 +17,6 @@
   --sidebar-inactive-text: #4a453f;
   --sidebar-active-bg: #2a2722;
   --sidebar-active-text: #f2ede1;
-  --signout-hover-bg: #3a352f;
 
   /* Header stays fixed dark chrome in both modes, by design. */
   --header-bg: #19181a;
@@ -101,7 +100,6 @@
   --sidebar-inactive-text: #b8b4ad;
   --sidebar-active-bg: #333336;
   --sidebar-active-text: #f2ede1;
-  --signout-hover-bg: #3a3a3e;
 
   --header-bg: #141416;
   --header-text: #f0ede8;
@@ -1379,13 +1377,7 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 }
 .theme-toggle-btn:hover{ border-color: var(--header-accent, var(--accent)); color: var(--header-accent, var(--accent)); }
 
-.signout-link{
-  background: transparent; border: none; width: 100%; text-align: left; cursor: pointer; font-family: inherit;
-}
-.signout-link:hover{ color: #c0524f; }
 
-.signout-btn{ width: calc(100% - 32px); margin: 0 16px; justify-content: center; }
-.signout-btn:hover{ background: var(--signout-hover-bg) !important; }
 
 .shell-body{ display: flex; align-items: stretch; flex: 1; min-height: 0; }
 
@@ -3095,3 +3087,40 @@ html[data-app-locked] body{ background: #1c1b19; }
 .app-lock-second{ background: transparent; border: 1px solid #2b2a28; color: #2b2a28; }
 .app-lock-quiet{ background: transparent; border: 0; color: #55503f; text-decoration: underline; }
 .app-lock-error{ color: #9b3b32; font-size: 13px; }
+
+/* ---------- Settings ---------- */
+.set-wrap{ display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px; align-items: start; max-width: 1100px; }
+.set-wrap.set-solo{ display: block; max-width: 720px; }
+.set-nav{ display: flex; flex-direction: column; gap: 18px; }
+.set-nav h1{ margin: 0; font-size: 22px; color: var(--heading); }
+.set-group{ border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card-bg); }
+.set-group-label{ padding: 8px 14px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); background: var(--panel); border-bottom: 1px solid var(--line); }
+.set-link{ display: block; padding: 10px 14px; min-height: 44px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; color: var(--ink); text-decoration: none; }
+.set-link:last-child{ border-bottom: 0; }
+.set-link b{ display: block; font-size: 14px; }
+.set-link small{ display: block; font-size: 12px; color: var(--ink-soft); line-height: 1.4; }
+.set-link:hover{ background: var(--panel); }
+.set-link.active{ border-left-color: var(--accent); background: var(--panel); }
+.set-body{ min-width: 0; max-width: 760px; }
+.set-body > h2{ margin: 0 0 16px; color: var(--heading); }
+.set-body .card{ margin: 0 0 16px; }
+.set-back{ display: none; }
+.set-intro{ font-size: 12.5px; color: var(--ink-soft); margin-bottom: 12px; line-height: 1.55; }
+.set-note{ font-size: 12px; color: var(--ink-soft); margin: 6px 0 10px; line-height: 1.5; }
+.set-sub{ border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.set-sub h4{ margin: 0 0 8px; font-size: 14px; }
+.card label.set-choice, label.set-choice{ display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; font-weight: 400; font-size: 13.5px; text-transform: none; letter-spacing: normal; cursor: pointer; }
+.set-choice input{ width: auto; margin: 3px 0 0; flex: none; }
+.set-choice small{ display: block; font-size: 12px; color: var(--ink-soft); }
+.set-image{ max-width: 220px; height: auto; display: block; margin: 8px 0 12px; }
+.set-seg{ display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.set-seg button{ border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 0 18px; min-height: 40px; cursor: pointer; }
+.set-seg button:last-child{ border-right: 0; }
+.set-seg button[aria-pressed="true"]{ background: var(--accent); color: #fff; }
+@media (max-width: 899px){
+  .set-wrap{ display: block; }
+  .set-index .set-body{ display: none; }
+  .set-index .set-link.active{ border-left-color: transparent; background: transparent; }
+  .set-chosen .set-nav{ display: none; }
+  .set-back{ display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; font-size: 14px; }
+}

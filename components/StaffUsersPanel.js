@@ -196,7 +196,7 @@ export default function StaffUsersPanel({ session }) {
   return (
     <div className="card">
       <div className="section-actions" style={{ marginTop: 0, marginBottom: 14, justifyContent: 'space-between' }}>
-        <h3 style={{ margin: 0 }}>Staff Accounts</h3>
+        <h3 style={{ margin: 0 }}>Staff accounts</h3>
         <button className="btn btn-primary btn-sm" onClick={() => setFormOpen(o => !o)} type="button">
           {formOpen ? 'Cancel' : 'Add staff account'}
         </button>

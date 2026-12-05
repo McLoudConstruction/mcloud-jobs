@@ -246,7 +246,7 @@ export default function LienWaiversCard({ jobId, job, onChanged, autoOpen }) {
       )}
 
       {waivers.length === 0 && !showForm && (
-        <div className="empty-state">No waivers yet. Request one when you pay a subcontractor, or turn on Block mode in Settings → Automation to require them.</div>
+        <div className="empty-state">No waivers yet. Request one when you pay a subcontractor, or turn on Block mode in Settings, Subcontractors to require them.</div>
       )}
       {subWaivers.length > 0 && (
         <>

@@ -164,7 +164,7 @@ export default function SendDocModal({ open, onClose, docLabel, docType, custome
         )}
         {linked && !clientContract && signOnce === false && (
           <p role="alert" style={{ fontSize: 12.5, color: '#a13f3f', margin: '10px 0 0' }}>
-            One signature is switched off, so the customer has to sign in to approve. Turn it on in Settings, Automation.
+            One signature is switched off, so the customer has to sign in to approve. Turn it on in Settings, Estimates and contracts.
           </p>
         )}
         {otherSigner && (

@@ -4,7 +4,7 @@ import { useSettings } from '../lib/useSettings';
 export default function SubcontractorApplyChrome({ children }) {
   const { settings } = useSettings();
   const logoUrl = settings.logo_url || '/mcloud-logo.png';
-  const logoSize = settings.logo_size_desktop || 180;
+  const logoSize = 65;
 
   return (
     <div className="mcw-page">

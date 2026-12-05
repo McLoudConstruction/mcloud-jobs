@@ -8,7 +8,7 @@ import { settingsHref } from '../../../../../lib/links';
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || 'https://jobs.mcloudconstruction.com';
 
 function settingsRedirect(params) {
-  return NextResponse.redirect(`${siteUrl()}${settingsHref('Integrations')}&${new URLSearchParams(params)}`);
+  return NextResponse.redirect(`${siteUrl()}${settingsHref('connections', params)}`);
 }
 
 export async function GET(request) {
