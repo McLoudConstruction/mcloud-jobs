@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import SubShell, { useSub } from './SubShell';
 import { Section, Segmented, useConfirm } from './ui';
 import Docs from './Docs';
+import PushSection from './PushSection';
 import { COMPANY_KEY } from '../../lib/sub/data';
 import { supabase } from '../../lib/supabaseClient';
 
@@ -182,6 +183,7 @@ function Company() {
       </Section>
       {role === 'admin' && <Docs />}
       {role === 'admin' && <Team />}
+      <PushSection />
       <Password />
       <div className="sb-actions" style={{ marginTop: 28 }}><button type="button" className="sb-btn" onClick={signOut}>{t('signOut')}</button></div>
     </>

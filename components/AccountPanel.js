@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '../lib/permissions';
 import { displayNameFor } from '../lib/userDisplay';
 import StaffPhotoEditor from './StaffPhotoEditor';
 import StaffAvatar from './StaffAvatar';
+import PushCard from './PushCard';
 
 // The signed-in person's own account: name, login email, role, password.
 // Shown on /settings/account (open to every staff role) and as the Account
@@ -154,6 +155,8 @@ export default function AccountPanel() {
           {pwMsg && <span className="saved-flash">{pwMsg}</span>}
         </div>
       </div>
+
+      <PushCard token={session?.access_token} />
 
       <div className="card">
         <h3>Session</h3>

@@ -1,5 +1,6 @@
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { sendMail } from '../../../../lib/sendMail';
+import { pushStaffNotification } from '../../../../lib/pushSend';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { buildOwnerNotificationEmail } from '../../../../lib/emailTemplates';
 
@@ -29,6 +30,8 @@ export async function POST(request) {
   if (!message) return Response.json({ error: 'Missing message.' }, { status: 400 });
 
   const admin = getAdminClient();
+  // Push goes out whether or not the notification email below is set up.
+  await pushStaffNotification(admin, body.id);
   const { data: settings } = await admin.from('app_settings').select('notification_email').eq('id', 1).maybeSingle();
   const to = settings?.notification_email;
   // Notification emails are opt-in via Settings → Automation — a blank

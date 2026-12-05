@@ -1,5 +1,6 @@
 import { getAdminClient } from '../../../../lib/supabaseAdmin';
 import { sendMail } from '../../../../lib/sendMail';
+import { pushSubNotification } from '../../../../lib/pushSend';
 import { logCommunication } from '../../../../lib/logCommunication';
 import { buildMessageReceivedEmail, buildRfpAwardedEmail, buildRfpReminderEmail, buildPaymentFailedEmail, buildPortalAlertEmail } from '../../../../lib/emailTemplates';
 import { jobGreeting } from '../../../../lib/names';
@@ -56,6 +57,8 @@ export async function POST(request) {
   if (category === 'review_request') return Response.json({ skipped: true, reason: 'Review invitations are emailed separately.' });
 
   const admin = getAdminClient();
+  // Subcontractors get a push as well as the email. Customers never do.
+  if (recipientKind === 'subcontractor') await pushSubNotification(admin, body.id);
   const logCategory = category || 'portal_notification';
   let to = null;
   let payload = null;
