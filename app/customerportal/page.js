@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import AuthScreen from '../../components/AuthScreen';
 import { useRouter } from 'next/navigation';
 import { saveReturnPath, takeReturnPath } from '../../lib/returnPath';
 import { passkeysSupported, signInWithPasskey } from '../../lib/passkeyClient';
@@ -69,10 +70,9 @@ export default function PortalLoginPage() {
   }
 
   return (
-    <div className="login-wrap portal-textured">
-      <div className="login-card">
+    <AuthScreen>
         <h1>Project Portal</h1>
-        <p className="sub">McLoud Construction — view your project updates, invoice, and questions.</p>
+        <p className="sub">View your project updates, invoice, and questions.</p>
 
         {sent ? (
           <p style={{ fontSize: 13.5, color: 'var(--ink-soft)' }}>
@@ -116,7 +116,6 @@ export default function PortalLoginPage() {
             )}
           </>
         )}
-      </div>
-    </div>
+    </AuthScreen>
   );
 }

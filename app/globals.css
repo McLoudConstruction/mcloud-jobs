@@ -1178,12 +1178,24 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 .doc-toolbar .btn-primary:hover{ opacity: 0.88; color: #fff; }
 
 .login-wrap{
-  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+  padding: 24px 16px; box-sizing: border-box;
+}
+/* The topographic map behind sign in and loading: wide for landscape, tall for portrait. */
+.topo-bg{ position: relative; isolation: isolate; }
+.topo-bg::before, .loading-screen::before{
+  content: ''; position: fixed; inset: 0; z-index: -1;
+  background: #1c1b19 url('/textures/topo-wide.webp') center / cover no-repeat;
+}
+@media (orientation: portrait){
+  .topo-bg::before, .loading-screen::before{ background-image: url('/textures/topo-tall.webp'); }
 }
 .login-card{
-  background: var(--card-bg); border-radius: 10px; padding: 36px 32px; width: 100%; max-width: 380px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+  background: var(--card-bg); border-radius: 10px; padding: 28px 32px 22px; width: 100%; max-width: 380px;
+  box-sizing: border-box; box-shadow: 0 18px 50px rgba(0,0,0,0.55);
 }
+.login-wordmark{ display: block; width: 210px; max-width: 80%; height: auto; margin: 0 auto 20px; }
+.login-mark{ display: block; width: 34px; height: auto; margin: 22px auto 0; color: var(--heading); }
 .login-card h1{ font-size: 18px; color: var(--heading); margin: 0 0 4px; }
 .login-card p.sub{ color: var(--ink-soft); font-size: 12.5px; margin: 0 0 20px; }
 .error-text{ color: #a13f3f; font-size: 12.5px; margin-top: 10px; }
@@ -2999,9 +3011,14 @@ input:focus, textarea:focus, select:focus{ outline: none; border-color: var(--ru
 
 /* Loading screen (components/LoadingScreen.js) */
 .loading-screen{
-  position: fixed; inset: 0; z-index: 9999;
+  position: fixed; inset: 0; z-index: 9999; isolation: isolate;
   display: flex; align-items: center; justify-content: center;
-  background: #1c1b19 url('/textures/loading-dark.jpg') center / cover no-repeat;
+  background: #1c1b19;
+}
+/* Quiets the map just behind the wordmark so the lettering reads. */
+.loading-screen::after{
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse min(300px, 62vw) 170px at center, rgba(28,27,25,.92) 35%, rgba(28,27,25,0) 100%);
 }
 .loading-screen img{ width: min(340px, 66vw); height: auto; }
 @media print{ .loading-screen{ display: none; } }

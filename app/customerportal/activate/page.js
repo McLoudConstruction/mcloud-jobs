@@ -5,6 +5,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import { takeReturnPath } from '../../../lib/returnPath';
 import { useSettings } from '../../../lib/useSettings';
 import { companyProfile } from '../../../lib/companyProfile';
+import AuthScreen from '../../../components/AuthScreen';
 
 export default function ActivatePage() {
   return (
@@ -83,13 +84,12 @@ function ActivatePageInner() {
     }
   }
 
-  if (checking) return <div className="login-wrap portal-textured"><div className="login-card"><p className="sub">Checking your invite…</p></div></div>;
+  if (checking) return <AuthScreen><p className="sub">Checking your invite…</p></AuthScreen>;
 
   if (!validation?.valid) {
     const isAlreadyActivated = validation?.reason === 'already_activated';
     return (
-      <div className="login-wrap portal-textured">
-        <div className="login-card">
+      <AuthScreen>
           <h1>Project Portal</h1>
           {isAlreadyActivated ? (
             <>
@@ -106,14 +106,12 @@ function ActivatePageInner() {
               <a href={`mailto:${companyProfile(settings).email}`} className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>Email Us</a>
             </>
           )}
-        </div>
-      </div>
+      </AuthScreen>
     );
   }
 
   return (
-    <div className="login-wrap portal-textured">
-      <div className="login-card">
+    <AuthScreen>
         <h1>Set Up Your Portal</h1>
         <p className="sub">Create a password for {validation.email} to finish setting up your McLoud Construction project portal.</p>
         <form onSubmit={handleSubmit}>
@@ -128,7 +126,6 @@ function ActivatePageInner() {
             {submitting ? 'Setting up…' : 'Create Account'}
           </button>
         </form>
-      </div>
-    </div>
+    </AuthScreen>
   );
 }

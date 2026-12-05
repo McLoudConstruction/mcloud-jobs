@@ -248,3 +248,10 @@
 .cx.cx-sub .pt-head .pt-top-tabs a { color: #c9c2b2; }
 .cx.cx-sub .pt-head .pt-top-tabs a[aria-current='page'] { color: #fff; border-bottom-color: var(--tan); }
 .cx.cx-sub .pt-head a:focus-visible, .cx.cx-sub .pt-head button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* The sign in card (components/AuthScreen.js). */
+.cx.cx-sub.sb-card { min-height: 0; padding: 0; background: transparent; }
+.cx-sub .sb-card-lang { display: flex; justify-content: flex-end; }
+.cx-sub .sb-card-call { margin: 14px 0 0; font-size: 13.5px; text-align: center; }
+.login-card:has(.sb-card) { background: #fff; }
+.login-card:has(.sb-card) .login-mark { color: #1c1b19; }
