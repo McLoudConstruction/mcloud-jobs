@@ -3054,17 +3054,19 @@ input[aria-invalid="true"] { border-color: #c0524f; }
 /* ---------- Phone lock (components/SessionGuard.js) ---------- */
 html[data-app-locked] body > *:not(.app-lock){ visibility: hidden !important; }
 html[data-app-locked] body{ background: #1c1b19; }
-.app-lock{ position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 24px; background: #1c1b19; color: #efeae1; overflow-y: auto; }
+.app-lock{ position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 24px 16px; box-sizing: border-box; background: #1c1b19 url('/textures/topo-wide.webp') center / cover no-repeat; color: #2a2722; overflow-y: auto; }
+@media (orientation: portrait){ .app-lock{ background-image: url('/textures/topo-tall.webp'); } }
 .app-lock[open]{ display: flex; }
 .app-lock::backdrop{ background: #1c1b19; }
-.app-lock-card{ margin: auto; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
-.app-lock-card img{ width: 230px; align-self: center; margin-bottom: 8px; }
-.app-lock-card p{ margin: 0; font-size: 14px; color: #cfc8bb; overflow-wrap: anywhere; }
+.app-lock-card{ margin: auto; width: 100%; max-width: 380px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; text-align: center; background: #fff; border-radius: 10px; padding: 28px 28px 22px; box-shadow: 0 18px 50px rgba(0,0,0,0.55); color-scheme: light; }
+.app-lock-card img{ width: 210px; max-width: 80%; height: auto; align-self: center; margin-bottom: 6px; }
+.app-lock-card p{ margin: 0; font-size: 14px; color: #55503f; overflow-wrap: anywhere; }
 .app-lock-card form{ display: flex; flex-direction: column; gap: 10px; text-align: left; }
-.app-lock-card label{ font-size: 12.5px; color: #cfc8bb; }
-.app-lock-card input{ min-height: 48px; font-size: 16px; padding: 0 14px; border-radius: 8px; border: 1px solid #57524a; background: #262421; color: #efeae1; width: 100%; box-sizing: border-box; }
-.app-lock-card button{ min-height: 48px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
-.app-lock-main{ background: #a8864f; border: 1px solid #a8864f; color: #16140f; }
-.app-lock-second{ background: transparent; border: 1px solid #a8864f; color: #e0c797; }
-.app-lock-quiet{ background: transparent; border: 0; color: #cfc8bb; text-decoration: underline; }
-.app-lock-error{ color: #f0a8a0; font-size: 13px; }
+.app-lock-card label{ font-size: 12.5px; color: #55503f; margin: 0; }
+.app-lock-card input{ min-height: 48px; font-size: 16px; padding: 0 14px; border-radius: 8px; border: 1px solid #d9d3c5; background: #fff; color: #1c1b19; width: 100%; box-sizing: border-box; margin: 0; }
+.app-lock-card button{ font-family: inherit; min-height: 48px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.app-lock-main{ background: #9b773d; border: 1px solid #9b773d; color: #fff; }
+.app-lock-second{ background: #fff; border: 1px solid #9b773d; color: #755a2c; }
+.app-lock-quiet{ background: transparent; border: 0; color: #55503f; text-decoration: underline; }
+.app-lock-error{ color: #9b3b32; font-size: 13px; }
+.app-lock-card .login-mark{ margin: 4px auto 0; align-self: center; flex: none; color: #1c1b19; }
