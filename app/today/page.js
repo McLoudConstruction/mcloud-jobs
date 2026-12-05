@@ -25,8 +25,9 @@ import { fmtMoney } from '../../lib/format';
 import { projectNumber } from '../../lib/constants';
 import { companyPlace } from '../../lib/names';
 import LoadingScreen from '../../components/LoadingScreen';
+import { forecastWeekday } from '../../lib/forecastDays';
 
-const SHOWN = 5;
+const SHOWN = 8;
 const DAYS = 3;
 
 function timeLabel(value) {
@@ -36,13 +37,12 @@ function timeLabel(value) {
 }
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const weekday = day => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
-const forecastDay = at => new Date(at).toLocaleDateString('en-US', { weekday: 'short' });
 const isWet = d => d.pop >= 40;
 const sky = d => (isWet(d) ? (/snow/i.test(d.condition || '') ? 'snow' : 'rain') : d.windMph >= 20 ? 'wind' : 'dry');
 
 function Weather({ weather }) {
   const days = (weather.forecast?.daily || []).slice(0, 5);
-  const wet = days.filter(isWet).map(d => new Date(d.at).toLocaleDateString('en-US', { weekday: 'long' }));
+  const wet = days.filter(isWet).map(d => forecastWeekday(d.at, 'long'));
   return (
     <section aria-labelledby="today-weather">
       <SectionHead id="today-weather" title="Weather">
@@ -57,7 +57,7 @@ function Weather({ weather }) {
           </p>
           <div className="lt-forecast">
             {days.map(d => (
-              <div key={d.at}>{forecastDay(d.at)}<b>{d.maxF}°</b><span className={isWet(d) ? 'wet' : ''}>{sky(d)}</span></div>
+              <div key={d.at}>{forecastWeekday(d.at)}<b>{d.maxF}°</b><span className={isWet(d) ? 'wet' : ''}>{sky(d)}</span></div>
             ))}
           </div>
         </>

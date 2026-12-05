@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import ScrollerWithArrows from './ScrollerWithArrows';
 import { authedFetch } from '../../lib/aiFetch';
+import { forecastDate, forecastWeekday, localDate } from '../../lib/forecastDays';
 
 // Shared forecast fetch, used by the weather ribbon.
 export function useCompanyForecast() {
@@ -26,9 +27,8 @@ export function useCompanyForecast() {
   return { forecast, error, loading };
 }
 
-function dayLetter(ms, index) {
-  if (index === 0) return 'Today';
-  return new Date(ms).toLocaleDateString('en-US', { weekday: 'short' });
+function dayLetter(ms) {
+  return forecastDate(ms) === localDate() ? 'Today' : forecastWeekday(ms);
 }
 
 function hourLabel(ms) {
@@ -58,18 +58,13 @@ const DAY_PARTS = [
 ];
 const RAIN_THRESHOLD_PCT = 30;
 
-function isSameLocalDay(ms, otherMs) {
-  const a = new Date(ms), b = new Date(otherMs);
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
 // The hourly timeline only covers ~48 hours out (an OpenWeatherMap
 // limit), so this can only say *when* rain is coming for today and
 // tomorrow. Returns the EARLIEST at-risk block — "rain starts this
 // afternoon" is what actually matters for deciding whether a crew is
 // safe outdoors in the morning.
 function earliestRainWindow(dayAt, hourly) {
-  const hoursForDay = hourly.filter(h => isSameLocalDay(h.at, dayAt));
+  const hoursForDay = hourly.filter(h => localDate(new Date(h.at)) === forecastDate(dayAt));
   if (hoursForDay.length === 0) return null;
   for (const part of DAY_PARTS) {
     const maxPop = hoursForDay.reduce((max, h) => {
@@ -153,7 +148,7 @@ export function WeatherRibbon({ forecast, loading, error }) {
               const rain = earliestRainWindow(d.at, hourly);
               return (
                 <div key={i} style={{ flexShrink: 0, width: 92, textAlign: 'center', scrollSnapAlign: 'start' }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 2 }}>{dayLetter(d.at, i)}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 2 }}>{dayLetter(d.at)}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, justifyContent: 'center' }}>
                     <ConditionIcon icon={d.icon} alt={d.condition} size={34} />
                     <div style={{ textAlign: 'left' }}>
