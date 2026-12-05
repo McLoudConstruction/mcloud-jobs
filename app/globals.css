@@ -3033,3 +3033,21 @@ input[aria-invalid="true"] { border-color: #c0524f; }
 .v2 .eb-waste label, .eb-waste label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .eb-waste input[type="checkbox"] { width: auto; margin: 0; }
 .eb-waste .mc-math { display: inline; }
+
+/* ---------- Phone lock (components/SessionGuard.js) ---------- */
+html[data-app-locked] body > *:not(.app-lock){ visibility: hidden !important; }
+html[data-app-locked] body{ background: #1c1b19; }
+.app-lock{ position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 24px; background: #1c1b19; color: #efeae1; overflow-y: auto; }
+.app-lock[open]{ display: flex; }
+.app-lock::backdrop{ background: #1c1b19; }
+.app-lock-card{ margin: auto; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.app-lock-card img{ width: 230px; align-self: center; margin-bottom: 8px; }
+.app-lock-card p{ margin: 0; font-size: 14px; color: #cfc8bb; overflow-wrap: anywhere; }
+.app-lock-card form{ display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.app-lock-card label{ font-size: 12.5px; color: #cfc8bb; }
+.app-lock-card input{ min-height: 48px; font-size: 16px; padding: 0 14px; border-radius: 8px; border: 1px solid #57524a; background: #262421; color: #efeae1; width: 100%; box-sizing: border-box; }
+.app-lock-card button{ min-height: 48px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.app-lock-main{ background: #a8864f; border: 1px solid #a8864f; color: #16140f; }
+.app-lock-second{ background: transparent; border: 1px solid #a8864f; color: #e0c797; }
+.app-lock-quiet{ background: transparent; border: 0; color: #cfc8bb; text-decoration: underline; }
+.app-lock-error{ color: #f0a8a0; font-size: 13px; }

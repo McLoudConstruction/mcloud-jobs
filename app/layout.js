@@ -4,6 +4,7 @@ import './v2-light.css';
 import { SettingsProvider } from '../lib/useSettings';
 import { ThemeProvider } from '../lib/useTheme';
 import { StaffAuthProvider } from '../lib/staffAuthContext';
+import SessionGuard from '../components/SessionGuard';
 import BrandAccentInjector from '../components/BrandAccentInjector';
 import ServiceWorkerRegister from '../components/ServiceWorkerRegister';
 
@@ -38,7 +39,7 @@ export default function RootLayout({ children }) {
             <SettingsProvider>
               <BrandAccentInjector />
               <ServiceWorkerRegister />
-              {children}
+              <SessionGuard>{children}</SessionGuard>
             </SettingsProvider>
           </StaffAuthProvider>
         </ThemeProvider>

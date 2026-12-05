@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
 
@@ -9,6 +9,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => { setIdle(new URLSearchParams(window.location.search).get('reason') === 'idle'); }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -27,7 +30,7 @@ export default function LoginPage() {
     <div className="login-wrap">
       <div className="login-card">
         <h1>McLoud Jobs</h1>
-        <p className="sub">Sign in to manage projects, estimates, and updates.</p>
+        <p className="sub">{idle ? 'You were signed out after 12 hours without activity. Sign in to continue.' : 'Sign in to manage projects, estimates, and updates.'}</p>
         <form onSubmit={handleSubmit}>
           <label htmlFor="email">Email</label>
           <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
