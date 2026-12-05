@@ -2,7 +2,7 @@
 
 | Folder | What is in it |
 |---|---|
-| `migrations/` | `supabase-migration-NNN-description.sql`, run in number order in the Supabase SQL editor. Next number: 226. |
+| `migrations/` | `supabase-migration-NNN-description.sql`, run in number order in the Supabase SQL editor. Next number: 229. |
 | `rollbacks/` | `rollback-NNN...sql`, undoes the migration with the same number. |
 | `diagnostics/` | Read only checks to run by hand when something looks wrong. |
 | `schema.sql` | The original starting schema, before migration 002. It is not the current schema. |

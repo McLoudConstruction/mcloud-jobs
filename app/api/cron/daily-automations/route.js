@@ -22,6 +22,7 @@ import { selectionReminderDue } from '../../../../lib/selectionReminders';
 import { isReminderDue, shouldAlertStaff } from '../../../../lib/changeOrderReminders';
 import { signedMoney } from '../../../../lib/billing';
 import { runSubOnboarding } from '../../../../lib/subOnboardingRun';
+import { sendSecurityAlerts } from '../../../../lib/securityAlerts';
 
 export const maxDuration = 60;
 
@@ -536,6 +537,12 @@ export async function GET(request) {
     }
   } catch (err) {
     results.errors.push(`Selection reminders failed: ${err.message}`);
+  }
+
+  try {
+    results.security_alerts = await sendSecurityAlerts(supabase, dispatchMail);
+  } catch (err) {
+    results.errors.push(`Security alerts failed: ${err.message}`);
   }
 
   return Response.json(results);

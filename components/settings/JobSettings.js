@@ -1,5 +1,6 @@
 'use client';
-import { warrantyText } from '../../lib/companyProfile';
+import { companyProfile, warrantyText } from '../../lib/companyProfile';
+import { useSettings } from '../../lib/useSettings';
 import { useSection, SettingsCard } from './SettingsCard';
 
 const HOLD_FIELDS = ['feature_job_hold'];
@@ -25,6 +26,7 @@ const prepareWarranty = v => ({
 });
 
 function WarrantySettings() {
+  const { settings } = useSettings();
   const s = useSection(WARRANTY_FIELDS, { prepare: prepareWarranty });
   const v = s.values || {};
   return (
@@ -40,7 +42,7 @@ function WarrantySettings() {
         <span>Start a warranty automatically when a job is completed</span>
       </label>
       <label htmlFor="warrantyWording">Warranty wording on estimates</label>
-      <textarea id="warrantyWording" rows={3} value={v.estimate_warranty_text || ''} onChange={e => s.set('estimate_warranty_text', e.target.value)} placeholder={warrantyText(v.warranty_default_months || 12)} />
+      <textarea id="warrantyWording" rows={3} value={v.estimate_warranty_text || ''} onChange={e => s.set('estimate_warranty_text', e.target.value)} placeholder={warrantyText(v.warranty_default_months || 12, companyProfile(settings).brandName)} />
       <div className="set-note">Leave blank to use the sentence shown, which follows the warranty length above.</div>
     </SettingsCard>
   );

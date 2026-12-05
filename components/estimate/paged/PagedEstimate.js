@@ -359,7 +359,7 @@ function Next({ doc, picks, totals, readOnly, cta, nextSteps, ask, extra, go, pr
         </div>
         {extra}
         {picks.error && <div className="cp-status is-expired" role="alert"><p>{picks.error}</p></div>}
-        <p className="ep-contact">{['McLoud Construction', company.phone, company.email].filter(Boolean).join(' · ')}<br />{legalLine(company)}</p>
+        <p className="ep-contact">{[company.brandName || COMPANY_DEFAULTS.brandName, company.phone, company.email].filter(Boolean).join(' · ')}<br />{legalLine(company)}</p>
       </div>
     </div>
   );

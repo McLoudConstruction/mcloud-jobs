@@ -1,12 +1,16 @@
 'use client';
 import { COMPLIANCE_DOC_TYPES, ENFORCEMENT_MODES } from '../../lib/compliance';
 import { WAIVER_ENFORCEMENT_MODES } from '../../lib/lienWaivers';
+import { readAmount } from '../../lib/amountInput';
 import { useSection, SettingsCard } from './SettingsCard';
 
 const COMPLIANCE_FIELDS = ['compliance_required_types', 'compliance_enforcement', 'compliance_expiring_days', 'compliance_min_gl_amount'];
 
+const parseCompliance = row => ({ ...row, compliance_min_gl_amount: row.compliance_min_gl_amount == null ? '' : Number(row.compliance_min_gl_amount).toLocaleString('en-US') });
+const prepareCompliance = v => ({ ...Object.fromEntries(COMPLIANCE_FIELDS.map(f => [f, v[f]])), compliance_min_gl_amount: readAmount(v.compliance_min_gl_amount, 'Minimum General Liability coverage') });
+
 export function ComplianceSettings() {
-  const s = useSection(COMPLIANCE_FIELDS);
+  const s = useSection(COMPLIANCE_FIELDS, { parse: parseCompliance, prepare: prepareCompliance });
   const v = s.values || {};
   const required = v.compliance_required_types || [];
 
@@ -37,7 +41,7 @@ export function ComplianceSettings() {
         </div>
         <div>
           <label>Minimum General Liability coverage ($, optional)</label>
-          <input inputMode="decimal" value={v.compliance_min_gl_amount ?? ''} placeholder="No minimum" onChange={e => s.set('compliance_min_gl_amount', e.target.value === '' ? null : Number(e.target.value))} />
+          <input inputMode="decimal" value={v.compliance_min_gl_amount ?? ''} placeholder="No minimum" onChange={e => s.set('compliance_min_gl_amount', e.target.value)} />
         </div>
       </div>
 
@@ -69,8 +73,14 @@ export function AgreementSettings() {
 
 const WAIVER_FIELDS = ['default_retainage_percent', 'waiver_enforcement', 'waiver_auto_unconditional', 'waiver_due_days'];
 
+function prepareWaivers(v) {
+  const retainage = readAmount(v.default_retainage_percent, 'Default retainage') ?? 0;
+  if (retainage > 100) throw new Error('Default retainage cannot be more than 100%.');
+  return { ...Object.fromEntries(WAIVER_FIELDS.map(f => [f, v[f]])), default_retainage_percent: retainage };
+}
+
 export function WaiverSettings() {
-  const s = useSection(WAIVER_FIELDS);
+  const s = useSection(WAIVER_FIELDS, { prepare: prepareWaivers });
   const v = s.values || {};
   return (
     <SettingsCard
@@ -81,7 +91,7 @@ export function WaiverSettings() {
       <div className="two-col">
         <div>
           <label>Default retainage on new pay applications (%)</label>
-          <input inputMode="decimal" value={v.default_retainage_percent ?? ''} onChange={e => s.set('default_retainage_percent', e.target.value === '' ? 0 : Number(e.target.value))} />
+          <input inputMode="decimal" value={v.default_retainage_percent ?? ''} onChange={e => s.set('default_retainage_percent', e.target.value)} />
         </div>
         <div>
           <label>Days a sub has to sign a waiver</label>

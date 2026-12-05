@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { passwordIsRight } from '../lib/passwordCheck';
-import { MAX_APPS, loadApps, enterCode, startSetup, codeError } from '../lib/twoStep';
+import { MAX_APPS, loadApps, enterCode, startSetup, codeError, backupCodes } from '../lib/twoStep';
+import BackupCodes, { NewCodes } from './BackupCodes';
 import PasswordInput from './PasswordInput';
 import CodeInput from './CodeInput';
 
@@ -24,7 +25,7 @@ export default function PasswordCard({ email, onSignOut }) {
   return (
     <>
       <ChangePassword email={email} apps={apps} loadError={loadError} />
-      <TwoStep apps={apps} loadError={loadError} reload={reload} />
+      <TwoStep email={email} apps={apps} loadError={loadError} reload={reload} />
       <div className="card">
         <h3>Sign out</h3>
         <button type="button" className="btn" onClick={onSignOut}>Sign out</button>
@@ -99,7 +100,9 @@ function ChangePassword({ email, apps, loadError }) {
   );
 }
 
-function TwoStep({ apps, loadError, reload }) {
+function TwoStep({ email, apps, loadError, reload }) {
+  const [codes, setCodes] = useState(null); // new backup codes, shown once
+  const [version, setVersion] = useState(0); // recounts the codes
   const [setup, setSetup] = useState(null); // the app being added
   const [removing, setRemoving] = useState(null);
   const [code, setCode] = useState('');
@@ -130,6 +133,11 @@ function TwoStep({ apps, loadError, reload }) {
     const { error: err } = await supabase.auth.mfa.challengeAndVerify({ factorId: setup.id, code });
     if (err) { setCode(''); throw new Error(codeError(err)); }
     clear();
+    // The code just entered is what allows the first backup codes to be made.
+    if (!on) {
+      try { setCodes((await backupCodes(supabase, { action: 'generate' })).codes); }
+      catch { setError('Two step verification is on, but the backup codes were not made. Use Make new codes below.'); }
+    }
     await reload();
     setDone(on ? 'Backup app added.' : 'Two step verification is on.');
   }); };
@@ -146,6 +154,7 @@ function TwoStep({ apps, loadError, reload }) {
     await supabase.auth.refreshSession();
     const last = apps.length === 1;
     clear();
+    if (last) { setCodes(null); await backupCodes(supabase, { action: 'clear' }).catch(() => {}); }
     await reload();
     setDone(last ? 'Two step verification is off.' : 'App removed.');
   }); };
@@ -215,6 +224,14 @@ function TwoStep({ apps, loadError, reload }) {
           {on && apps.length < MAX_APPS && !setup && <p className="set-note">Add a backup app on a second device so a lost phone does not lock your password.</p>}
           {error && <div className="error-text" role="alert" style={{ marginTop: 10 }}>{error}</div>}
           {done && <div className="saved-flash" role="status" style={{ marginTop: 10 }}>{done}</div>}
+          {codes && <NewCodes codes={codes} onSaved={() => { setCodes(null); setVersion(v => v + 1); }} />}
+          {on && !codes && !setup && (
+            <BackupCodes
+              apps={apps} email={email} version={version}
+              onCodes={setCodes}
+              onTurnedOff={async () => { await reload(); setDone('Two step verification is off. Set it up again on your new phone.'); }}
+            />
+          )}
         </>
       )}
     </div>

@@ -7,7 +7,7 @@ import { COMPANY_DEFAULTS } from '../../lib/companyProfile';
 import ColorField from '../ColorField';
 import { useSection, SettingsCard } from './SettingsCard';
 
-const DETAIL_FIELDS = ['company_legal_name', 'company_phone', 'company_email', 'company_address', 'company_website', 'timezone'];
+const DETAIL_FIELDS = ['company_legal_name', 'company_dba', 'company_phone', 'company_email', 'company_address', 'company_website', 'timezone'];
 const parseDetails = row => ({ ...Object.fromEntries(DETAIL_FIELDS.map(f => [f, row[f] || ''])), timezone: row.timezone || 'America/Chicago' });
 function prepareDetails(v) {
   const patch = Object.fromEntries(DETAIL_FIELDS.map(f => [f, v[f].trim() || null]));
@@ -37,6 +37,8 @@ function CompanyDetails() {
   return (
     <SettingsCard title="Company details" intro="Printed on estimates and PDFs, and used in customer emails and the customer portal." section={s}>
       {text('company_legal_name', 'Legal company name (printed on lien waivers)')}
+      {text('company_dba', 'DBA (doing business as)', { placeholder: COMPANY_DEFAULTS.brandName })}
+      <div className="set-note">The name customers know you by. Printed next to the legal name on estimates, contracts and agreements.</div>
       <div className="two-col">
         {text('company_phone', 'Office phone', { inputMode: 'tel', placeholder: '(816) 555-0100' })}
         {text('company_email', 'Office email', { type: 'email', placeholder: COMPANY_DEFAULTS.email })}
