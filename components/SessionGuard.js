@@ -5,10 +5,10 @@
 // sign ins are left alone.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { useStaffAuth } from '../lib/staffAuthContext';
 import PasswordInput from './PasswordInput';
+import { passwordIsRight } from '../lib/passwordCheck';
 import { WORDMARK } from '../lib/brand/tokens';
 import { judge, sessionSignedAt, isPhone } from '../lib/sessionGuard';
 import { deviceUnlockAvailable, hasDeviceUnlock, setUpDeviceUnlock, unlockWithDevice } from '../lib/deviceUnlock';
@@ -21,14 +21,6 @@ const write = record => {
   try { if (record) localStorage.setItem(KEY, JSON.stringify(record)); else localStorage.removeItem(KEY); } catch { /* kept in memory */ }
 };
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-// Checks a password without touching the session the app is running on.
-async function passwordIsRight(email, password) {
-  const check = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'mc-unlock-check' } });
-  const { error } = await check.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  await check.auth.signOut({ scope: 'local' }).catch(() => {});
-}
 
 // This device only: the 12 hour rule on a phone must not sign out the computer.
 async function signOutHere(reason) {

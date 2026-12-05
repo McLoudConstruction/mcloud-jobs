@@ -86,6 +86,10 @@ export async function POST(request) {
         return Response.json({ error: linkError?.message || 'Could not locate the existing account.' }, { status: 500 });
       }
       userId = linkData.user.id;
+      // A customer activation link must never replace a staff password.
+      if (linkData.user.app_metadata?.role) {
+        return Response.json({ error: 'This email already has a McLoud Jobs login. Sign in with that password instead.' }, { status: 409 });
+      }
       const { error: updateError } = await service.auth.admin.updateUserById(userId, { password, email_confirm: true });
       if (updateError) {
         return Response.json({ error: updateError.message }, { status: 500 });

@@ -293,9 +293,11 @@ export default function StaffUsersPanel({ session }) {
                 {member.status === 'invited' && (
                   <button className="btn btn-sm" type="button" onClick={() => handleResendInvite(member)}>Resend invite</button>
                 )}
-                <button className="btn btn-sm" type="button" onClick={() => { setPasswordTargetId(member.id); setPasswordValue(''); }}>
-                  Set password
-                </button>
+                {member.id !== session?.user?.id && (
+                  <button className="btn btn-sm" type="button" onClick={() => { setPasswordTargetId(member.id); setPasswordValue(''); }}>
+                    Set password
+                  </button>
+                )}
                 {member.status !== 'invited' && (
                   <button className={`btn btn-sm ${member.status === 'active' ? 'btn-danger' : ''}`} type="button" onClick={() => handleToggleStatus(member)}>
                     {member.status === 'disabled' ? 'Enable' : 'Disable'}

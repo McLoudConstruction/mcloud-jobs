@@ -3124,3 +3124,7 @@ html[data-app-locked] body{ background: #1c1b19; }
   .set-chosen .set-nav{ display: none; }
   .set-back{ display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; font-size: 14px; }
 }
+
+/* Two step verification setup */
+.two-step-qr{ display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; box-sizing: content-box; }
+.two-step-key{ word-break: break-all; user-select: all; font-size: 12.5px; }

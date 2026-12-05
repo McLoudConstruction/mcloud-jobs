@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '../../../lib/supabaseClient';
 import AuthScreen from '../../../components/AuthScreen';
 import PasswordInput from '../../../components/PasswordInput';
+import CodeInput from '../../../components/CodeInput';
+import { loadApps, enterCode } from '../../../lib/twoStep';
 
 const EXPIRED = 'This reset link has expired or was already used. Ask for a new one from the sign in page.';
 
@@ -17,6 +19,8 @@ export default function ResetPasswordPage() {
   const [again, setAgain] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [apps, setApps] = useState([]); // authenticator apps, known once the link is spent
+  const [code, setCode] = useState('');
   const verified = useRef(false);
 
   useEffect(() => { setToken(new URLSearchParams(window.location.search).get('token') || ''); }, []);
@@ -33,6 +37,15 @@ export default function ResetPasswordPage() {
       if (linkError) { setError(EXPIRED); setSaving(false); return; }
       verified.current = true;
     }
+    // With two step verification on, the emailed link alone cannot set a password.
+    try {
+      const found = await loadApps(supabase);
+      if (found.length) {
+        setApps(found);
+        if (code.length !== 6) { setError('Enter the 6 digit code from your authenticator app, then save.'); setSaving(false); return; }
+        await enterCode(supabase, found, code);
+      }
+    } catch (err) { setCode(''); setError(err.message); setSaving(false); return; }
     const { error: saveError } = await supabase.auth.updateUser({ password });
     if (saveError) { setError(saveError.message); setSaving(false); return; }
     router.replace('/dashboard');
@@ -48,6 +61,12 @@ export default function ResetPasswordPage() {
           <PasswordInput id="newPassword" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required />
           <label htmlFor="againPassword">Confirm new password</label>
           <PasswordInput id="againPassword" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} required />
+          {apps.length > 0 && (
+            <>
+              <label htmlFor="resetCode">Code from your authenticator app</label>
+              <CodeInput id="resetCode" value={code} onChange={setCode} autoFocus />
+            </>
+          )}
           {error && <div className="error-text" role="alert">{error}</div>}
           <button className="btn btn-primary" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center', marginTop: 18 }}>
             {saving ? 'Saving…' : 'Save password'}

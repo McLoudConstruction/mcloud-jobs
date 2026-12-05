@@ -4,6 +4,7 @@ import { ROLES, ROLE_LABELS } from '../../../../lib/permissions';
 import { sendMail } from '../../../../lib/sendMail';
 import { isBotLogin } from '../../../../lib/botLogin';
 import { staffSignInLink } from '../../../../lib/staffAccounts';
+import { verifiedApps } from '../../../../lib/twoStep';
 
 function serviceClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -69,6 +70,16 @@ export async function POST(request) {
       const { error } = await service.from('staff_users').update({ status: 'active' }).eq('id', targetUserId);
       if (error) return Response.json({ error: error.message }, { status: 500 });
     } else if (action === 'set_password') {
+      // Neither of these may become a way around the current password and code
+      // that My account asks for.
+      if (targetUserId === caller.id) {
+        return Response.json({ error: 'Change your own password in Settings, My account.' }, { status: 403 });
+      }
+      const { data: target, error: targetError } = await service.auth.admin.getUserById(targetUserId);
+      if (targetError || !target?.user) return Response.json({ error: 'Could not check that login, so nothing was changed.' }, { status: 500 });
+      if (verifiedApps(target.user).length) {
+        return Response.json({ error: 'They use two step verification, so only they can change their password. They can use Forgot password on the sign in page.' }, { status: 403 });
+      }
       if (!newPassword || newPassword.length < 6) {
         return Response.json({ error: 'Password needs to be at least 6 characters.' }, { status: 400 });
       }
